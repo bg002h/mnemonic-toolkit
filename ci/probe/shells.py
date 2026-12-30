@@ -2,7 +2,8 @@
 import os, pty, select, shutil, subprocess, sys, tempfile, time, uuid
 
 WORD = "bluemarker"
-LINE = "cd ~/.%s_sessions && rm *.history*"
+LINE = "cd ~/.%s_sessions && rm ./*.history*"
+BARE = "cd ~/.%s_sessions && rm *.history*"
 OLD = "rm ~/.%s_sessions/*.history*"
 
 def session(shell, home, sid, lines):
@@ -76,10 +77,12 @@ def case(shell, name, rc, first):
     shutil.rmtree(home)
 
 OUTSIDE = ["notes.txt", "photo.jpg", "folder/letter.txt", ".profile_x", ".config/tool", "x.history.txt"]
-COPIES = ["A.history", "B.history", "B.historynew"]
+# Names that begin with digits: zsh takes them for numbers of old commands (its command "r").
+COPIES = ["4C92675.historynew", "879ED5D2.history"]
+RAN = "old-commands-ran"
 
 def fill(home, shell):
-    for f in OUTSIDE + [".%s_history" % shell] + [".%s_sessions/%s" % (shell, c) for c in COPIES + ["A.session"]]:
+    for f in OUTSIDE + [".%s_history" % shell] + [".%s_sessions/%s" % (shell, c) for c in COPIES + ["4C92675.session"]]:
         p = os.path.join(home, f)
         os.makedirs(os.path.dirname(p), exist_ok=True)
         open(p, "w").write("x")
@@ -107,7 +110,12 @@ def slips(shell, line):
     tries += [("blank at %d" % i, text[:i] + " " + text[i:]) for i in range(1, len(text)) if " " not in text[i - 1:i + 1]]
     tries += [("without %d" % i, text[:i] + text[i + 1:]) for i in range(len(text))]
     drain(b"% ", 2)
-    lost, left = {}, 0
+    with open(os.path.join(home, "old"), "w") as f:
+        f.write("echo x >> ~/%s\n" % RAN * 1000)
+    os.write(fd, b"HISTSIZE=5000\r" + (b"fc -R ~/old" if shell == "zsh" else b"history -r ~/old") + b"\recho load''ed\r")
+    drain(b"loaded\r", 5)
+    os.remove(os.path.join(home, "old"))
+    lost, left, again = {}, 0, []
     for n, (kind, t) in enumerate(tries):
         fill(home, shell)
         os.write(fd, b"cd ~\r"); time.sleep(0.03)
@@ -118,6 +126,10 @@ def slips(shell, line):
             print("    no answer:", kind, repr(t), out[-200:]); os.write(fd, b"\x03")
         gone = [f for f in OUTSIDE + [".%s_history" % shell] if not os.path.exists(os.path.join(home, f))]
         kept = [c for c in COPIES if os.path.exists(os.path.join(home, ".%s_sessions" % shell, c))]
+        ran = os.path.join(home, RAN)
+        if os.path.exists(ran):
+            again.append((t, open(ran).read().count("x")))
+            os.remove(ran)
         if n == 0:
             print("    as printed: gone outside:", gone, "copies left:", kept)
         left += bool(kept)
@@ -125,6 +137,7 @@ def slips(shell, line):
             lost.setdefault(g, []).append(t)
     os.close(fd); os.waitpid(pid, 0); shutil.rmtree(home, ignore_errors=True)
     print("    %d slips; copies left after %d of them; lost outside:" % (len(tries) - 1, left))
+    print("        old commands that ran again:", again)
     for g, ts in lost.items():
         print("       ", g, ts)
 
@@ -147,6 +160,13 @@ def letters(shell):
 def main():
     subprocess.run("sw_vers; ls -l /usr/bin/nano /usr/bin/pico; locale -a | grep -i en_US", shell=True)
     for shell in ["zsh", "bash"]:
+        for line in [OLD, BARE, LINE]:
+            print("=====", shell, line % shell); sys.stdout.flush()
+            slips(shell, line)
+    for shell in ["zsh", "bash"]:
+        case(shell, "usual", "", True)
+        case(shell, "without the first line", "", False)
+        case(shell, "one shared history", "setopt SHARE_HISTORY" if shell == "zsh" else "shopt -s histappend", True)
         letters(shell)
 if __name__ == "__main__":
     main()
