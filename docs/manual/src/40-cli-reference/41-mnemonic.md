@@ -235,7 +235,7 @@ Every warning and the refusal carry this sentence before the history block:
 
 The history block says that for a secret that guards real money the safe way is
 a new one, gives the line for bash and zsh and the line for fish that take the
-command out (on macOS, one more line names the copies that Terminal keeps), and
+command out (on macOS, four more lines open the main history file by name and delete the copies that Terminal keeps), and
 says that this does not prove that the secret is gone. The line for fish names
 `mnemonic <verb>` in a warning about a known verb, and `mnemonic` alone in the
 refusal.

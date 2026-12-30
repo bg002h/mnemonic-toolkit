@@ -628,7 +628,12 @@ pub(crate) fn history_block(words: &str, system: &str) -> Vec<String> {
         "                then answer with the number of the command, typed twice with two dots, as in 1..1".to_string(),
     ];
     if system == "macos" {
-        lines.push("  Terminal on macOS keeps more copies, in the files of ~/.zsh_sessions and ~/.bash_sessions: do the same in each.".to_string());
+        lines.extend([
+            "  macOS, also:  nano ~/.zsh_history".to_string(),
+            "                then delete every line of the command there too, and save. Then type:".to_string(),
+            "                rm ~/.zsh_sessions/*.history*".to_string(),
+            "                This deletes the copies that Terminal keeps for each window (if you typed it exactly so, an error means that there are none). For bash, type bash in the place of zsh in both lines. In Terminal the bash or zsh line above can open an empty file: these two are needed all the same.".to_string(),
+        ]);
     }
     lines.extend([
         "Look for the command, never for the secret: typing the secret would put it there again.".to_string(),

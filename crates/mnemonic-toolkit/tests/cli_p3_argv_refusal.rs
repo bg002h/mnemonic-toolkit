@@ -377,7 +377,7 @@ fn every_channel_the_refusal_advises_actually_exists() {
 }
 
 /// The history block stands in the refusal word for word, six blanks in. No
-/// step of it edits or clears a history by itself.
+/// step of it edits the main history by itself.
 #[test]
 fn the_refusal_carries_the_history_text() {
     let stderr = assert_refused(
