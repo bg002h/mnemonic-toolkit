@@ -7,6 +7,7 @@ The rows are sorted alphabetically (case-insensitive). Add new rows as you add n
 | Term | Section |
 |---|---|
 | `abandon test mnemonic` | [Descriptor to Miniscript to Address](#descriptor-to-miniscript-to-address), [Bundle Anatomy](#bundle-anatomy) |
+| `ACCOUNT_PATHS` | [mk-codec Rust API](#mk-codec-rust-api) |
 | `address derivation` | [Descriptor to Miniscript to Address](#descriptor-to-miniscript-to-address) |
 | `ALPHABET (bech32)` | [mk-codec Rust API](#mk-codec-rust-api) |
 | `Alternative (use-site)` | [md-codec Rust API](#md-codec-rust-api) |
@@ -148,6 +149,7 @@ The rows are sorted alphabetically (case-insensitive). Add new rows as you add n
 | `encode (ms-codec)` | [ms-codec Rust API](#ms-codec-rust-api) |
 | `encode_path` | [mk-codec Rust API](#mk-codec-rust-api) |
 | `encode_payload` | [md-codec Rust API](#md-codec-rust-api) |
+| `encode_short_path` | [mk-codec Rust API](#mk-codec-rust-api) |
 | `encode_with_chunk_set_id` | [mk-codec Rust API](#mk-codec-rust-api) |
 | `encode_xpub_compact` | [mk-codec Rust API](#mk-codec-rust-api) |
 | `engraving card` | [Bundle Anatomy](#bundle-anatomy) |
@@ -204,6 +206,7 @@ The rows are sorted alphabetically (case-insensitive). Add new rows as you add n
 | `error (module)` | [mnemonic-toolkit Rust API](#mnemonic-toolkit-rust-api) |
 | `Error (ms-codec)` | [ms-codec Rust API](#ms-codec-rust-api) |
 | `Error::MultipathAltCountMismatch` | [md-codec Rust API](#md-codec-rust-api) |
+| `Error::NoShortPath` | [mk-codec Rust API](#mk-codec-rust-api) |
 | `Error::NUMSSentinelConflict` | [md1 Wire Format](#md1-wire-format) |
 | `Error::OperatorContextViolation` | [md1 Wire Format](#md1-wire-format) |
 | `Error::OverrideOrderViolation` | [md-codec Rust API](#md-codec-rust-api) |
@@ -264,9 +267,11 @@ The rows are sorted alphabetically (case-insensitive). Add new rows as you add n
 | `InspectReport` | [ms-codec Rust API](#ms-codec-rust-api) |
 | `interpolate_at (rust-codex32)` | [Future Shares](#future-shares) |
 | `is_nums` | [md1 Wire Format](#md1-wire-format) |
+| `is_short_indicator` | [mk-codec Rust API](#mk-codec-rust-api) |
 | `Jade (wallet-export format)` | [mnemonic-toolkit Rust API](#mnemonic-toolkit-rust-api) |
 | `KeyCard` | [mk1 Wire Format](#mk1-wire-format) |
 | `KeyCard::new` | [mk-codec Rust API](#mk-codec-rust-api) |
+| `KeyCard::short_path` | [mk-codec Rust API](#mk-codec-rust-api) |
 | `key_index` | [md1 Wire Format](#md1-wire-format) |
 | `kiw` | [Conventions and Notation](#conventions-and-notation) |
 | `LEB128` | [mk1 Wire Format](#mk1-wire-format) |
@@ -277,6 +282,7 @@ The rows are sorted alphabetically (case-insensitive). Add new rows as you add n
 | `LONG_SHIFT` | [mk-codec Rust API](#mk-codec-rust-api) |
 | `lookup_indicator` | [mk-codec Rust API](#mk-codec-rust-api) |
 | `lookup_path` | [mk-codec Rust API](#mk-codec-rust-api) |
+| `lookup_short_indicator` | [mk-codec Rust API](#mk-codec-rust-api) |
 | `LP4-ext varint` | [md1 Wire Format](#md1-wire-format) |
 | `mainnet` | [mk1 Wire Format](#mk1-wire-format) |
 | `MAX_ALT_COUNT` | [md-codec Rust API](#md-codec-rust-api) |
