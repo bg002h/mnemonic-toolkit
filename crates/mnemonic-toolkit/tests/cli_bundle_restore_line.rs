@@ -374,6 +374,38 @@ fn bundle_restore_line_with_keys_alone_has_no_passphrase_option() {
     }
 }
 
+/// A seed whose words are not English: the line names the word list, else
+/// `restore` refuses the words.
+#[test]
+fn bundle_restore_line_names_the_language_of_the_words() {
+    for (language, name) in [
+        (bip39::Language::French, "french"),
+        (bip39::Language::SimplifiedChinese, "simplified-chinese"),
+    ] {
+        let words = bip39::Mnemonic::from_entropy_in(language, &[7; 16]).unwrap();
+        let phrase = words.to_string();
+        let args = "bundle --group-size 0 --md1-form template --network signet --template bip84 \
+                    --slot @0.phrase=@env:WORDS --language";
+        let mut args: Vec<String> = args.split_whitespace().map(String::from).collect();
+        args.push(name.into());
+        let made = mnemonic(&args, "", &[("WORDS", &phrase)]);
+        assert_eq!(made.code, Some(0), "{}", made.stderr);
+        let line = restore_line(&made.stderr);
+        assert!(line.contains(&format!(" --language {name} ")), "{line}");
+        let md1 = section(&made.stdout, "# md1").join("");
+        let line = line.replace("<template>", &md1).replace(['[', ']'], "");
+        let args: Vec<String> = line.split_whitespace().map(String::from).collect();
+        let done = mnemonic(&args, &phrase, &[]);
+        assert_eq!(done.code, Some(0), "{args:?}\n{}", done.stderr);
+        let secp = bitcoin::secp256k1::Secp256k1::new();
+        let master = Xpriv::new_master(Network::Testnet, &words.to_seed("")).unwrap();
+        let path = DerivationPath::from_str("m/84'/1'/0'/0/0").unwrap();
+        let key = Xpub::from_priv(&secp, &master.derive_priv(&secp, &path).unwrap());
+        let address = bitcoin::Address::p2wpkh(&key.to_pub(), Network::Signet).to_string();
+        assert!(done.stdout.contains(&address), "{address}\n{}", done.stdout);
+    }
+}
+
 fn random(case: usize) -> Wallet {
     let mut r = Rng(SEED.wrapping_add(case as u64 * 0x1_0000_0001));
     let templates = [

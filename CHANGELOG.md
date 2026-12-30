@@ -15,6 +15,8 @@ Releases under the `tech-manual-vX.Y.Z` tag namespace are documented inline belo
 - **Fix (funds): the `restore with:` line of `bundle --md1-form template` names the passphrase.** With a seed and a
   passphrase the line now has `--passphrase @env:VAR`, and a line under it says that `VAR` is the environment variable
   that holds the passphrase. Followed as printed before, it left the passphrase out: that restores another wallet.
+- **Fix: that line names the language of the words too.** Where the words are not English it has `--language <language>`;
+  without it `restore` refused them.
 - **The `decaying-multisig` scheme of `build-descriptor` says what its last path does.** From `--after` on, the final
   key alone can spend every coin at once, without waiting `--older` blocks. The help of `--older` and the summary of
   the scheme said that every path waits and that nobody can spend before. The descriptor is unchanged.
@@ -92,6 +94,9 @@ Releases under the `tech-manual-vX.Y.Z` tag namespace are documented inline belo
   when the strings are from several key cards.
 - `convert`, `bundle` and `export-wallet` refuse a path under 352 or 270028 that lost a hardening mark (exit 2;
   `--path-exact` takes it), as they do under 84.
+- A 270028 path of four steps (`ms derive --origin-path bg002h-tr` and `bg002h-wsh`) has all four hardened: the refusal
+  names all four marks as the probable path, not three. `m/270028h/1h/0h/0`, with the fourth step meant without a mark,
+  now needs `--path-exact`.
 - The dependency `crypto-bigint` is gone (RUSTSEC-2026-0387); libsecp256k1 does its one calculation.
 - `scripts/install.sh` names the version of `mnemonic-gui` that it installs and the page of newer ones.
 - Manuals: what an heir needs beside the words (a passphrase, the account, the network, the script type and the

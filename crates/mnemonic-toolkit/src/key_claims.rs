@@ -59,7 +59,8 @@ const PATH_REMEDY: &str = "If the path is wrong, look it up where the key was ex
 /// A path under a known purpose with a mark lost: among the steps that are
 /// hardened by rule (the purpose, the coin type, the account, for 48 the script
 /// type, and for 352 the step after the account; for 45 the purpose alone; for
-/// 270028, Refugium's, the seat stands in the account's place) one has none.
+/// 270028, Refugium's, the seat stands in the account's place, and a path of
+/// four steps has all four hardened) one has none.
 /// Gives the first such step (from 0), its number, and the path meant (`m/84/1/0/0/0` gives
 /// `m/84h/1h/0h/0/0`); `None` for every other path. A shell takes the `'` marks
 /// out of a path that is typed without quotes, and what is left reads as a good
@@ -71,7 +72,11 @@ pub(crate) fn mark_lost(path: &DerivationPath) -> Option<(usize, u32, String)> {
     let hardened = match purpose {
         45 => 1,
         48 | 352 => 4,
-        44 | 49 | 84 | 86 | 87 | 270028 => 3,
+        44 | 49 | 84 | 86 | 87 => 3,
+        // A seat has three steps; the keys of `ms derive --origin-path bg002h-tr` and
+        // `bg002h-wsh` four: m/270028'/coin'/account'/0' or 1'.
+        270028 if steps.len() == 4 => 4,
+        270028 => 3,
         _ => return None,
     };
     let (step, index) =

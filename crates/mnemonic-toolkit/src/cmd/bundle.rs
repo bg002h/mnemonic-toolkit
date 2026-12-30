@@ -1869,9 +1869,26 @@ fn emit_template_wallet_id_advisory<E: Write>(
     } else {
         ""
     };
+    // Words that are not English are refused without the name of their list.
+    let run_language: bip39::Language = args.language.unwrap_or_default().into();
+    let mut languages: Vec<u8> = resolved
+        .iter()
+        .filter(|s| s.entropy.is_some())
+        .map(|s| crate::language::bip39_to_wire_code(s.language.unwrap_or(run_language)))
+        .collect();
+    languages.sort_unstable();
+    languages.dedup();
+    let language = match languages.as_slice() {
+        [] | [0] => String::new(),
+        [code] => {
+            let name = crate::language::wire_code_to_cli(*code).unwrap_or_default();
+            format!(" --language {}", name.human_name())
+        }
+        _ => " --language <language of your words>".to_string(),
+    };
     let _ = writeln!(
         stderr,
-        "        restore with: restore --md1 <template>{cosigner} --from phrase=- --network {} {origin_flag}{passphrase} [--expect-wallet-id {prefix}]", args.network.human_name()
+        "        restore with: restore --md1 <template>{cosigner} --from phrase=- --network {} {origin_flag}{language}{passphrase} [--expect-wallet-id {prefix}]", args.network.human_name()
     );
     if !passphrase.is_empty() {
         let _ = writeln!(

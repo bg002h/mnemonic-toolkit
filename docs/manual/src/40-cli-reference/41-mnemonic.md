@@ -903,7 +903,8 @@ account path, else `--origin <path>`, written with `h` so it needs no
 shell quoting), so the command passes `--expect-wallet-id` on your wallet
 as printed. Where a passphrase was used, the line has
 `--passphrase @env:VAR` too: `VAR` is the environment variable that holds the
-passphrase. Without the passphrase the line restores another wallet. For a
+passphrase. Without the passphrase the line restores another wallet. Where the words are not English, the line has
+`--language <language>` too. For a
 multisig template whose keys all sit at one path the line
 says `--account <n>` when that path is a `bip87` or `bip48` family path at
 account `n`, else `--origin <path>`; the cosigners' mk1 cards come in as
