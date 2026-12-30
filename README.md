@@ -2,6 +2,13 @@
 
 > **⚠ DISCLAIMER — UNTESTED ALPHA SOFTWARE.** **This software has not yet been independently tested or audited. Do not use the m-format constellation to back up significant sums of money at this time — doing so is tantamount to asking to be rekt.** Use only with disposable amounts, on testnet, or for evaluation. Codecs, CLIs, BCH math, and cross-card invariants have all been authored and reviewed only by the original developer. Assume bugs until external review happens.
 
+> **Not version 1 yet.** This software has not reached v1 and has not been
+> formally released. Every version published so far is an early build, including
+> those that GitHub or this page calls a release. Backward compatibility is not
+> guaranteed: a later build may change commands, file formats and card formats,
+> and may not read what an earlier one made. Nor is it guaranteed that the
+> software and its downloads stay available.
+
 Top-level integration crate for the **m-format constellation** of Bitcoin self-custody backup formats: takes a BIP-39 seed phrase (or watch-only xpub, or multi-source set of seeds) and emits a complete steel-engravable bundle of three sibling cards.
 
 | Card | Format | What's on it |
@@ -143,11 +150,17 @@ minisign -Vm SHA256SUMS.x86_64 -P RWRUl0DYNI0r72HYC0ou+T/7pHEf0km3a8RWHwqGwZmIEM
 sha256sum -c SHA256SUMS.x86_64 --ignore-missing
 ```
 
+**Look at the version too.** `minisign` prints a line
+`Trusted comment: mnemonic mnemonic-toolkit-v<ver> <checksum file>`. Check
+that `<ver>` is the release you meant to download. Every signed release uses the
+same key, so an older one offered in its place passes both commands. If the line
+names another version, or none, do not use the files.
+
 (Swap in the checksum file for your platform from the table. On macOS, where
 `sha256sum` is usually absent, use `shasum -a 256 -c <file> --ignore-missing`.) A signature
 proves who published the checksums; the checksum alone proves only that the
 download is intact. Releases from before signing began have no `.minisig`.
-The toolkit's `scripts/install.sh` runs this check for you when `minisign` is
+The toolkit's `scripts/install.sh` runs these two commands for you when `minisign` is
 installed.
 
 **Provenance** (was it really built from this source — no hidden changes?):

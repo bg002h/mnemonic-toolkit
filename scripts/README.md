@@ -1,3 +1,6 @@
+> **Not version 1 yet.** This software has not reached v1 and has not been
+> formally released. Backward compatibility and availability are not guaranteed.
+
 Full catalog: https://github.com/bg002h/mnemonic-refugium/blob/coordinator/coordinator/scripts/README.md
 
 | script | path | purpose | usage |

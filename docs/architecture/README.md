@@ -1,5 +1,8 @@
 # Constellation architecture
 
+> **Not version 1 yet.** This software has not reached v1 and has not been
+> formally released. Backward compatibility and availability are not guaranteed.
+
 An overview of how the m-format constellation is organised: what each repository
 owns, how the repositories depend on one another, which invariants hold across them,
 and where a change usually starts. It names no versions, revisions or counts, because
