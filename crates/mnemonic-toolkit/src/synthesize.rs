@@ -2600,10 +2600,16 @@ mod tests {
         assert_eq!(
             bundle.md1,
             vec![
-                "md1p48ykqcq9pfdsssjjtvyyw2sqrqsuy9p0prnchdq4hp5gmug4cyja6p372zc9gwrh7h9q2hylzy85487wt2u4".to_string(),
-                "md1p48ykqcyxs7s5yl6smtcxjz9m806prlsm794tkxqs6806lhaeh6reknylagmwyjycf8044xgs78zh8yuplepp".to_string(),
-                "md1p48ykqctt9flsdlkvt6f6cthyl9xhmlrnysxhs57y20d0sn3047m4jnr9cz47jpfpwty6zasfqtlfmueaxfc8".to_string(),
-                "md1p48ykqcvu9hf59nqdgx9c9qqtrcwg3glgm8e52kp7jh3z340ylxrh8vl568hf6uc70s5qkt6flezp4npyf".to_string(),
+                "md1ps60spqq9pfdsssjjtvyyw2sqrqsuy9p0prnchdq4hp5gmuf4c5sw099ckhwsvgmhcdmq5rqrpf"
+                    .to_string(),
+                "md1ps60spq972zc9gwrh7h9q2hyxs7s5yl6smtcxjz9m806prlsm794tkxqs6806lzusfku6d7lnfr"
+                    .to_string(),
+                "md1ps60spq2lhxlg0x6vnl4rdcjgnpya7k5edv487ph7e30f8tpwunu5640nsjjhmpgtauxg3kwxtj"
+                    .to_string(),
+                "md1ps60spq0uwvjq67znc3fa47zw97hmwk2vvhq2h6g9y9evngtkrskaxskvp4qchxc9c8jexykgdc"
+                    .to_string(),
+                "md1ps60spqszsq93u8yg505dnu69tqlftc3g6hj0npmnk06drm5awv08c2qh0p4ajju0l5h3"
+                    .to_string(),
             ]
         );
     }

@@ -19,11 +19,11 @@
 //! Depth ≥2 tap trees were refused until 2026-08-20 and now reconstruct
 //! (cells 5 and 6).
 //!
-//! The reconstructed descriptor is asymmetric to the bundle input ON PURPOSE:
-//! md-codec wallet-policy cards carry [chain_code‖pubkey] (no depth/parent), so
-//! restore prints depth-0 `xpub661My…` keys + the `<0;1>/*` multipath + the
-//! NUMS H-point HEX (not the literal `NUMS` token). Goldens derived once from
-//! the binary, eyeballed, pinned (v0.49.1 precedent).
+//! A card holds each key's parent fingerprint, chain code and public key; the
+//! depth and child number follow from the origin path. Restore prints these
+//! keys, the `<0;1>/*` multipath and the NUMS H-point HEX (not the literal
+//! `NUMS` token). Goldens derived once from the binary, eyeballed, pinned
+//! (v0.49.1 precedent).
 //!
 //! FOLLOWUP `restore-general-and-multi-leaf-taproot-roundtrip` (T3-partial).
 
@@ -85,15 +85,15 @@ fn restore_args(md1: &[String]) -> Vec<String> {
 // ─── Faithful reconstruction (T3-partial, v0.55.1) ──────────────────────────
 
 // Goldens: derive-once-then-pin from the binary (NEVER hand-constructed by
-// hex-substituting the input — the keys are md-codec depth-0 reconstructions
-// `xpub661My…`, NOT the bundle-input account xpubs; v0.49.1 I2 trap).
-const GOLDEN_DESC_SINGLE_LEAF: &str = "descriptor: tr(50929b74c1a04954b78b4b6035e97a5e078a5a0f28ec96d547bfee9ace803ac0,and_v(v:pk([73c5da0a/87'/0'/0']xpub6BemYiVNp19a1SyyZSfGjq1cGbiBf4zSe4aPtayb3z18XpxVDc9biYKZf6x59n3ygbD2cChbh9yPZLguns3v7Jb5UByfgur7nd4rN9cAXyh/<0;1>/*),after(12000000)))#ncraj2ld";
+// hex-substituting the input: the keys are what the card gives back;
+// v0.49.1 I2 trap).
+const GOLDEN_DESC_SINGLE_LEAF: &str = "descriptor: tr(50929b74c1a04954b78b4b6035e97a5e078a5a0f28ec96d547bfee9ace803ac0,and_v(v:pk([73c5da0a/87'/0'/0']xpub6DBjiYnc4ewKti13Q1L35bqdodw5z3VGJnf516B3icHrEGEUcCuCG5GVQDZtH8Xmsyt3Fs9YDNwLaqjUbbRidwXZ6sxufZcr4VqqzrXvicM/<0;1>/*),after(12000000)))#qrsq22g9";
 const GOLDEN_ADDR_SINGLE_LEAF: &str =
     "first recv: bc1pq0x9jpvsdkmw3gd87xznly7yxdgt0u4mmchhuyjqv2eckhxd0znq305vxy";
-const GOLDEN_DESC_TWO_LEAF: &str = "descriptor: tr(50929b74c1a04954b78b4b6035e97a5e078a5a0f28ec96d547bfee9ace803ac0,{pk([73c5da0a/87'/0'/0']xpub6BemYiVNp19a1SyyZSfGjq1cGbiBf4zSe4aPtayb3z18XpxVDc9biYKZf6x59n3ygbD2cChbh9yPZLguns3v7Jb5UByfgur7nd4rN9cAXyh/<0;1>/*),pk([b8688df1/87'/0'/0']xpub6BemYiVNp19ZzNRrxhwXbi7QAtviUfRXBNX4Bq1S1LDgWPsZuXmgMtbjiEFwTeGKnR9CZrdgCVeqDQ8WhFPwPXvWbLBZHTyrg1ZHURg94U4/<0;1>/*)})#g7g9px4c";
+const GOLDEN_DESC_TWO_LEAF: &str = "descriptor: tr(50929b74c1a04954b78b4b6035e97a5e078a5a0f28ec96d547bfee9ace803ac0,{pk([73c5da0a/87'/0'/0']xpub6DBjiYnc4ewKti13Q1L35bqdodw5z3VGJnf516B3icHrEGEUcCuCG5GVQDZtH8Xmsyt3Fs9YDNwLaqjUbbRidwXZ6sxufZcr4VqqzrXvicM/<0;1>/*),pk([b8688df1/87'/0'/0']xpub6CbhrPzY2z7NcCGCGjLAJLq8iRyjUfwmdXQs66MxTVUReKqb9DpLnVJ5D1qpatZjUuPGTyxf5TYU1vA34YFE9FHB4TvfYmokYLVsyEFZFt9/<0;1>/*)})#73u59cdr";
 const GOLDEN_ADDR_TWO_LEAF: &str =
     "first recv: bc1prgf4vyj0tgqwykeg3hzxrzk5cqtc0awjqg2dh8ksts77tuz20xpqkms0ch";
-const GOLDEN_DESC_MULTI_A_2LEAF: &str = "descriptor: tr(50929b74c1a04954b78b4b6035e97a5e078a5a0f28ec96d547bfee9ace803ac0,{multi_a(2,[73c5da0a/87'/0'/0']xpub6BemYiVNp19a1SyyZSfGjq1cGbiBf4zSe4aPtayb3z18XpxVDc9biYKZf6x59n3ygbD2cChbh9yPZLguns3v7Jb5UByfgur7nd4rN9cAXyh/<0;1>/*,[b8688df1/87'/0'/0']xpub6BemYiVNp19ZzNRrxhwXbi7QAtviUfRXBNX4Bq1S1LDgWPsZuXmgMtbjiEFwTeGKnR9CZrdgCVeqDQ8WhFPwPXvWbLBZHTyrg1ZHURg94U4/<0;1>/*),pk([28645006/87'/0'/0']xpub6BemYiVNp19ZzE9EkGbRXq6ngj5nAsy1eVpJKQMi2ZkRPSGVRjxxkWpCR2M8APkTJ6rM3DniPzdzDJKS8Kxo5iTj8RZAdpAUXAbsvhBmpS9/<0;1>/*)})#nznzux2d";
+const GOLDEN_DESC_MULTI_A_2LEAF: &str = "descriptor: tr(50929b74c1a04954b78b4b6035e97a5e078a5a0f28ec96d547bfee9ace803ac0,{multi_a(2,[73c5da0a/87'/0'/0']xpub6DBjiYnc4ewKti13Q1L35bqdodw5z3VGJnf516B3icHrEGEUcCuCG5GVQDZtH8Xmsyt3Fs9YDNwLaqjUbbRidwXZ6sxufZcr4VqqzrXvicM/<0;1>/*,[b8688df1/87'/0'/0']xpub6CbhrPzY2z7NcCGCGjLAJLq8iRyjUfwmdXQs66MxTVUReKqb9DpLnVJ5D1qpatZjUuPGTyxf5TYU1vA34YFE9FHB4TvfYmokYLVsyEFZFt9/<0;1>/*),pk([28645006/87'/0'/0']xpub6DB7HNqw6CZojxN85NuFTPWZhi2FagSnexPS1rv3nYQhngkmdHgb7iebYvTFmFKKDA3ozf5yezDsCH6cXAw3WZijviSZtZC2hjHn2uazz4z/<0;1>/*)})#0fct5ghn";
 const GOLDEN_ADDR_MULTI_A_2LEAF: &str =
     "first recv: bc1pw49n2w6ydsnmdcufryu6r3agpw3k4hmkhkzfr9z3wqs3xuvx74as88s86m";
 
@@ -101,13 +101,13 @@ const GOLDEN_ADDR_MULTI_A_2LEAF: &str =
 // Step 4 (v0.55.3). DO NOT hand-construct (md-codec depth-0 xpub661My…
 // reconstructions, not the bundle-input account xpubs). The trunk MUST render
 // as a REAL xpub (K2 depth-0), NOT the 50929b74… NUMS hex.
-const GOLDEN_DESC_NON_NUMS_GENERAL: &str = "descriptor: tr([28645006/87'/0'/0']xpub6BemYiVNp19ZzE9EkGbRXq6ngj5nAsy1eVpJKQMi2ZkRPSGVRjxxkWpCR2M8APkTJ6rM3DniPzdzDJKS8Kxo5iTj8RZAdpAUXAbsvhBmpS9/<0;1>/*,and_v(v:pk([73c5da0a/87'/0'/0']xpub6BemYiVNp19a1SyyZSfGjq1cGbiBf4zSe4aPtayb3z18XpxVDc9biYKZf6x59n3ygbD2cChbh9yPZLguns3v7Jb5UByfgur7nd4rN9cAXyh/<0;1>/*),older(144)))#mjf06e2v";
+const GOLDEN_DESC_NON_NUMS_GENERAL: &str = "descriptor: tr([28645006/87'/0'/0']xpub6DB7HNqw6CZojxN85NuFTPWZhi2FagSnexPS1rv3nYQhngkmdHgb7iebYvTFmFKKDA3ozf5yezDsCH6cXAw3WZijviSZtZC2hjHn2uazz4z/<0;1>/*,and_v(v:pk([73c5da0a/87'/0'/0']xpub6DBjiYnc4ewKti13Q1L35bqdodw5z3VGJnf516B3icHrEGEUcCuCG5GVQDZtH8Xmsyt3Fs9YDNwLaqjUbbRidwXZ6sxufZcr4VqqzrXvicM/<0;1>/*),older(144)))#mwem876y";
 const GOLDEN_ADDR_NON_NUMS_GENERAL: &str =
     "first recv: bc1pl6nt2ul52gjdtp5lkfgy7l34ux8yv0pc9r7tx8hkjuxrmg6x25ps0nvn6t";
-const GOLDEN_DESC_NON_NUMS_MULTI_A: &str = "descriptor: tr([28645006/87'/0'/0']xpub6BemYiVNp19ZzE9EkGbRXq6ngj5nAsy1eVpJKQMi2ZkRPSGVRjxxkWpCR2M8APkTJ6rM3DniPzdzDJKS8Kxo5iTj8RZAdpAUXAbsvhBmpS9/<0;1>/*,multi_a(2,[73c5da0a/87'/0'/0']xpub6BemYiVNp19a1SyyZSfGjq1cGbiBf4zSe4aPtayb3z18XpxVDc9biYKZf6x59n3ygbD2cChbh9yPZLguns3v7Jb5UByfgur7nd4rN9cAXyh/<0;1>/*,[b8688df1/87'/0'/0']xpub6BemYiVNp19ZzNRrxhwXbi7QAtviUfRXBNX4Bq1S1LDgWPsZuXmgMtbjiEFwTeGKnR9CZrdgCVeqDQ8WhFPwPXvWbLBZHTyrg1ZHURg94U4/<0;1>/*))#z0pappmq";
+const GOLDEN_DESC_NON_NUMS_MULTI_A: &str = "descriptor: tr([28645006/87'/0'/0']xpub6DB7HNqw6CZojxN85NuFTPWZhi2FagSnexPS1rv3nYQhngkmdHgb7iebYvTFmFKKDA3ozf5yezDsCH6cXAw3WZijviSZtZC2hjHn2uazz4z/<0;1>/*,multi_a(2,[73c5da0a/87'/0'/0']xpub6DBjiYnc4ewKti13Q1L35bqdodw5z3VGJnf516B3icHrEGEUcCuCG5GVQDZtH8Xmsyt3Fs9YDNwLaqjUbbRidwXZ6sxufZcr4VqqzrXvicM/<0;1>/*,[b8688df1/87'/0'/0']xpub6CbhrPzY2z7NcCGCGjLAJLq8iRyjUfwmdXQs66MxTVUReKqb9DpLnVJ5D1qpatZjUuPGTyxf5TYU1vA34YFE9FHB4TvfYmokYLVsyEFZFt9/<0;1>/*))#8aldjyf4";
 const GOLDEN_ADDR_NON_NUMS_MULTI_A: &str =
     "first recv: bc1pzzpugq56ylc85m4q90gyyy7dsmdfdlzxdmz3dsvezq4946598s3shxp2j9";
-const GOLDEN_DESC_NON_NUMS_SORTEDMULTI_A: &str = "descriptor: tr([28645006/87'/0'/0']xpub6BemYiVNp19ZzE9EkGbRXq6ngj5nAsy1eVpJKQMi2ZkRPSGVRjxxkWpCR2M8APkTJ6rM3DniPzdzDJKS8Kxo5iTj8RZAdpAUXAbsvhBmpS9/<0;1>/*,sortedmulti_a(2,[73c5da0a/87'/0'/0']xpub6BemYiVNp19a1SyyZSfGjq1cGbiBf4zSe4aPtayb3z18XpxVDc9biYKZf6x59n3ygbD2cChbh9yPZLguns3v7Jb5UByfgur7nd4rN9cAXyh/<0;1>/*,[b8688df1/87'/0'/0']xpub6BemYiVNp19ZzNRrxhwXbi7QAtviUfRXBNX4Bq1S1LDgWPsZuXmgMtbjiEFwTeGKnR9CZrdgCVeqDQ8WhFPwPXvWbLBZHTyrg1ZHURg94U4/<0;1>/*))#stl5u6c3";
+const GOLDEN_DESC_NON_NUMS_SORTEDMULTI_A: &str = "descriptor: tr([28645006/87'/0'/0']xpub6DB7HNqw6CZojxN85NuFTPWZhi2FagSnexPS1rv3nYQhngkmdHgb7iebYvTFmFKKDA3ozf5yezDsCH6cXAw3WZijviSZtZC2hjHn2uazz4z/<0;1>/*,sortedmulti_a(2,[73c5da0a/87'/0'/0']xpub6DBjiYnc4ewKti13Q1L35bqdodw5z3VGJnf516B3icHrEGEUcCuCG5GVQDZtH8Xmsyt3Fs9YDNwLaqjUbbRidwXZ6sxufZcr4VqqzrXvicM/<0;1>/*,[b8688df1/87'/0'/0']xpub6CbhrPzY2z7NcCGCGjLAJLq8iRyjUfwmdXQs66MxTVUReKqb9DpLnVJ5D1qpatZjUuPGTyxf5TYU1vA34YFE9FHB4TvfYmokYLVsyEFZFt9/<0;1>/*))#7jz7m238";
 // Intentionally identical to GOLDEN_ADDR_NON_NUMS_MULTI_A: sortedmulti_a(2,K0,K1)
 // and multi_a(2,K0,K1) produce the same script when {K0,K1} is already in sorted
 // order at index 0, so the derived first receive address matches.

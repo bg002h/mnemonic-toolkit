@@ -12,6 +12,9 @@
 //!   --no-engraving-card` of it;
 //! - `OR_B_CARD`: `wsh(or_b(pk(@0),pk(@1)))`, a template card; `OR_B_WORDS`: its
 //!   words by the same toolkit.
+//!
+//! The md1 strings in the JSON were made again for field 0x06 (no program reads
+//! the earlier field); the tree on the card is the one of 0.113.1.
 
 #![allow(missing_docs)]
 

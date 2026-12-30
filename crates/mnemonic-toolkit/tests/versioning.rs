@@ -423,12 +423,12 @@ fn versioning_tk_repair_unread() {
 
 /// A chunk set from md-codec's own tests (two chunks of one keyed wallet).
 const KEYED: [&str; 2] = [
-    "md1pud2ksgqyq802guyqqcq92pq7gcgphaexpvgw6p56gmdg3vdcf5c3dp55r3h0xmpqec5g8jav59yw0j75d",
-    "md1pud2ksg8mrq8rzqwugura78ajxxdldjw7qcremsslu7lf938j7ezz82nnyqgp84zgtgadc45le7u6uxr",
+    "md1pu0y3qgqyq802guyqqcqd29qqqqqqq8jxzqdlwfstzrksdxjxm2ytrwzdxytgd9qudmekcgyqzydaf9k5xzle",
+    "md1pu0y3qgxw9ra3sr33q8wywp7lr7errxlke80qvpuacg07005jcne0v3pr4fejqyqn63y95kv3wxr9ujetdg",
 ];
 /// `KEYED[1]` with one data symbol changed and its checksum made again.
 const KEYED_WRONG: &str =
-    "md1pud2ksg8mrq8rzqwugura78ajxxdld3w7qcremsslu7lf938j7ezz82nnyqgp84zgtg36ez8unkm9juu";
+    "md1pu0y3qgxw9ra3sr33q8wywp7lr7errxlke80qapuacg07005jcne0v3pr4fejqyqn63y95w9pzu6qnmhktf";
 
 fn refusal(stderr: &str) -> Vec<&str> {
     stderr

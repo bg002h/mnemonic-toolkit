@@ -154,45 +154,50 @@ mod custom_use_site_predicate_tests {
     // `tr(NUMS,multi_a(2,@0/<0;1>/*,@1/<2;3>/*))` — divergent override, NUMS
     // internal, plain MultiA leaf, non-hardened → CUSTOM-restorable → TRUE.
     const NUMS_MULTI_A_OVERRIDE: &[&str] = &[
-        "md1pju3cqcqypfdsssjuqqcrfqy9qtfs9pvz7z883w6ptwrg3hc3tsfp8kc27mzhsme0tj0emusuz256h8urkpts",
-        "md1pju3cqcxwme0w4xn65eg5g7fttuc4uyp0u8se3lqpevv2nx7mt98caukxvzxu2p32fluccdctvpdjlcvpmwvl",
-        "md1pju3cqcgszl6efh3fxzzgmunuekgde736tt7dg95dxneeqwl9yh9hl2nvvu0tcu5emzmdklgzc6v853dk0wm5",
-        "md1pju3cqcwdx0er7sjqkvyvgqwsp8ffpm2dh5zentswnuwx9wks039vkaa6xf0s3nmd2jcsqw2z7rac5fpkvv",
+        "md1pn2jg3qqypfdsssjuqqcrfqy9qtfs9pvz7z883w6ptwrg3hcnt3fqqqqqqqfakymkgtrr03nck0",
+        "md1pn2jg3qy27mzhsme0tj0emujwme0w4xn65eg5g7fttuc4uyp0u8se3lqpevv2n6vyc83f6ymxku",
+        "md1pn2jg3qgmmdv5lrhjcesgm3gx9f8lnrphzqtlt9x79ycgfr0j0nxepsqqqqqpeml5wg0nuwmga2",
+        "md1pn2jg3q068fd0e4qk35608ypmu5jukla2d3n3a0rjn8vtdkmaf5ely06zgzes3yfpn7kyva20e8",
+        "md1pn2jg3qjyq8gqn55sa4xm6pve4c8f78rzhtg8cjktw7aryhcgeak4fvgqqzf5myw26eexcx",
     ];
     // `tr(NUMS,multi_a(2,@0/<0;1>/*,@1/<0;1>/*))` — UNIFORM suffix across all
     // cosigners → `use_site_path_overrides` is `None` → `taproot_override_card`
     // false → CUSTOM predicate FALSE (the load-bearing baseline-silence cell).
     const NUMS_MULTI_A_BASELINE_UNIFORM: &[&str] = &[
-        "md1plwmyscqypfdsssjuqqcrfqy9p0prnchdq4hp5gmug4cysnmv90d3tcduh4e8ua7f8duhhkgtwwwewked9q",
-        "md1plwmysc92d84fj3g3ujkhe3tcgzlc0pnr7qrjcc4xdakk203mevvcydc5rz5nle3sm3q9le7nkxvktjw4l9",
-        "md1plwmysc2k2du2fssjxlylxdjrw05wj6ln2pdrf57wgrhef9edl65mr8r6789xwckmdh6nf2zy0t6m8mg4nt",
-        "md1plwmyscw0er7sjqkvyvgqwsp8ffpm2dh5zentswnuwx9wks039vkaa6xf0s3nmd2jcsjykm8vpz9eajp",
+        "md1p7vt8pqqypfdsssjuqqcrfqy9p0prnchdq4hp5gmuf4c5sqqqqqqy7mptmv2c9jruytjunaq6x",
+        "md1p7vt8pq8phj7hylnheyahj7a2d84fj3g3ujkhe3tcgzlc0pnr7qrjcc4xdaksmavxyq24wptlj",
+        "md1p7vt8pqt98caukxvzxu2p32fluccdcszl6efh3fxzzgmunuekgvqqqqqqw05gfy8f75d4kkv46",
+        "md1p7vt8pq0fd0e4qk35608ypmu5jukla2d3n3a0rjn8vtdkmaf5ely06zgzes3sz7jhua3qweymr",
+        "md1p7vt8pqssqaqzwjjrk5m0g9nxhqa8cuv2adqlz2edmm5vjlpr8k6493qu4t0zch6dv9cs",
     ];
     // `tr(NUMS,sortedmulti_a(...))` override — md-codec render gap → un-restorable
     // → CUSTOM predicate FALSE (fires the CALM advisory, not the loud one).
     const NUMS_SORTEDMULTI_A_OVERRIDE: &[&str] = &[
-        "md1p4zvvqcqypfdsssj5qqcrfyy9qtfs9pvz7z883w6ptwrg3hc3tsf9m5rru59s2su80aw2q4vlqht0gdcyc2qx",
-        "md1p4zvvqcxgdpapgfl4pkhsdyytkwl5z8lphut2hvvpp5wl4l0mn058ndxfl63kufyfsjwlt2vkxmn5c0d0yqm4",
-        "md1p4zvvqcgkk2nlqmlvch5n4shwf72wnn9pm0wkz5duhr4fq2pwsjch4zfmsclyyxap2w2ua75rzmw4vu92yg5e",
-        "md1p4zvvqcv83pn5tj7qeewyp4dfykwfkgg6fxyxetdcmythf4hsqzd3v879jprztejzs7ruq2j43gslxwvpp0",
+        "md1pu3zepqqypfdsssj5qqcrfyy9qtfs9pvz7z883w6ptwrg3hcnt3fqqqqqqpwaq8qjvmhjuh7yyu",
+        "md1pu3zepq8ru59s2su80aw2q4wgdpapgfl4pkhsdyytkwl5z8lphut2hvvpp5wl4ngxgce5r0r9rt",
+        "md1pu3zepqtalwd7s7d5e8l2xm3y3xzfmadfj6e20ur0anz7jwkzae8efsqqqqqznuxjwm7tzwqysd",
+        "md1pu3zepqwv58da6c23hjuw4ypg96ztz75f8wrrussm59fetnh6s7yxw3wtcr89cfwragvls4dwxg",
+        "md1pu3zepqjq6k5jt8ymyydynzrv4kudj9m56mcqpxckrlzeq339uepg0p7qqwwkwugurnakxf",
     ];
     // `tr(@0,multi_a(...))` override — real (non-NUMS) trunk key (D7) → CUSTOM
     // predicate FALSE.
     const NON_NUMS_MULTI_A_OVERRIDE: &[&str] = &[
-        "md1pjj863gqyzfdsssjspzgppvq6wcqp4q2zc97v883w6pfhp5gmuv2ry2qrptc0za6p372zczysxzgwje8uxe",
-        "md1pjj863gy4pcwl6u5p2us6r6zsnl2rd0q6gghvalgy07r0ck4wcczrgalt7lhxlg0x6vnl4nehqevm6akhxp",
-        "md1pjj863ggdhzfzvynh66n94j5lcxlmx9ayav9mj0jj6wv58da6c23hjuw4ypg96ztz75f8wrhwcz0k3sz7zn",
-        "md1pjj863gvv0jzrws489wwl2rcse69e0qvuhzq6k5jt8ymyydynzrv4kudj9m56mcqpxckrl48lgw9vmnk349",
-        "md1pjj863gstyzxyhny9pu8uyfgtl737tj9hrdzaved93u3a2nawefnqlk8ycusz0quhfev0aldk4djmv7pvag",
-        "md1pjj863gkxup4z7tw6q2yvs4fk9pjhxf00s49ugex8rue307wdslgcj5r8x9t5jsqz8vdwl5vf59ll",
+        "md1pmsyd3sqyzfdsssjspzgppvq6wcqp4q2zc97v883w6pfhp5gmuv2ry2qrrtelqqqrkqw5ge3fj4ft",
+        "md1pmsyd3syqqqqhwsv0jskp2rsal4egz4ep5859p875x67p5s3wem7sgluxl3d2a3sx34q9ycyg2lhh",
+        "md1pmsyd3sgyx3m7halwd7s7d5e8l2xm3y3xzfmadfj6e20ur0anz7jwkzae8efgqqqxuntpqh4ypqu0",
+        "md1pmsyd3svqqpfejsahhtp2x7t365s9qhgfvt63yacv0jzrws489wwl2rcse69e0qvu27lhesut5zs0",
+        "md1pmsyd3ssuhzq6k5jt8ymyydynzrv4kudj9m56mcqpxckrlzeq339uepg0plqqqqqex7ds8xn8zdfp",
+        "md1pmsyd3s5qqgjshlaruhytwx696ej6trer6486ajnxplvwf3eqy7pewnjclmrwq6se6h5ja7rxr772",
+        "md1pmsyd3se09hdq9zxg25mzsetnyhhc2j7yvnr37vchl8xc05vf2pnnz46fgquyplc66tdpe8y",
     ];
     // `tr(NUMS,multi_a(...,@1/<2;3>/*h))` — hardened alt → un-restorable → CUSTOM
     // predicate FALSE.
     const NUMS_MULTI_A_HARDENED_OVERRIDE: &[&str] = &[
-        "md1p7ukhscqypfdsssj5qqcrfqy9qtfs9pwz7z883w6ptwrg3hc3tsf9m5rru59s2su80aw2q4vm7xe7wap50ycm",
-        "md1p7ukhscxgdpapgfl4pkhsdyytkwl5z8lphut2hvvpp5wl4l0mn058ndxfl63kufyfsjwlt2vjqxu27kd3mf62",
-        "md1p7ukhscgkk2nlqmlvch5n4shwf72wnn9pm0wkz5duhr4fq2pwsjch4zfmsclyyxap2w2ua758yxpt2995mp4x",
-        "md1p7ukhscv83pn5tj7qeewyp4dfykwfkgg6fxyxetdcmythf4hsqzd3v879jprztejzs7ruqs40rfy2r5pqlu",
+        "md1p3rcmpqqypfdsssj5qqcrfqy9qtfs9pwz7z883w6ptwrg3hcnt3fqqqqqqpwaq3gqd3w9y485m2",
+        "md1p3rcmpq8ru59s2su80aw2q4wgdpapgfl4pkhsdyytkwl5z8lphut2hvvpp5wl4p5njkhznp87jg",
+        "md1p3rcmpqtalwd7s7d5e8l2xm3y3xzfmadfj6e20ur0anz7jwkzae8efsqqqqqznw6854sajqylpw",
+        "md1p3rcmpqwv58da6c23hjuw4ypg96ztz75f8wrrussm59fetnh6s7yxw3wtcr89cmjk8xzfqmf4ht",
+        "md1p3rcmpqjq6k5jt8ymyydynzrv4kudj9m56mcqpxckrlzeq339uepg0p7qqlu0f2nw65zxt2",
     ];
 
     #[test]

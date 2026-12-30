@@ -59,10 +59,11 @@ const CANONICAL_TEMPLATE: &str = "wpkh(@0/<0;1>/*)";
 /// its origin yields a KEYED multi-chunk DEAD card — the substrate for the
 /// content-id-oracle RED-proof (the doctoring needs 2+ chunks to mix set-ids).
 const KEYED_ORIGIN_MD1: &[&str] = &[
-    "md1pawlyqcqyp80tcggqpsxjgg2z7zts6yd7x2ry2qrptsfqha67c26qdy32l4cf4l7vcguc5d0hr0pzj9n7sg",
-    "md1pawlyqcyfl3e49pm4y695twfagxypd9xgqye0jgkjgth9szr6gztx47924sma9eav6pm4cjzesj0w9qjxn5",
-    "md1pawlyqcgn9uc3dm3qa03segkzv4p2nnjcdqmrkhm4vlkzj56a4uweq6nmzrcl0qaxcawdp0ds05qkagcjze",
-    "md1pawlyqcdef7u5p038j900ye439hsphez506fra5k3eac5kg0n7jhn3kpzpna6n0lygqjezzhl6uteff5",
+    "md1pchzrpqqyp80tcggqpsxjgg2z7zts6yd7x2ry2qrrt3fqqqqqqq9lwhkzksrg9xzawyhqnt37r",
+    "md1pchzrpqyj9t7hpxhlenprnzsfl3e49pm4y695twfagxypd9xgqye0jgkjgthqg6c5yhysn7q2s",
+    "md1pchzrpq2cppayp9n2lz42cd7ju7kdqa6uzvhnz9hwyr47xr9zcqqqqqqzv4pgssqd28mlh3x9a",
+    "md1pchzrpqdfeevxsd3mta6k0mpf2dw678vsdfa3pu0hswnvwhxsh98mjs97y7gs7v7e2fcemgc8m",
+    "md1pchzrpqj77fntzt0qr0j9gl5j8mfdrnm3fvsl8a908rvzyr8m4xl7gsqzzkdvu58wfu3z",
 ];
 
 /// Elide the origin of a keyed card → a KEYED dead card (chunk-form). The tree

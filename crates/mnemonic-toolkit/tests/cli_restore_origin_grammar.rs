@@ -16,14 +16,15 @@ const P: &str =
 const ST: &[&str] = &["md1p65tgsqqyqpqqxqq53gxhz8hrtxe5"];
 const MT: &[&str] = &["md1pk73dsqqyppqqxppcg2wvsdx779tpnzy"];
 const WP: &[&str] = &[
-    "md1pjk50sgqyqpqqxqqks883w6pg25zz22ws2kgdemj2cd8zwj2skzx2wq0qw70l4q99vdyh5rfrttp0fch4hy",
-    "md1pjk50sgyeugaj5jr7qyur6vt76esnw4xmrk8qe0yr02mhqrqxshncevms69k357he6px5mlngh0snkz2t7p",
+    "md1p4ekxqsqyqpqqxqqks883w6pg652qqqqqqqjjn5z4jrwwujkrfcnsc75272n5ghtrt",
+    "md1p4ekxqsxf2zcgefcpupmel75q5435j7seugaj5jr7qyur6vt76ess3hzcuglxrd2vh",
+    "md1p4ekxqsfh2nd3mrsvhjph4dmspsrgteuvkdcdzmg60tuaqn2dsscchxyawn8p32",
 ];
 const MU: &[&str] = &[
-    "md1pcejqscqyppqqxppcg2z7z883w6ptwrg3hc3tsf9m5rru59s2su80aw2q4wgdpapgfl4qrtkp22mk9tjyz",
-    "md1pcejqscymtcxjz9m806prlsm794tkxqs6806lhaeh6reknylagmwyjycf8044xtt9flsghecdkgy6lq9q7",
-    "md1pcejqsc2lmx9ayav9mj0jn5uegwmm4s4r09ca2gzst5yk9agjwux8epphg2njh804pugg3n7tekjr5r6qq",
-    "md1pcejqscww3wtcr89csx44yjeexeprfycsm9dhrv3waxk7qqfk9slckgyvf0xg2rc0sr6yzr7flfatm0",
+    "md1pu6rdqcqyppqqxppcg2z7z883w6ptwrg3hcnt3fqqqqqqpwaqcl9pvz58pmltjs9tjrg0g2qr0lspevqxzrj9",
+    "md1pu6rdqcx0agd4urfpzanhaq3lcdlz64mrqgdrha0m7umapumfj075dhzfzvynh66n94j5lcyjv5wfl0ql6dqz",
+    "md1pu6rdqc2lmx9ayav9mj0jnqqqqqq98x2rk7av9gmew82jq5zap9302ynhp37ggd6z5u4emagglnj74js94mgc",
+    "md1pu6rdqcv0zr8gh9upnjugr26jfvunvs35jvgdjkm3kghwnt0qqymzc0utyzxyhny9pu8c6eycg7n7uthsz",
 ];
 
 struct Out {

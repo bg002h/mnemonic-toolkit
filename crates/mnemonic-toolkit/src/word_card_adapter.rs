@@ -284,7 +284,9 @@ mod tests {
         // after the one version rule added one header bit per chunk; cross-checked
         // against this workspace's own md-codec dep, which computes the identical
         // count via `Descriptor::canonical_payload_bytes()` for this fixture).
-        assert_eq!(cp.payload_bits, 646);
+        // With field 0x06 the one key carries its parent fingerprint, 32 bits
+        // more: `md bytecode` of the md-codec pinned here reports 678.
+        assert_eq!(cp.payload_bits, 678);
     }
 
     #[test]

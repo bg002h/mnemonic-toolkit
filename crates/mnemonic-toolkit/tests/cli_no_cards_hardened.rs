@@ -42,16 +42,18 @@ pub(crate) fn md1_that_exists(descriptor: &str) -> Vec<String> {
             return strings(&b["md1"]);
         }
         "wsh(multi(2,@0/<0;1>/*,@1/<2;3>/*h))" => [
-            "md1p75xrscqypfdsssj5qqcyxppgz6vpgtshs3eutks2ms6yd7y2uzfwaqcl9pvz58pmltjs9tsq3dpc6h4vvh0u",
-            "md1p75xrscxrg0g2z0agd4urfpzanhaq3lcdlz64mrqgdrha0m7umapumfj075dhzfzvynh66ny3yhwaa4um4wss",
-            "md1p75xrscf4j5lcxlmx9ayav9mj0jn5uegwmm4s4r09ca2gzst5yk9agjwux8epphg2njh804qy936wvfs73pr8",
-            "md1p75xrscdugvazuhsxwt3qdt2f9njdjzxjf3pk2mwxeza6dduqqnvtpl3vsgcj7vs58slqup6dzl0l2r9xc",
+            "md1peemapqqypfdsssj5qqcyxppgz6vpgtshs3eutks2ms6yd7y6u2gqqqqqqthgxwh3cgafycmeea",
+            "md1peemapqyl9pvz58pmltjs9tjrg0g2z0agd4urfpzanhaq3lcdlz64mrqgdrha04dg0ytz89dnt0",
+            "md1peemapqt0mn058ndxfl63kufyfsjwlt2vkk2nlqmlvch5n4shwf72vqqqqqq5ul2lu9scne8rpl",
+            "md1peemapq09pm0wkz5duhr4fq2pwsjch4zfmsclyyxap2w2ua7583pn5tj7qeewy45wm4wa6vtsm5",
+            "md1peemapqsx44yjeexeprfycsm9dhrv3waxk7qqfk9slckgyvf0xg2rc0sa57cdvhzgrmfq",
         ],
         "tr(NUMS,multi_a(2,@0/<0;1>/*,@1/<2;3>/*h))" => [
-            "md1pnd06scqyp80tcggqpsxjqg2qknq2zu9uyw0za5zkux3r03zhqjggs5n5stvpvk3v8x4eqsvgz8wr9h7xakt9",
-            "md1pnd06sc9ngy2jl4wddt5ac2ptv4f9xq0vr5dszqrw8aqcvavvdf6s2tq2yjfh72euhsq8jd5372f7sx4u65ad",
-            "md1pnd06sc2zm9aysq3hxgwxx79uelgha67c26qdy32l4cf4l7vcguc5z0uwdfgwafx3dzmj02qesdytzxsqrg69",
-            "md1pnd06scd3qtffjqpxtuj95jzaevqs7jqje40324vxlfw0txswawpxte3zmhzp6lrpj3gq53thejzeprl35",
+            "md1p7ljgpqqyp80tcggqpsxjqg2qknq2zu9uyw0za5zkux3r03xhzjqqqqqqzzy9ystf7ekdfvmc2g",
+            "md1p7ljgpq85stvpvk3v8x4eqsdngy2jl4wddt5ac2ptv4f9xq0vr5dszqrw8aqcv0ce2de6wkzt6j",
+            "md1p7ljgpqt433482pfvpgjfxlet8j7qq7fkctvh5jqzxuepccmchn8aqqqqqqqha7wasg0c5re5dx",
+            "md1p7ljgpq0tmptgp5j9t7hpxhlenprnzsfl3e49pm4y695twfagxypd9xgqye0jgd63h4fsgkgekz",
+            "md1p7ljgpqj6fpwukqg0fqfv6hc42kr05h84ng8whqn9uc3dm3qa03seg5qrs2xyl5qvvw2z",
         ],
         _ => panic!("no card of {descriptor}"),
     };
