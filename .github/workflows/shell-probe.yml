@@ -10,4 +10,4 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v6
-      - run: python3 ci/probe/shells.py ci/probe/block.txt
+      - run: python3 ci/probe/openwin.py ci/probe/block.txt
