@@ -223,8 +223,9 @@ fn run_encode<R: Read, W: Write, E: Write>(
     crate::seed_from::require_seed(args.from.node, "seedqr encode")?;
     let value = crate::seed_from::read(&args.from, stdin, stderr)?;
     let _pin_value = mnemonic_toolkit::mlock::pin_pages_for(value.as_bytes());
-    let crate::seed_from::Seed { phrase, language } =
-        crate::seed_from::seed(args.from.node, &value, None)?;
+    let crate::seed_from::Seed {
+        phrase, language, ..
+    } = crate::seed_from::seed(args.from.node, &value, None)?;
     let _pin_phrase = mnemonic_toolkit::mlock::pin_pages_for(phrase.as_bytes());
     if language != crate::language::CliLanguage::English {
         return Err(ToolkitError::BadInput(format!(

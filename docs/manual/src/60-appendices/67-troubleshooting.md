@@ -57,6 +57,7 @@ m-format constellation bundle, ordered by frequency.
 | `application not in scope` for `rsa` / `rsa-gpg` | These are deferred to v0.9 (RUSTSEC-2023-0071) | Use a different application or wait for v0.9. |
 | `--length 0 invalid for application bip39` | `bip39` requires `--length 12`, `18`, or `24` | Use a valid word count. |
 | `--application dice requires --dice-sides <N> (number of sides; >=2)` | DICE app needs the side count | Pass `--dice-sides N` (2..=2^31-1). |
+| `derive-child: … does not say which language its words are in` | `--language` beside `entropy=` or an `ms1` card that names no language | Follow the way in the message for the language of the seed's words; see [A child phrase in another language](#a-child-phrase-in-another-language). |
 
 ## When in doubt
 

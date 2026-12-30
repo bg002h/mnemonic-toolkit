@@ -105,6 +105,11 @@ fn addresses_of_an_xpub_refuse_a_language() {
     let from = format!("xpub={xpub}");
     let args = ["addresses", "--from", &from, "--address-type", "p2wpkh"];
     refused(&args, &["--language", "japanese"]);
+    // English is the default: typed, it changes nothing.
+    let plain = run(&args);
+    let english = run(&[&args[..], &["--language", "english"]].concat());
+    assert_eq!((plain.code, english.code), (0, 0), "{}", english.stderr);
+    assert_eq!(english.stdout, plain.stdout);
 }
 
 /// `convert` says it, as it does for `--passphrase`, and gives the same output.

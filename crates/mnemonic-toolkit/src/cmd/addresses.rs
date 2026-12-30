@@ -176,7 +176,8 @@ pub fn run<R: Read, W: Write, E: Write>(
                 "--passphrase / --passphrase-stdin do not apply to --from xpub= (no BIP-39 seed)",
             ));
         }
-        if args.language.is_some() {
+        // English is the default, and a form may always send it.
+        if args.language.is_some_and(|l| l != CliLanguage::English) {
             return Err(usage(
                 "--language does not apply to --from xpub= (no BIP-39 words)",
             ));

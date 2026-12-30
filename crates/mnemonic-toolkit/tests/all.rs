@@ -95,6 +95,7 @@ mod cli_cycleA_phase2_funds_proof;
 mod cli_decode_address;
 mod cli_deep_read_references;
 mod cli_derive_child;
+mod cli_derive_child_language;
 mod cli_descriptor_concrete;
 mod cli_descriptor_mode;
 mod cli_descriptor_slot_seeds;

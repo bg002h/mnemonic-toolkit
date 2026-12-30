@@ -67,6 +67,9 @@ Releases under the `tech-manual-vX.Y.Z` tag namespace are documented inline belo
   `entropy=`, `ms1=` or `seedqr=`, each also from stdin (`=-`) or a variable (`=@env:VAR`). An `ms1` card in another
   language keeps it. `final-word --from`, `seedqr decode`, `nostr --secret` and `silent-payment --secret` read
   `@env:VAR` too; before, they took the text `@env:VAR` for the secret.
+- `derive-child` refuses a `--language` other than English beside `entropy=` (exit 64) and beside an `ms1` card that
+  names no language (exit 2). The option is the language of the child, and the words of the seed, and so the seed, would
+  change with it. The refusal names the commands for a seed in English words and for one in that language.
 - `bundle --descriptor` takes a `--slot @N.seedqr=`, and `--slot @N.path=` beside `@N.entropy=`.
 - `restore` without `--md1` takes an `--account` that agrees with the account in `--origin`; another one is refused.
 - `seed-xor split` and `combine` say on stderr that the shares do not contain a BIP-39 passphrase.
@@ -101,7 +104,7 @@ Releases under the `tech-manual-vX.Y.Z` tag namespace are documented inline belo
 - **Fix: `--json-out /dev/stdout` with a closed stdout fails** (exit 32). Before, the output was lost with exit 0.
 - **Fix (funds): an option that a run does not read is refused or named.** `restore` refuses `--passphrase` without
   `--from`, and the options of a card search without `--md1`; `derive-child` refuses `--dice-sides` with another
-  application, `addresses` refuses `--language` with `xpub=` (all exit 64). `convert` warns for `--fingerprint`,
+  application, `addresses` refuses a `--language` other than English with `xpub=` (all exit 64). `convert` warns for `--fingerprint`,
   `--script-type`, `--group-size` and the two `--electrum-` options where the conversion does not read them.
 - **`bundle --descriptor` and `export-wallet --descriptor` warn of an `after()` that is already past**: it holds
   nobody back.

@@ -92,6 +92,41 @@ printf '%s' 'abandon abandon abandon abandon abandon abandon abandon abandon aba
 Output: a fresh 12-word BIP-39 phrase, deterministically derived
 from the master. Increment `--index` to derive sibling phrases.
 
+### A child phrase in another language
+
+`--language` names the language of the child phrase. With `--from phrase=` it
+names the language of the seed's own words too, so a French seed gives French
+children. For a child in another language than the seed, start from the seed's
+master key, which has no language. First make the key:
+
+```sh
+printf '%s' 'abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about' \
+  | mnemonic convert --from phrase=- --to xprv --path m
+```
+
+It prints `xprv:` and the key. Give the key, without the `xprv:` before it, to
+the second command:
+
+```sh
+printf '%s' 'xprv9s21ZrQH143K3GJpoapnV8SFfukcVBSfeCficPSGfubmSFDxo1kuHnLisriDvSnRRuL2Qrg5ggqHKNVpxR86QEC8w35uxmGoggxtQTPvfUu' \
+  | mnemonic derive-child --from xprv=- \
+  --application bip39 \
+  --length 12 \
+  --index 0 \
+  --language french
+```
+
+- This key is as secret as the seed: it opens every wallet of the seed. Do not
+  keep a copy of it.
+- If the seed has a passphrase, give it to the first command. The key then
+  holds it, and the second command takes none.
+- If the seed's own words are not English, add `--language` with their language
+  to the first command.
+- Write down the language with the index. Another language is another child.
+- `--from entropy=`, and an `ms1` card that names no language, refuse another
+  `--language`: the words of the seed would change with it, and so would the
+  seed.
+
 ### Derive a deterministic password
 
 ```sh

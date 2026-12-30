@@ -502,7 +502,7 @@ fn b1_manual_bip85_commands_run_as_printed() {
     let f = bip85_file();
     let lines = section_lines(&f, "# Deterministic child secrets", None);
     let (n, bad, rep) = run_section(&lines, "mnemonic derive-child", "<");
-    assert!(bad == 0 && n == 5, "runnable={n} failing={bad}\n{rep}");
+    assert!(bad == 0 && n == 6, "runnable={n} failing={bad}\n{rep}");
 }
 
 #[test]
