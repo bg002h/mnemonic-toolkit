@@ -1,5 +1,8 @@
 # BIP-129 cross-implementation fixtures (Coinkite Python reference)
 
+> **Not version 1 yet.** This software has not reached v1 and has not been
+> formally released. Backward compatibility and availability are not guaranteed.
+
 This directory holds the regeneration tooling for the **vendored**
 cross-implementation fixtures that pin the toolkit's BIP-129 §Encryption
 implementation against the independent [Coinkite Python

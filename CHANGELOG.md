@@ -34,7 +34,7 @@ Releases under the `tech-manual-vX.Y.Z` tag namespace are documented inline belo
   fills in up to eight characters that you mark with `?`, also in a share; which losses a 2-of-3 survives; an account's
   public key and one private key below it are the whole account; `convert` from entropy to BIP-38 reads `--passphrase`.
 
-## mnemonic-toolkit [0.117.0] — DATE
+## mnemonic-toolkit [0.117.0] — 2026-12-30
 
 **Check these if you used an earlier version:**
 

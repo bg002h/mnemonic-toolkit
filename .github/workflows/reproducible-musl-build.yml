@@ -170,6 +170,12 @@ on:
       image:
         description: "The BUILT, digest-pinned repro container (ghcr.io/<owner>/repro-musl@sha256:<BUILT-DIGEST>)."
         value: ${{ jobs.build-container.outputs.image }}
+      sha256_x86_64:
+        description: "SHA-256 of the x86_64 .tar.gz the gate built and checked. A caller compares it with the tarball it is about to publish."
+        value: ${{ jobs.repro-x86_64-musl.outputs.sha256 }}
+      sha256_aarch64:
+        description: "The same for aarch64. Empty when run_aarch64 is false."
+        value: ${{ jobs.repro-aarch64-musl.outputs.sha256 }}
   # Manual trigger — lets the WHOLE pipeline (build-container → gates) be
   # exercised on a throwaway tag/branch BEFORE a real release relies on it.
   # Same inputs as workflow_call, sensibly defaulted so a bare "Run workflow"
@@ -286,7 +292,7 @@ jobs:
       # building from the `toolkit` dir yields the byte-identical image the
       # toolkit's pre-P3a `.`-context build produced.
       - name: Checkout the toolkit recipe (Dockerfile.repro)
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           repository: bg002h/mnemonic-toolkit
           ref: ${{ inputs.toolkit_ref || github.sha }}
@@ -409,7 +415,7 @@ jobs:
       GIT_SOURCE_REV: ${{ inputs.git_source_rev }}
       GIT_SOURCES: ${{ inputs.git_sources }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
 
       - name: Resolve toolkit sibling pins for direct dispatch
@@ -529,6 +535,8 @@ jobs:
     permissions:
       contents: read
       packages: read
+    outputs:
+      sha256: ${{ steps.canonical.outputs.sha256 }}
     container:
       image: ${{ needs.build-container.outputs.image }}
       credentials:
@@ -552,7 +560,7 @@ jobs:
     steps:
       # The CALLER's checkout (path: src) provides the crate source + the
       # committed vendor/ tree the --offline build resolves against.
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           path: src
 
@@ -569,7 +577,7 @@ jobs:
       # toolkit at the caller-pinned ref. For the toolkit's own call this is its
       # own HEAD SHA (identical content to `src`), so the build is byte-unchanged.
       - name: Checkout the toolkit recipe (ci/repro/*.sh)
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           repository: bg002h/mnemonic-toolkit
           ref: ${{ inputs.toolkit_ref || github.sha }}
@@ -661,6 +669,16 @@ jobs:
             || { echo "::error::no top-level --remap-path-prefix in the gate recipe." >&2; exit 1; }
           echo "OK: top-level --remap-path-prefix flag form confirmed."
 
+      # Last, so a hash is reported only when every check above passed.
+      - name: report the SHA-256 of the canonical tarball
+        id: canonical
+        run: |
+          set -euo pipefail
+          f="/build/canonical/${BIN}-0.0.0-repro-${ARCH}-linux-musl.tar.gz"
+          line="$(sha256sum "$f")"
+          echo "sha256=${line%% *}" >> "$GITHUB_OUTPUT"
+          echo "$line"
+
   # ── P2 GATE: reproducibility proof for aarch64-musl `mnemonic` ──────────────
   # KEY DIFFERENCE FROM repro-x86_64-musl. There is NO native aarch64 runner, so
   # the build runs via `cross` under QEMU. `cross` itself spawns a QEMU container
@@ -699,6 +717,8 @@ jobs:
     timeout-minutes: 60
     permissions:
       contents: read
+    outputs:
+      sha256: ${{ steps.canonical.outputs.sha256 }}
     env:
       TARGET: aarch64-unknown-linux-musl
       CRATE: ${{ inputs.crate }}
@@ -726,7 +746,7 @@ jobs:
       # The CALLER's checkout (path: src) provides the crate source + the
       # committed vendor/ AND the caller's committed Cross.toml (cross reads it
       # from the build CWD, which is cp -a src/.).
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           path: src
 
@@ -741,27 +761,31 @@ jobs:
       # Source ONLY the gate scripts from the toolkit (F6); Cross.toml stays the
       # caller's (above). For the toolkit's own call this is its own HEAD SHA.
       - name: Checkout the toolkit recipe (ci/repro/*.sh)
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           repository: bg002h/mnemonic-toolkit
           ref: ${{ inputs.toolkit_ref || github.sha }}
           path: toolkit
 
       - name: install pinned rust toolchain + aarch64-musl target
-        uses: dtolnay/rust-toolchain@1.85.0
+        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master, 2026-12-09
         with:
+          toolchain: '1.85.0'
           targets: aarch64-unknown-linux-musl
 
       # Register QEMU/binfmt_misc so `cross` can execute aarch64 binaries (and
       # any subprocesses the gate spawns, e.g. `mnemonic --version`) under
       # emulation — same mechanism as rust.yml's aarch64 cross-test leg.
       - name: register binfmt (qemu) for aarch64
-        uses: docker/setup-qemu-action@v3
+        uses: docker/setup-qemu-action@c7c53464625b32c7a7e944ae62b3e17d2b600130 # v3.7.0
         with:
+          # tonistiigi/binfmt, by digest, not from the Actions cache.
+          image: docker.io/tonistiigi/binfmt@sha256:400a4873b838d1b89194d982c45e5fb3cda4593fbfd7e08a02e76b03b21166f0
+          cache-image: false
           platforms: arm64
 
       - name: install cross
-        run: cargo install --locked cross
+        run: cargo install cross --locked --version 0.2.5
 
       - name: Resolve the pinned SOURCE_DATE_EPOCH (off the COMMIT SHA)
         id: epoch
@@ -849,3 +873,13 @@ jobs:
           grep -nE '\-\-remap-path-prefix=' toolkit/ci/repro/double-build.sh >/dev/null \
             || { echo "::error::no top-level --remap-path-prefix in the gate recipe." >&2; exit 1; }
           echo "OK: top-level --remap-path-prefix flag form confirmed."
+
+      # Last, so a hash is reported only when every check above passed.
+      - name: report the SHA-256 of the canonical tarball
+        id: canonical
+        run: |
+          set -euo pipefail
+          f="/build/canonical/${BIN}-0.0.0-repro-${ARCH}-linux-musl.tar.gz"
+          line="$(sha256sum "$f")"
+          echo "sha256=${line%% *}" >> "$GITHUB_OUTPUT"
+          echo "$line"

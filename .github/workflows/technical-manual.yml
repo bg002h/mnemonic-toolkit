@@ -74,7 +74,7 @@ jobs:
         # WS-derivation (4 dirs up from src/) lands on .../work/<repo>, and
         # REPO_ROOTS[toolkit] = WS/mnemonic-toolkit/crates/mnemonic-toolkit
         # resolves to the checkout. A `path:` override would break this.
-        uses: actions/checkout@v6
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           persist-credentials: false
 
@@ -98,7 +98,7 @@ jobs:
 
       - name: Set up Node.js
         if: steps.guard.outputs.relevant == 'true'
-        uses: actions/setup-node@v6
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
         with:
           node-version: '22'
 
@@ -153,7 +153,7 @@ jobs:
         # rust-toolchain.toml. Skipped on tags, so release assets are always
         # built from fresh installs.
         if: steps.guard.outputs.relevant == 'true' && !startsWith(github.ref, 'refs/tags/')
-        uses: actions/cache@v4
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: ${{ runner.temp }}/sibling-clis
           key: sibling-clis-${{ steps.sibling.outputs.image }}-${{ github.job }}-${{ hashFiles('.github/workflows/technical-manual.yml', 'ci/sibling-tags.sh', 'rust-toolchain.toml') }}
@@ -268,14 +268,14 @@ jobs:
 
       - name: Upload PDF as workflow artifact
         if: steps.guard.outputs.relevant == 'true'
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: m-format-technical-manual-pdf
           path: docs/technical-manual/build/m-format-technical-manual.pdf
 
       - name: Upload HTML as workflow artifact
         if: steps.guard.outputs.relevant == 'true'
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: m-format-technical-manual-html
           path: docs/technical-manual/build/m-format-technical-manual.html
@@ -291,11 +291,11 @@ jobs:
     env:
       GH_REPO: ${{ github.repository }}
     steps:
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: m-format-technical-manual-pdf
           path: build
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: m-format-technical-manual-html
           path: build

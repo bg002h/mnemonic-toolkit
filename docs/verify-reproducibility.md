@@ -212,11 +212,17 @@ minisign -Vm SHA256SUMS.x86_64 -P RWRUl0DYNI0r72HYC0ou+T/7pHEf0km3a8RWHwqGwZmIEM
 sha256sum -c SHA256SUMS.x86_64 --ignore-missing
 ```
 
+**Look at the version too.** `minisign` prints a line
+`Trusted comment: mnemonic mnemonic-toolkit-v<ver> <checksum file>`. Check
+that `<ver>` is the release you meant to download. Every signed release uses the
+same key, so an older one offered in its place passes both commands. If the line
+names another version, or none, do not use the files.
+
 (Swap in the checksum file for your platform from the table. On macOS, where
 `sha256sum` is usually absent, use `shasum -a 256 -c <file> --ignore-missing`.) A signature
 proves who published the checksums; the checksum alone proves only that the
 download is intact. Releases from before signing began have no `.minisig`.
-The toolkit's `scripts/install.sh` runs this check for you when `minisign` is
+The toolkit's `scripts/install.sh` runs these two commands for you when `minisign` is
 installed.
 
 
@@ -324,20 +330,16 @@ rebuilt `.tar.gz` SHA-256 equals the *published* hash. That explicit comparison 
   published release artifact. A literal `== published` assertion would false-RED on
   every schedule (and on every non-release commit), because there is nothing to
   compare the rebuild to.
-- **The `== published` property is already satisfied *structurally* by the release
-  re-home.** The P1/P3 release path does not upload a *separately* built artifact and
-  hope it matches — it **publishes the exact canonical output of the same
-  double-build gate**. Publish and gate therefore share an identical *(commit SHA,
-  container digest, build recipe)* tuple, and the recipe is reproducible **by
-  construction** ⇒ the published artifact **is** the gate-verified binary. The
-  "rebuilt hash == published hash" closed loop holds not because a check asserts it,
-  but because the same byte-for-byte recipe produced both.
+- **The release run makes the comparison itself, before it publishes.** The release
+  path builds the tarball it publishes a second time, with the same *(commit SHA,
+  container digest, build recipe)* tuple as the gate. The job `musl-publish` of
+  `man-pages.yml` compares its SHA-256 with the one the gate reports
+  (`reproducible-musl-build.yml` outputs `sha256_x86_64` and `sha256_aarch64`) and
+  signs and uploads only when they are equal.
 
-An *explicit* per-release closed-loop check — a `release:`-published-triggered job
-that downloads the just-uploaded `SHA256SUMS.<arch>` and asserts equality against a
-**fresh, distinct-path** rebuild — is a worthwhile future addition (it would catch a
-hypothetical upload-path corruption that the structural argument assumes away). It is
-tracked as catalog FOLLOWUP `repro-explicit-published-hash-gate`.
+What no job checks is the upload: a job that downloads the released
+`SHA256SUMS.<arch>` afterwards and compares it with a fresh rebuild is tracked as
+catalog FOLLOWUP `repro-explicit-published-hash-gate`.
 
 ## 9. aarch64-unknown-linux-musl (P2) — built via `cross` under QEMU
 
@@ -361,7 +363,7 @@ image = "ghcr.io/cross-rs/aarch64-unknown-linux-musl@sha256:702154f52b2d8091671a
 
 (Resolved at adoption time, 2026-06-24, via the GHCR registry manifest API:
 `ghcr.io/cross-rs/aarch64-unknown-linux-musl` tag `0.2.5` == `latest` — the
-version `cargo install --locked cross` resolves to; the linux/amd64 sub-manifest
+version `cargo install cross --locked --version 0.2.5` resolves to; the linux/amd64 sub-manifest
 of that index is
 `sha256:53a761857a806b4f73b209a15bf71eacc38a82d5a02e05b166300c4794d7ad83`.)
 
@@ -465,7 +467,7 @@ built by `cross` in its own digest-pinned image, not in the repro-musl-mnemonic-
 # Host: register binfmt (qemu) + install cross, then materialize two paths.
 export GIT_SOURCES="$(sed -nE 's/^source = "git\+([^?"#]+)\?rev=([0-9a-f]{40})#[0-9a-f]{40}"$/\1@\2/p' Cargo.lock | grep -v rust-miniscript | sort -u | tr '\n' ' ')"
 docker run --privileged --rm tonistiigi/binfmt --install arm64   # or docker/setup-qemu-action
-cargo install --locked cross
+cargo install cross --locked --version 0.2.5
 BUILDER=cross CROSS_COMMENT_EXPECT='GCC:' \
   SOURCE_DATE_EPOCH=$(git show -s --format=%ct HEAD) \
   ci/repro/double-build.sh /build-a/src /build-b/src   # A/B (weak for aarch64) + libsecp .o
