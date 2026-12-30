@@ -900,7 +900,10 @@ match a prefix of any length. The `restore with:` line printed beside it
 names the network (`--network <network>`) and the origin the id was computed over (`--account <n>` at a canonical
 account path, else `--origin <path>`, written with `h` so it needs no
 shell quoting), so the command passes `--expect-wallet-id` on your wallet
-as printed. For a multisig template whose keys all sit at one path the line
+as printed. Where a passphrase was used, the line has
+`--passphrase @env:VAR` too: `VAR` is the environment variable that holds the
+passphrase. Without the passphrase the line restores another wallet. For a
+multisig template whose keys all sit at one path the line
 says `--account <n>` when that path is a `bip87` or `bip48` family path at
 account `n`, else `--origin <path>`; the cosigners' mk1 cards come in as
 `--cosigner @N=<mk1>`. Replace that placeholder once per chunk of each

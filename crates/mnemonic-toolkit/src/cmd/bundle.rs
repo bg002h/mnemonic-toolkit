@@ -1864,10 +1864,21 @@ fn emit_template_wallet_id_advisory<E: Write>(
     } else {
         ""
     };
+    let passphrase = if passphrase_used(args, resolved) {
+        " --passphrase @env:VAR"
+    } else {
+        ""
+    };
     let _ = writeln!(
         stderr,
-        "        restore with: restore --md1 <template>{cosigner} --from phrase=- --network {} {origin_flag} [--expect-wallet-id {prefix}]", args.network.human_name()
+        "        restore with: restore --md1 <template>{cosigner} --from phrase=- --network {} {origin_flag}{passphrase} [--expect-wallet-id {prefix}]", args.network.human_name()
     );
+    if !passphrase.is_empty() {
+        let _ = writeln!(
+            stderr,
+            "        VAR is the environment variable that holds the passphrase. Without the passphrase this is another wallet."
+        );
+    }
     if template_desc.n >= 2 {
         let renumbered = typed_to_wire.iter().enumerate().any(|(i, w)| i != *w);
         let numbers = if renumbered {

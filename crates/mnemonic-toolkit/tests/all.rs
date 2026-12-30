@@ -60,6 +60,7 @@ mod cli_bundle_md1_template_multisig;
 mod cli_bundle_multisig;
 mod cli_bundle_origin_path_canon;
 mod cli_bundle_recovery_threshold_text;
+mod cli_bundle_restore_line;
 mod cli_bundle_seedqr_slot;
 mod cli_bundle_slip0132_info;
 mod cli_bundle_watch_only;
