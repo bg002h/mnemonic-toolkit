@@ -9,8 +9,9 @@ pub fn text(words: &str, system: &str) -> Vec<String> {
         "To take the command out, close every other terminal (tmux and screen sessions too), and in this one type:".to_string(),
         "  bash or zsh:  f=$HISTFILE; unset HISTFILE; nano \"$f\"".to_string(),
         "                then delete every line of the command, and save.".to_string(),
-        format!("  fish:         history delete --contains \"{words}\""),
-        "                then answer with the number of the command, typed twice with two dots, as in 1..1".to_string(),
+        "  fish:         history merge".to_string(),
+        format!("                history delete --contains \"{words}\""),
+        "                then answer with the number of every line that shows the command, each typed twice with two dots, as in 1..1 or 1..1 2..2".to_string(),
     ];
     if system == "macos" {
         lines.extend([
@@ -21,10 +22,10 @@ pub fn text(words: &str, system: &str) -> Vec<String> {
         ]);
     }
     lines.extend([
-        "Then close this terminal too: until then the up arrow can bring the command back.".to_string(),
         "Look for the command, never for the secret: typing the secret would put it there again.".to_string(),
         "This does not prove that the secret is gone: your editor, your shell or a backup can hold a copy.".to_string(),
         "Then delete any file you pasted the secret from.".to_string(),
+        "Last, close this terminal too: until then the up arrow can bring the command back.".to_string(),
     ]);
     lines
 }

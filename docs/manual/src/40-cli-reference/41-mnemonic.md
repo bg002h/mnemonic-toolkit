@@ -58,9 +58,10 @@ long after the command finished.
 The refusal names the **class** of what it found and its **position** on
 the command line, never the value or its length, and prints what to do about the copy in your shell's history: the
 safe way for a secret that guards real money is a new one, since copies can stay behind that nobody finds. It gives
-one line for bash and zsh and one for fish to take the command out (in fish, answer with the number of the command
-typed twice with two dots, as in `1..1`), and says that this does not prove that the secret is gone. Look for the
-command, never for the secret.
+one line for bash and zsh and two for fish to take the command out (in fish, answer with the number of every line that
+shows the command, each typed twice with two dots, as in `1..1` or `1..1 2..2`), and says that this does not prove that
+the secret is gone. Look for the command, never for the secret. Type the steps in the shell in which you typed the
+command: a shell started inside another one, and one reached by ssh, su or sudo, has a history of its own.
 
 ### The private channels
 
