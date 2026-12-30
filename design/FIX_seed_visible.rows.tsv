@@ -9,7 +9,7 @@ V05	seed	src/cmd/final_word.rs:68	abandon  abandon abandon abandon abandon aband
 V06	seed	src/cmd/ms_shares.rs:301	abandon  abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about	abandon  abandon	mnemonic ms-shares split --from phrase=- --threshold 2 --shares 3	VISIBLE
 V07	seed	src/cmd/ms_shares.rs:399	$(sed -n 1p shares.txt | tr a-z A-Z)	$(sed -n 1p shares.txt | tr a-z A-Z | cut -c9-28)	mnemonic --allow-argv-secret ms-shares combine --share - --share $(sed -n 2p shares.txt)	VISIBLE
 V08	seed	src/cmd/nostr.rs:232	NSEC1VL029MGPSPEDVA04G90VLTKH6FVH240ZQTV9K0T9AF8935KE9LAQSNLFE5	VL029MGPSPEDVA04G90V	mnemonic nostr --secret-stdin --script-type p2tr	VISIBLE
-V09	seed	src/cmd/repair.rs:561	$(tr a-z A-Z < card.ms1)	$(tr a-z A-Z < card.ms1 | cut -c9-28)	mnemonic repair mt1p9h8jqq9qqqqgqqqqqqqyqherdfykhhpey6z2cvafak8804qd7g0dl6v8ex9wr2cvky023skwkeud2229sax -	VISIBLE
+V09	seed	src/cmd/repair.rs:561	$(tr a-z A-Z < card.ms1)	$(tr a-z A-Z < card.ms1 | cut -c9-28)	mnemonic repair mt1p64chqq9qqqqgqqqqqqqyqherdfykhhpey6z2cvafak8804qd7g0dl6v8ex9wr2cvky023sdu3a3jt9kk9kf -	VISIBLE
 V10	seed	src/cmd/repair.rs:716	$(sed 's/./p/20' card.ms1)	$(sed 's/./p/20' card.ms1 | cut -c9-28)	mnemonic repair --ms1 -	VISIBLE
 V11	seed	src/repair.rs:413	$(tr a-z A-Z < card.ms1)	$(tr a-z A-Z < card.ms1 | cut -c9-28)	mnemonic inspect -	VISIBLE
 V12	seed	src/repair.rs:474	$(tr a-z A-Z < card.ms1)	$(tr a-z A-Z < card.ms1 | cut -c9-28)	mnemonic inspect --ms1 -	VISIBLE

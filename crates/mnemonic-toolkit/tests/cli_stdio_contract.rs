@@ -200,7 +200,7 @@ mod linux_rows {
     fn stdio_r6() {
         equals_oracle("R6", "O6");
         let o = run_row("R6");
-        assert!(o.stdout.starts_with("rc=0\nmt1p9h8jqq9qq"), "{}", o.stdout);
+        assert!(o.stdout.starts_with("rc=0\nmt1p64chqq9qq"), "{}", o.stdout);
         assert!(!o.stderr.contains("UNREADABLE STRING"), "{}", o.stderr);
     }
     /// D1.1's fourth read, `run_mt1`'s own `--in` file read (typed mt1 string plus `--in F`):
@@ -214,7 +214,7 @@ mod linux_rows {
             "sed 1d v0.txt > b26.txt; umask 077; mnemonic repair \"$(sed -n 1p v0.txt)\" --in b26.txt > o.txt 2> e.txt; echo \"rc=$?\"; cat o.txt; grep -v '^ ' e.txt",
         );
         assert!(
-            clean.stdout.starts_with("rc=0\nmt1p9h8jqq9qq"),
+            clean.stdout.starts_with("rc=0\nmt1p64chqq9qq"),
             "{}",
             clean.stdout
         );
@@ -254,8 +254,9 @@ mod linux_rows {
         let o = run_row("P10");
         assert_eq!(o.exit, 0);
         assert_eq!(o.stdout, "rc=0\n6\n");
-        assert!(o.stderr.contains("UNREADABLE STRING"), "{}", o.stderr);
-        assert!(o.stderr.contains("character '\\u{feff}'"), "{}", o.stderr);
+        // mt 0.7.0 reads a UTF-8 byte order mark.
+        assert!(!o.stderr.contains("UNREADABLE STRING"), "{}", o.stderr);
+        assert!(o.stderr.contains("6 chunks, set 0xd5717"), "{}", o.stderr);
     }
 
     #[test]

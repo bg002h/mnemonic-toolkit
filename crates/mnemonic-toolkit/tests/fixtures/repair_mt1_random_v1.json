@@ -1,0 +1,727 @@
+{
+ "about": "Regtest test payments only. See tests/cli_repair_mt1.rs.",
+ "cases": [
+  {
+   "name": "one-signing: whole",
+   "original": [
+    "mt1pjlt9qqrqqqqgqqqqqqqyq75x9r2xdnzq0pzatxhg0yqmj6plgdst3hpydk7jrtpy0a957sxfczlqy79evyv8gu",
+    "mt1pjlt9qqrqqp2uqqqqqqlhllllcpspks6qqqqqqqqxtk4y28c6yedn0hky7e54d8ptu88pn64fqpwpwqmqt08t0w",
+    "mt1pjlt9qqrqqztqsmmz9vq9qpkcr0s3aqgwg8huykhvq5krdwtu3cwhgvh8w6qva92wspq38f54g5sew9cghx5rnc",
+    "mt1pjlt9qqrqqrtxcu2w4n5yjc2m9paadwv3ujsla8l8l62czlq7r8lj6xel26dy6sqqqqqqc70a7n3gy4pcp"
+   ],
+   "input": [
+    "mt1pjlt9qqrqqqqgqqqqqqqyq75x9r2xdnzq0pzatxhg0yqmj6plgdst3hpydk7jrtpy0a957sxfczlqy79evyv8gu",
+    "mt1pjlt9qqrqqp2uqqqqqqlhllllcpspks6qqqqqqqqxtk4y28c6yedn0hky7e54d8ptu88pn64fqpwpwqmqt08t0w",
+    "mt1pjlt9qqrqqztqsmmz9vq9qpkcr0s3aqgwg8huykhvq5krdwtu3cwhgvh8w6qva92wspq38f54g5sew9cghx5rnc",
+    "mt1pjlt9qqrqqrtxcu2w4n5yjc2m9paadwv3ujsla8l8l62czlq7r8lj6xel26dy6sqqqqqqc70a7n3gy4pcp"
+   ],
+   "exit": 0,
+   "stdout": [
+    "mt1pjlt9qqrqqqqgqqqqqqqyq75x9r2xdnzq0pzatxhg0yqmj6plgdst3hpydk7jrtpy0a957sxfczlqy79evyv8gu",
+    "mt1pjlt9qqrqqp2uqqqqqqlhllllcpspks6qqqqqqqqxtk4y28c6yedn0hky7e54d8ptu88pn64fqpwpwqmqt08t0w",
+    "mt1pjlt9qqrqqztqsmmz9vq9qpkcr0s3aqgwg8huykhvq5krdwtu3cwhgvh8w6qva92wspq38f54g5sew9cghx5rnc",
+    "mt1pjlt9qqrqqrtxcu2w4n5yjc2m9paadwv3ujsla8l8l62czlq7r8lj6xel26dy6sqqqqqqc70a7n3gy4pcp"
+   ],
+   "says": "whole"
+  },
+  {
+   "name": "one-signing: one symbol",
+   "original": [
+    "mt1pjlt9qqrqqqqgqqqqqqqyq75x9r2xdnzq0pzatxhg0yqmj6plgdst3hpydk7jrtpy0a957sxfczlqy79evyv8gu",
+    "mt1pjlt9qqrqqp2uqqqqqqlhllllcpspks6qqqqqqqqxtk4y28c6yedn0hky7e54d8ptu88pn64fqpwpwqmqt08t0w",
+    "mt1pjlt9qqrqqztqsmmz9vq9qpkcr0s3aqgwg8huykhvq5krdwtu3cwhgvh8w6qva92wspq38f54g5sew9cghx5rnc",
+    "mt1pjlt9qqrqqrtxcu2w4n5yjc2m9paadwv3ujsla8l8l62czlq7r8lj6xel26dy6sqqqqqqc70a7n3gy4pcp"
+   ],
+   "input": [
+    "mt1pjlt9qqrqqqqgqqqqqqqyq75x9r2xdnzq0pzatxhg0yqmj6plgdst3hpydk7jrtpy0a957sxfczlqy79evyv8gu",
+    "mt1pjlt9qqrqqp2uqqqqqqlhllllcpspks6qqfqqqqqxtk4y28c6yedn0hky7e54d8ptu88pn64fqpwpwqmqt08t0w",
+    "mt1pjlt9qqrqqztqsmmz9vq9qpkcr0s3aqgwg8huykhvq5krdwtu3cwhgvh8w6qva92wspq38f54g5sew9cghx5rnc",
+    "mt1pjlt9qqrqqrtxcu2w4n5yjc2m9paadwv3ujsla8l8l62czlq7r8lj6xel26dy6sqqqqqqc70a7n3gy4pcp"
+   ],
+   "exit": 16,
+   "stdout": [
+    "mt1pjlt9qqrqqqqgqqqqqqqyq75x9r2xdnzq0pzatxhg0yqmj6plgdst3hpydk7jrtpy0a957sxfczlqy79evyv8gu",
+    "mt1pjlt9qqrqqp2uqqqqqqlhllllcpspks6qqqqqqqqxtk4y28c6yedn0hky7e54d8ptu88pn64fqpwpwqmqt08t0w",
+    "mt1pjlt9qqrqqztqsmmz9vq9qpkcr0s3aqgwg8huykhvq5krdwtu3cwhgvh8w6qva92wspq38f54g5sew9cghx5rnc",
+    "mt1pjlt9qqrqqrtxcu2w4n5yjc2m9paadwv3ujsla8l8l62czlq7r8lj6xel26dy6sqqqqqqc70a7n3gy4pcp"
+   ],
+   "says": "whole"
+  },
+  {
+   "name": "one-signing: four symbols in one string",
+   "original": [
+    "mt1pjlt9qqrqqqqgqqqqqqqyq75x9r2xdnzq0pzatxhg0yqmj6plgdst3hpydk7jrtpy0a957sxfczlqy79evyv8gu",
+    "mt1pjlt9qqrqqp2uqqqqqqlhllllcpspks6qqqqqqqqxtk4y28c6yedn0hky7e54d8ptu88pn64fqpwpwqmqt08t0w",
+    "mt1pjlt9qqrqqztqsmmz9vq9qpkcr0s3aqgwg8huykhvq5krdwtu3cwhgvh8w6qva92wspq38f54g5sew9cghx5rnc",
+    "mt1pjlt9qqrqqrtxcu2w4n5yjc2m9paadwv3ujsla8l8l62czlq7r8lj6xel26dy6sqqqqqqc70a7n3gy4pcp"
+   ],
+   "input": [
+    "mt1pjlt9qqrqqqqgqqqqqqqyq75x9r2xdnzq0pzatxhg0yqmj6plgdst3hpydk7jrtpy0a957sxfczlqy79evyv8gu",
+    "mt1pjlt9qqrqqp2uqqqqqqlhllllcpspks6qqqqqqqqxtk4y28c6yedn0hky7e54d8ptu88pn64fqpwpwqmqt08t0w",
+    "mt1pllt9qqrqqztqsmmz9vq9qpkcr0s3aqgwn8huykhvq5krdwtu3cwhgvh8p6qva92wspq38f54g5sew9cghx5rcc",
+    "mt1pjlt9qqrqqrtxcu2w4n5yjc2m9paadwv3ujsla8l8l62czlq7r8lj6xel26dy6sqqqqqqc70a7n3gy4pcp"
+   ],
+   "exit": 16,
+   "stdout": [
+    "mt1pjlt9qqrqqqqgqqqqqqqyq75x9r2xdnzq0pzatxhg0yqmj6plgdst3hpydk7jrtpy0a957sxfczlqy79evyv8gu",
+    "mt1pjlt9qqrqqp2uqqqqqqlhllllcpspks6qqqqqqqqxtk4y28c6yedn0hky7e54d8ptu88pn64fqpwpwqmqt08t0w",
+    "mt1pjlt9qqrqqztqsmmz9vq9qpkcr0s3aqgwg8huykhvq5krdwtu3cwhgvh8w6qva92wspq38f54g5sew9cghx5rnc",
+    "mt1pjlt9qqrqqrtxcu2w4n5yjc2m9paadwv3ujsla8l8l62czlq7r8lj6xel26dy6sqqqqqqc70a7n3gy4pcp"
+   ],
+   "says": "whole"
+  },
+  {
+   "name": "one-signing: one symbol in each of four strings",
+   "original": [
+    "mt1pjlt9qqrqqqqgqqqqqqqyq75x9r2xdnzq0pzatxhg0yqmj6plgdst3hpydk7jrtpy0a957sxfczlqy79evyv8gu",
+    "mt1pjlt9qqrqqp2uqqqqqqlhllllcpspks6qqqqqqqqxtk4y28c6yedn0hky7e54d8ptu88pn64fqpwpwqmqt08t0w",
+    "mt1pjlt9qqrqqztqsmmz9vq9qpkcr0s3aqgwg8huykhvq5krdwtu3cwhgvh8w6qva92wspq38f54g5sew9cghx5rnc",
+    "mt1pjlt9qqrqqrtxcu2w4n5yjc2m9paadwv3ujsla8l8l62czlq7r8lj6xel26dy6sqqqqqqc70a7n3gy4pcp"
+   ],
+   "input": [
+    "mt1pjlt9qqrqqqqgqqqqqqqyq75x9r2xdnzq0pzatxqg0yqmj6plgdst3hpydk7jrtpy0a957sxfczlqy79evyv8gu",
+    "mt1pjlt9qqrqqp2uqqqqqqlhlllgcpspks6qqqqqqqqxtk4y28c6yedn0hky7e54d8ptu88pn64fqpwpwqmqt08t0w",
+    "mt1pjlt9qqrqqztqsmmv9vq9qpkcr0s3aqgwg8huykhvq5krdwtu3cwhgvh8w6qva92wspq38f54g5sew9cghx5rnc",
+    "mt1pjlt9qqrqqrtxcu3w4n5yjc2m9paadwv3ujsla8l8l62czlq7r8lj6xel26dy6sqqqqqqc70a7n3gy4pcp"
+   ],
+   "exit": 16,
+   "stdout": [
+    "mt1pjlt9qqrqqqqgqqqqqqqyq75x9r2xdnzq0pzatxhg0yqmj6plgdst3hpydk7jrtpy0a957sxfczlqy79evyv8gu",
+    "mt1pjlt9qqrqqp2uqqqqqqlhllllcpspks6qqqqqqqqxtk4y28c6yedn0hky7e54d8ptu88pn64fqpwpwqmqt08t0w",
+    "mt1pjlt9qqrqqztqsmmz9vq9qpkcr0s3aqgwg8huykhvq5krdwtu3cwhgvh8w6qva92wspq38f54g5sew9cghx5rnc",
+    "mt1pjlt9qqrqqrtxcu2w4n5yjc2m9paadwv3ujsla8l8l62czlq7r8lj6xel26dy6sqqqqqqc70a7n3gy4pcp"
+   ],
+   "says": "whole"
+  },
+  {
+   "name": "one-signing: a string missing",
+   "original": [
+    "mt1pjlt9qqrqqqqgqqqqqqqyq75x9r2xdnzq0pzatxhg0yqmj6plgdst3hpydk7jrtpy0a957sxfczlqy79evyv8gu",
+    "mt1pjlt9qqrqqp2uqqqqqqlhllllcpspks6qqqqqqqqxtk4y28c6yedn0hky7e54d8ptu88pn64fqpwpwqmqt08t0w",
+    "mt1pjlt9qqrqqztqsmmz9vq9qpkcr0s3aqgwg8huykhvq5krdwtu3cwhgvh8w6qva92wspq38f54g5sew9cghx5rnc",
+    "mt1pjlt9qqrqqrtxcu2w4n5yjc2m9paadwv3ujsla8l8l62czlq7r8lj6xel26dy6sqqqqqqc70a7n3gy4pcp"
+   ],
+   "input": [
+    "mt1pjlt9qqrqqp2uqqqqqqlhllllcpspks6qqqqqqqqxtk4y28c6yedn0hky7e54d8ptu88pn64fqpwpwqmqt08t0w",
+    "mt1pjlt9qqrqqztqsmmz9vq9qpkcr0s3aqgwg8huykhvq5krdwtu3cwhgvh8w6qva92wspq38f54g5sew9cghx5rnc",
+    "mt1pjlt9qqrqqrtxcu2w4n5yjc2m9paadwv3ujsla8l8l62czlq7r8lj6xel26dy6sqqqqqqc70a7n3gy4pcp"
+   ],
+   "exit": 0,
+   "stdout": [
+    "mt1pjlt9qqrqqp2uqqqqqqlhllllcpspks6qqqqqqqqxtk4y28c6yedn0hky7e54d8ptu88pn64fqpwpwqmqt08t0w",
+    "mt1pjlt9qqrqqztqsmmz9vq9qpkcr0s3aqgwg8huykhvq5krdwtu3cwhgvh8w6qva92wspq38f54g5sew9cghx5rnc",
+    "mt1pjlt9qqrqqrtxcu2w4n5yjc2m9paadwv3ujsla8l8l62czlq7r8lj6xel26dy6sqqqqqqc70a7n3gy4pcp"
+   ],
+   "says": "partial"
+  },
+  {
+   "name": "one-signing: a string missing and one symbol",
+   "original": [
+    "mt1pjlt9qqrqqqqgqqqqqqqyq75x9r2xdnzq0pzatxhg0yqmj6plgdst3hpydk7jrtpy0a957sxfczlqy79evyv8gu",
+    "mt1pjlt9qqrqqp2uqqqqqqlhllllcpspks6qqqqqqqqxtk4y28c6yedn0hky7e54d8ptu88pn64fqpwpwqmqt08t0w",
+    "mt1pjlt9qqrqqztqsmmz9vq9qpkcr0s3aqgwg8huykhvq5krdwtu3cwhgvh8w6qva92wspq38f54g5sew9cghx5rnc",
+    "mt1pjlt9qqrqqrtxcu2w4n5yjc2m9paadwv3ujsla8l8l62czlq7r8lj6xel26dy6sqqqqqqc70a7n3gy4pcp"
+   ],
+   "input": [
+    "mt1pjlt9qqrqqp2uqqqqqqlhllllcpspks6qqqqqqqqxtk4y28c6yedn0hky7e54d8ptu88pn64fqpwpwqmqt08t0w",
+    "mt1pjlt9qqrqqztqsmmz9vq9qpkcr0s3aqgwg8huykhvq5krdwtu3cwhgvh8w6qva92nspq38f54g5sew9cghx5rnc",
+    "mt1pjlt9qqrqqrtxcu2w4n5yjc2m9paadwv3ujsla8l8l62czlq7r8lj6xel26dy6sqqqqqqc70a7n3gy4pcp"
+   ],
+   "exit": 16,
+   "stdout": [
+    "mt1pjlt9qqrqqp2uqqqqqqlhllllcpspks6qqqqqqqqxtk4y28c6yedn0hky7e54d8ptu88pn64fqpwpwqmqt08t0w",
+    "mt1pjlt9qqrqqztqsmmz9vq9qpkcr0s3aqgwg8huykhvq5krdwtu3cwhgvh8w6qva92wspq38f54g5sew9cghx5rnc",
+    "mt1pjlt9qqrqqrtxcu2w4n5yjc2m9paadwv3ujsla8l8l62czlq7r8lj6xel26dy6sqqqqqqc70a7n3gy4pcp"
+   ],
+   "says": "partial"
+  },
+  {
+   "name": "one-signing: a string twice",
+   "original": [
+    "mt1pjlt9qqrqqqqgqqqqqqqyq75x9r2xdnzq0pzatxhg0yqmj6plgdst3hpydk7jrtpy0a957sxfczlqy79evyv8gu",
+    "mt1pjlt9qqrqqp2uqqqqqqlhllllcpspks6qqqqqqqqxtk4y28c6yedn0hky7e54d8ptu88pn64fqpwpwqmqt08t0w",
+    "mt1pjlt9qqrqqztqsmmz9vq9qpkcr0s3aqgwg8huykhvq5krdwtu3cwhgvh8w6qva92wspq38f54g5sew9cghx5rnc",
+    "mt1pjlt9qqrqqrtxcu2w4n5yjc2m9paadwv3ujsla8l8l62czlq7r8lj6xel26dy6sqqqqqqc70a7n3gy4pcp"
+   ],
+   "input": [
+    "mt1pjlt9qqrqqqqgqqqqqqqyq75x9r2xdnzq0pzatxhg0yqmj6plgdst3hpydk7jrtpy0a957sxfczlqy79evyv8gu",
+    "mt1pjlt9qqrqqp2uqqqqqqlhllllcpspks6qqqqqqqqxtk4y28c6yedn0hky7e54d8ptu88pn64fqpwpwqmqt08t0w",
+    "mt1pjlt9qqrqqztqsmmz9vq9qpkcr0s3aqgwg8huykhvq5krdwtu3cwhgvh8w6qva92wspq38f54g5sew9cghx5rnc",
+    "mt1pjlt9qqrqqrtxcu2w4n5yjc2m9paadwv3ujsla8l8l62czlq7r8lj6xel26dy6sqqqqqqc70a7n3gy4pcp",
+    "mt1pjlt9qqrqqrtxcu2w4n5yjc2m9paadwv3ujsla8l8l62czlq7r8lj6xel26dy6sqqqqqqc70a7n3gy4pcp"
+   ],
+   "exit": 0,
+   "stdout": [
+    "mt1pjlt9qqrqqqqgqqqqqqqyq75x9r2xdnzq0pzatxhg0yqmj6plgdst3hpydk7jrtpy0a957sxfczlqy79evyv8gu",
+    "mt1pjlt9qqrqqp2uqqqqqqlhllllcpspks6qqqqqqqqxtk4y28c6yedn0hky7e54d8ptu88pn64fqpwpwqmqt08t0w",
+    "mt1pjlt9qqrqqztqsmmz9vq9qpkcr0s3aqgwg8huykhvq5krdwtu3cwhgvh8w6qva92wspq38f54g5sew9cghx5rnc",
+    "mt1pjlt9qqrqqrtxcu2w4n5yjc2m9paadwv3ujsla8l8l62czlq7r8lj6xel26dy6sqqqqqqc70a7n3gy4pcp"
+   ],
+   "says": "whole"
+  },
+  {
+   "name": "one-signing: in another order",
+   "original": [
+    "mt1pjlt9qqrqqqqgqqqqqqqyq75x9r2xdnzq0pzatxhg0yqmj6plgdst3hpydk7jrtpy0a957sxfczlqy79evyv8gu",
+    "mt1pjlt9qqrqqp2uqqqqqqlhllllcpspks6qqqqqqqqxtk4y28c6yedn0hky7e54d8ptu88pn64fqpwpwqmqt08t0w",
+    "mt1pjlt9qqrqqztqsmmz9vq9qpkcr0s3aqgwg8huykhvq5krdwtu3cwhgvh8w6qva92wspq38f54g5sew9cghx5rnc",
+    "mt1pjlt9qqrqqrtxcu2w4n5yjc2m9paadwv3ujsla8l8l62czlq7r8lj6xel26dy6sqqqqqqc70a7n3gy4pcp"
+   ],
+   "input": [
+    "mt1pjlt9qqrqqrtxcu2w4n5yjc2m9paadwv3ujsla8l8l62czlq7r8lj6xel26dy6sqqqqqqc70a7n3gy4pcp",
+    "mt1pjlt9qqrqqztqsmmz9vq9qpkcr0s3aqgwg8huykhvq5krdwtu3cwhgvh8w6qva92wspq38f54g5sew9cghx5rnc",
+    "mt1pjlt9qqrqqp2uqqqqqqlhllllcpspks6qqqqqqqqxtk4y28c6yedn0hky7e54d8ptu88pn64fqpwpwqmqt08t0w",
+    "mt1pjlt9qqrqqqqgqqqqqqqyq75x9r2xdnzq0pzatxhg0yqmj6plgdst3hpydk7jrtpy0a957sxfczlqy79evyv8gu"
+   ],
+   "exit": 0,
+   "stdout": [
+    "mt1pjlt9qqrqqqqgqqqqqqqyq75x9r2xdnzq0pzatxhg0yqmj6plgdst3hpydk7jrtpy0a957sxfczlqy79evyv8gu",
+    "mt1pjlt9qqrqqp2uqqqqqqlhllllcpspks6qqqqqqqqxtk4y28c6yedn0hky7e54d8ptu88pn64fqpwpwqmqt08t0w",
+    "mt1pjlt9qqrqqztqsmmz9vq9qpkcr0s3aqgwg8huykhvq5krdwtu3cwhgvh8w6qva92wspq38f54g5sew9cghx5rnc",
+    "mt1pjlt9qqrqqrtxcu2w4n5yjc2m9paadwv3ujsla8l8l62czlq7r8lj6xel26dy6sqqqqqqc70a7n3gy4pcp"
+   ],
+   "says": "whole"
+  },
+  {
+   "name": "two-signings: whole",
+   "original": [
+    "mt1p68fyqqgqqqqgqqqqqqqyq75x9r2xdnzq0pzatxhg0yqmj6plgdst3hpydk7jrtpy0a957sxu8ztsms9plyms",
+    "mt1p68fyqqgqqpya0sqqqqqr7lllllqyqgsycqqqqqqqqew653fahkrwdh9vhal7nm5e8ke58zy9srrmnue4s8hc",
+    "mt1p68fyqqgqqzr7ga28wp3zkqgqz8xpzqygqkke6lpx89a4gzs572hvrjqxwl5k6n4z7hgqsj75l5uapz4xektm",
+    "mt1p68fyqqgqqr2gddh28t5vwgkq3qpgxxn4pkfg2c8elpjx489j90f3wjewv0350hr42jm7rnscjruvvz32hmyl",
+    "mt1p68fyqqgqqyqdr7tmqpgucygq3q96y9mf5y936umejx26l3572qv5lkc393lecdqltj5w33cjdfrula5pygac",
+    "mt1p68fyqqgqq9as05crgzypt98zlqqh3693zlfhh620c0envdj9jmgevue8368gxxmm023nmuzmwflf02a4gg6j",
+    "mt1p68fyqqgqqxq954yggz7573tghgwrw6c4xuy2gxa7ste8vacy49k4amj3nhu0hh2ptg79uzzpaxpddhppcn30",
+    "mt1p68fyqqgqq8qvwh7zjy3vwm9h50zu4g9x2gfguhshhf8n2j423asdsggj4zn3y85ggzemzpu7s8uah7kh57en",
+    "mt1p68fyqqgqqgrrfz2gdhep7fvmf722ny0ht4m5k8vu8kgzd3q8f3de9hay6n4ejsqqqq4nmkgy3vxq35a"
+   ],
+   "input": [
+    "mt1p68fyqqgqqqqgqqqqqqqyq75x9r2xdnzq0pzatxhg0yqmj6plgdst3hpydk7jrtpy0a957sxu8ztsms9plyms",
+    "mt1p68fyqqgqqpya0sqqqqqr7lllllqyqgsycqqqqqqqqew653fahkrwdh9vhal7nm5e8ke58zy9srrmnue4s8hc",
+    "mt1p68fyqqgqqzr7ga28wp3zkqgqz8xpzqygqkke6lpx89a4gzs572hvrjqxwl5k6n4z7hgqsj75l5uapz4xektm",
+    "mt1p68fyqqgqqr2gddh28t5vwgkq3qpgxxn4pkfg2c8elpjx489j90f3wjewv0350hr42jm7rnscjruvvz32hmyl",
+    "mt1p68fyqqgqqyqdr7tmqpgucygq3q96y9mf5y936umejx26l3572qv5lkc393lecdqltj5w33cjdfrula5pygac",
+    "mt1p68fyqqgqq9as05crgzypt98zlqqh3693zlfhh620c0envdj9jmgevue8368gxxmm023nmuzmwflf02a4gg6j",
+    "mt1p68fyqqgqqxq954yggz7573tghgwrw6c4xuy2gxa7ste8vacy49k4amj3nhu0hh2ptg79uzzpaxpddhppcn30",
+    "mt1p68fyqqgqq8qvwh7zjy3vwm9h50zu4g9x2gfguhshhf8n2j423asdsggj4zn3y85ggzemzpu7s8uah7kh57en",
+    "mt1p68fyqqgqqgrrfz2gdhep7fvmf722ny0ht4m5k8vu8kgzd3q8f3de9hay6n4ejsqqqq4nmkgy3vxq35a"
+   ],
+   "exit": 0,
+   "stdout": [
+    "mt1p68fyqqgqqqqgqqqqqqqyq75x9r2xdnzq0pzatxhg0yqmj6plgdst3hpydk7jrtpy0a957sxu8ztsms9plyms",
+    "mt1p68fyqqgqqpya0sqqqqqr7lllllqyqgsycqqqqqqqqew653fahkrwdh9vhal7nm5e8ke58zy9srrmnue4s8hc",
+    "mt1p68fyqqgqqzr7ga28wp3zkqgqz8xpzqygqkke6lpx89a4gzs572hvrjqxwl5k6n4z7hgqsj75l5uapz4xektm",
+    "mt1p68fyqqgqqr2gddh28t5vwgkq3qpgxxn4pkfg2c8elpjx489j90f3wjewv0350hr42jm7rnscjruvvz32hmyl",
+    "mt1p68fyqqgqqyqdr7tmqpgucygq3q96y9mf5y936umejx26l3572qv5lkc393lecdqltj5w33cjdfrula5pygac",
+    "mt1p68fyqqgqq9as05crgzypt98zlqqh3693zlfhh620c0envdj9jmgevue8368gxxmm023nmuzmwflf02a4gg6j",
+    "mt1p68fyqqgqqxq954yggz7573tghgwrw6c4xuy2gxa7ste8vacy49k4amj3nhu0hh2ptg79uzzpaxpddhppcn30",
+    "mt1p68fyqqgqq8qvwh7zjy3vwm9h50zu4g9x2gfguhshhf8n2j423asdsggj4zn3y85ggzemzpu7s8uah7kh57en",
+    "mt1p68fyqqgqqgrrfz2gdhep7fvmf722ny0ht4m5k8vu8kgzd3q8f3de9hay6n4ejsqqqq4nmkgy3vxq35a"
+   ],
+   "says": "whole"
+  },
+  {
+   "name": "two-signings: one symbol",
+   "original": [
+    "mt1p68fyqqgqqqqgqqqqqqqyq75x9r2xdnzq0pzatxhg0yqmj6plgdst3hpydk7jrtpy0a957sxu8ztsms9plyms",
+    "mt1p68fyqqgqqpya0sqqqqqr7lllllqyqgsycqqqqqqqqew653fahkrwdh9vhal7nm5e8ke58zy9srrmnue4s8hc",
+    "mt1p68fyqqgqqzr7ga28wp3zkqgqz8xpzqygqkke6lpx89a4gzs572hvrjqxwl5k6n4z7hgqsj75l5uapz4xektm",
+    "mt1p68fyqqgqqr2gddh28t5vwgkq3qpgxxn4pkfg2c8elpjx489j90f3wjewv0350hr42jm7rnscjruvvz32hmyl",
+    "mt1p68fyqqgqqyqdr7tmqpgucygq3q96y9mf5y936umejx26l3572qv5lkc393lecdqltj5w33cjdfrula5pygac",
+    "mt1p68fyqqgqq9as05crgzypt98zlqqh3693zlfhh620c0envdj9jmgevue8368gxxmm023nmuzmwflf02a4gg6j",
+    "mt1p68fyqqgqqxq954yggz7573tghgwrw6c4xuy2gxa7ste8vacy49k4amj3nhu0hh2ptg79uzzpaxpddhppcn30",
+    "mt1p68fyqqgqq8qvwh7zjy3vwm9h50zu4g9x2gfguhshhf8n2j423asdsggj4zn3y85ggzemzpu7s8uah7kh57en",
+    "mt1p68fyqqgqqgrrfz2gdhep7fvmf722ny0ht4m5k8vu8kgzd3q8f3de9hay6n4ejsqqqq4nmkgy3vxq35a"
+   ],
+   "input": [
+    "mt1p68fyqqgqqqqgqqqqqqqyq75x9r2xdnzq0pzatxhg0yqmj6plgdst3hpydk7jrtpy0a957sxu8ztsms9plyms",
+    "mt1p68fyqqgqqpya0sqqqqqr7lllllqyqg7ycqqqqqqqqew653fahkrwdh9vhal7nm5e8ke58zy9srrmnue4s8hc",
+    "mt1p68fyqqgqqzr7ga28wp3zkqgqz8xpzqygqkke6lpx89a4gzs572hvrjqxwl5k6n4z7hgqsj75l5uapz4xektm",
+    "mt1p68fyqqgqqr2gddh28t5vwgkq3qpgxxn4pkfg2c8elpjx489j90f3wjewv0350hr42jm7rnscjruvvz32hmyl",
+    "mt1p68fyqqgqqyqdr7tmqpgucygq3q96y9mf5y936umejx26l3572qv5lkc393lecdqltj5w33cjdfrula5pygac",
+    "mt1p68fyqqgqq9as05crgzypt98zlqqh3693zlfhh620c0envdj9jmgevue8368gxxmm023nmuzmwflf02a4gg6j",
+    "mt1p68fyqqgqqxq954yggz7573tghgwrw6c4xuy2gxa7ste8vacy49k4amj3nhu0hh2ptg79uzzpaxpddhppcn30",
+    "mt1p68fyqqgqq8qvwh7zjy3vwm9h50zu4g9x2gfguhshhf8n2j423asdsggj4zn3y85ggzemzpu7s8uah7kh57en",
+    "mt1p68fyqqgqqgrrfz2gdhep7fvmf722ny0ht4m5k8vu8kgzd3q8f3de9hay6n4ejsqqqq4nmkgy3vxq35a"
+   ],
+   "exit": 16,
+   "stdout": [
+    "mt1p68fyqqgqqqqgqqqqqqqyq75x9r2xdnzq0pzatxhg0yqmj6plgdst3hpydk7jrtpy0a957sxu8ztsms9plyms",
+    "mt1p68fyqqgqqpya0sqqqqqr7lllllqyqgsycqqqqqqqqew653fahkrwdh9vhal7nm5e8ke58zy9srrmnue4s8hc",
+    "mt1p68fyqqgqqzr7ga28wp3zkqgqz8xpzqygqkke6lpx89a4gzs572hvrjqxwl5k6n4z7hgqsj75l5uapz4xektm",
+    "mt1p68fyqqgqqr2gddh28t5vwgkq3qpgxxn4pkfg2c8elpjx489j90f3wjewv0350hr42jm7rnscjruvvz32hmyl",
+    "mt1p68fyqqgqqyqdr7tmqpgucygq3q96y9mf5y936umejx26l3572qv5lkc393lecdqltj5w33cjdfrula5pygac",
+    "mt1p68fyqqgqq9as05crgzypt98zlqqh3693zlfhh620c0envdj9jmgevue8368gxxmm023nmuzmwflf02a4gg6j",
+    "mt1p68fyqqgqqxq954yggz7573tghgwrw6c4xuy2gxa7ste8vacy49k4amj3nhu0hh2ptg79uzzpaxpddhppcn30",
+    "mt1p68fyqqgqq8qvwh7zjy3vwm9h50zu4g9x2gfguhshhf8n2j423asdsggj4zn3y85ggzemzpu7s8uah7kh57en",
+    "mt1p68fyqqgqqgrrfz2gdhep7fvmf722ny0ht4m5k8vu8kgzd3q8f3de9hay6n4ejsqqqq4nmkgy3vxq35a"
+   ],
+   "says": "whole"
+  },
+  {
+   "name": "two-signings: four symbols in one string",
+   "original": [
+    "mt1p68fyqqgqqqqgqqqqqqqyq75x9r2xdnzq0pzatxhg0yqmj6plgdst3hpydk7jrtpy0a957sxu8ztsms9plyms",
+    "mt1p68fyqqgqqpya0sqqqqqr7lllllqyqgsycqqqqqqqqew653fahkrwdh9vhal7nm5e8ke58zy9srrmnue4s8hc",
+    "mt1p68fyqqgqqzr7ga28wp3zkqgqz8xpzqygqkke6lpx89a4gzs572hvrjqxwl5k6n4z7hgqsj75l5uapz4xektm",
+    "mt1p68fyqqgqqr2gddh28t5vwgkq3qpgxxn4pkfg2c8elpjx489j90f3wjewv0350hr42jm7rnscjruvvz32hmyl",
+    "mt1p68fyqqgqqyqdr7tmqpgucygq3q96y9mf5y936umejx26l3572qv5lkc393lecdqltj5w33cjdfrula5pygac",
+    "mt1p68fyqqgqq9as05crgzypt98zlqqh3693zlfhh620c0envdj9jmgevue8368gxxmm023nmuzmwflf02a4gg6j",
+    "mt1p68fyqqgqqxq954yggz7573tghgwrw6c4xuy2gxa7ste8vacy49k4amj3nhu0hh2ptg79uzzpaxpddhppcn30",
+    "mt1p68fyqqgqq8qvwh7zjy3vwm9h50zu4g9x2gfguhshhf8n2j423asdsggj4zn3y85ggzemzpu7s8uah7kh57en",
+    "mt1p68fyqqgqqgrrfz2gdhep7fvmf722ny0ht4m5k8vu8kgzd3q8f3de9hay6n4ejsqqqq4nmkgy3vxq35a"
+   ],
+   "input": [
+    "mt1p68fyqqgqqqqgqqqqqqqyq75x9r2xdnzq0pzatxhg0yqmj6plgdst3hpydk7jrtpy0a957sxu8ztsms9plyms",
+    "mt1p68fyqqgqqpya0sqqqqqr7lllllqyqgsycqqqqqqqqew653fahkrwdh9vhal7nm5e8ke58zy9srrmnue4s8hc",
+    "mt1p68fyqqgqqzr7gam8wp3zkqgqz8xpzqygqkke6lpy89a4gzs572hvrjqxwl5k6n4z76pqsj75l5uapz4xektm",
+    "mt1p68fyqqgqqr2gddh28t5vwgkq3qpgxxn4pkfg2c8elpjx489j90f3wjewv0350hr42jm7rnscjruvvz32hmyl",
+    "mt1p68fyqqgqqyqdr7tmqpgucygq3q96y9mf5y936umejx26l3572qv5lkc393lecdqltj5w33cjdfrula5pygac",
+    "mt1p68fyqqgqq9as05crgzypt98zlqqh3693zlfhh620c0envdj9jmgevue8368gxxmm023nmuzmwflf02a4gg6j",
+    "mt1p68fyqqgqqxq954yggz7573tghgwrw6c4xuy2gxa7ste8vacy49k4amj3nhu0hh2ptg79uzzpaxpddhppcn30",
+    "mt1p68fyqqgqq8qvwh7zjy3vwm9h50zu4g9x2gfguhshhf8n2j423asdsggj4zn3y85ggzemzpu7s8uah7kh57en",
+    "mt1p68fyqqgqqgrrfz2gdhep7fvmf722ny0ht4m5k8vu8kgzd3q8f3de9hay6n4ejsqqqq4nmkgy3vxq35a"
+   ],
+   "exit": 16,
+   "stdout": [
+    "mt1p68fyqqgqqqqgqqqqqqqyq75x9r2xdnzq0pzatxhg0yqmj6plgdst3hpydk7jrtpy0a957sxu8ztsms9plyms",
+    "mt1p68fyqqgqqpya0sqqqqqr7lllllqyqgsycqqqqqqqqew653fahkrwdh9vhal7nm5e8ke58zy9srrmnue4s8hc",
+    "mt1p68fyqqgqqzr7ga28wp3zkqgqz8xpzqygqkke6lpx89a4gzs572hvrjqxwl5k6n4z7hgqsj75l5uapz4xektm",
+    "mt1p68fyqqgqqr2gddh28t5vwgkq3qpgxxn4pkfg2c8elpjx489j90f3wjewv0350hr42jm7rnscjruvvz32hmyl",
+    "mt1p68fyqqgqqyqdr7tmqpgucygq3q96y9mf5y936umejx26l3572qv5lkc393lecdqltj5w33cjdfrula5pygac",
+    "mt1p68fyqqgqq9as05crgzypt98zlqqh3693zlfhh620c0envdj9jmgevue8368gxxmm023nmuzmwflf02a4gg6j",
+    "mt1p68fyqqgqqxq954yggz7573tghgwrw6c4xuy2gxa7ste8vacy49k4amj3nhu0hh2ptg79uzzpaxpddhppcn30",
+    "mt1p68fyqqgqq8qvwh7zjy3vwm9h50zu4g9x2gfguhshhf8n2j423asdsggj4zn3y85ggzemzpu7s8uah7kh57en",
+    "mt1p68fyqqgqqgrrfz2gdhep7fvmf722ny0ht4m5k8vu8kgzd3q8f3de9hay6n4ejsqqqq4nmkgy3vxq35a"
+   ],
+   "says": "whole"
+  },
+  {
+   "name": "two-signings: one symbol in each of four strings",
+   "original": [
+    "mt1p68fyqqgqqqqgqqqqqqqyq75x9r2xdnzq0pzatxhg0yqmj6plgdst3hpydk7jrtpy0a957sxu8ztsms9plyms",
+    "mt1p68fyqqgqqpya0sqqqqqr7lllllqyqgsycqqqqqqqqew653fahkrwdh9vhal7nm5e8ke58zy9srrmnue4s8hc",
+    "mt1p68fyqqgqqzr7ga28wp3zkqgqz8xpzqygqkke6lpx89a4gzs572hvrjqxwl5k6n4z7hgqsj75l5uapz4xektm",
+    "mt1p68fyqqgqqr2gddh28t5vwgkq3qpgxxn4pkfg2c8elpjx489j90f3wjewv0350hr42jm7rnscjruvvz32hmyl",
+    "mt1p68fyqqgqqyqdr7tmqpgucygq3q96y9mf5y936umejx26l3572qv5lkc393lecdqltj5w33cjdfrula5pygac",
+    "mt1p68fyqqgqq9as05crgzypt98zlqqh3693zlfhh620c0envdj9jmgevue8368gxxmm023nmuzmwflf02a4gg6j",
+    "mt1p68fyqqgqqxq954yggz7573tghgwrw6c4xuy2gxa7ste8vacy49k4amj3nhu0hh2ptg79uzzpaxpddhppcn30",
+    "mt1p68fyqqgqq8qvwh7zjy3vwm9h50zu4g9x2gfguhshhf8n2j423asdsggj4zn3y85ggzemzpu7s8uah7kh57en",
+    "mt1p68fyqqgqqgrrfz2gdhep7fvmf722ny0ht4m5k8vu8kgzd3q8f3de9hay6n4ejsqqqq4nmkgy3vxq35a"
+   ],
+   "input": [
+    "mt1p68fyqqgqqqqgqqqqqqqyq75x9r2xdnzq0pzatxhg0yqmj6plgdst3hpydk7jrtqy0a957sxu8ztsms9plyms",
+    "mt1p68fyqqgqqpya0sqwqqqr7lllllqyqgsycqqqqqqqqew653fahkrwdh9vhal7nm5e8ke58zy9srrmnue4s8hc",
+    "mt1p68fyqqgqqzr7ga28wp9zkqgqz8xpzqygqkke6lpx89a4gzs572hvrjqxwl5k6n4z7hgqsj75l5uapz4xektm",
+    "mt1p68fyqqgqqr2gddh28t5vwgkq3qpgxxn4pkfg2c8elpjx489j90f3wjewv0350hr42jm6rnscjruvvz32hmyl",
+    "mt1p68fyqqgqqyqdr7tmqpgucygq3q96y9mf5y936umejx26l3572qv5lkc393lecdqltj5w33cjdfrula5pygac",
+    "mt1p68fyqqgqq9as05crgzypt98zlqqh3693zlfhh620c0envdj9jmgevue8368gxxmm023nmuzmwflf02a4gg6j",
+    "mt1p68fyqqgqqxq954yggz7573tghgwrw6c4xuy2gxa7ste8vacy49k4amj3nhu0hh2ptg79uzzpaxpddhppcn30",
+    "mt1p68fyqqgqq8qvwh7zjy3vwm9h50zu4g9x2gfguhshhf8n2j423asdsggj4zn3y85ggzemzpu7s8uah7kh57en",
+    "mt1p68fyqqgqqgrrfz2gdhep7fvmf722ny0ht4m5k8vu8kgzd3q8f3de9hay6n4ejsqqqq4nmkgy3vxq35a"
+   ],
+   "exit": 16,
+   "stdout": [
+    "mt1p68fyqqgqqqqgqqqqqqqyq75x9r2xdnzq0pzatxhg0yqmj6plgdst3hpydk7jrtpy0a957sxu8ztsms9plyms",
+    "mt1p68fyqqgqqpya0sqqqqqr7lllllqyqgsycqqqqqqqqew653fahkrwdh9vhal7nm5e8ke58zy9srrmnue4s8hc",
+    "mt1p68fyqqgqqzr7ga28wp3zkqgqz8xpzqygqkke6lpx89a4gzs572hvrjqxwl5k6n4z7hgqsj75l5uapz4xektm",
+    "mt1p68fyqqgqqr2gddh28t5vwgkq3qpgxxn4pkfg2c8elpjx489j90f3wjewv0350hr42jm7rnscjruvvz32hmyl",
+    "mt1p68fyqqgqqyqdr7tmqpgucygq3q96y9mf5y936umejx26l3572qv5lkc393lecdqltj5w33cjdfrula5pygac",
+    "mt1p68fyqqgqq9as05crgzypt98zlqqh3693zlfhh620c0envdj9jmgevue8368gxxmm023nmuzmwflf02a4gg6j",
+    "mt1p68fyqqgqqxq954yggz7573tghgwrw6c4xuy2gxa7ste8vacy49k4amj3nhu0hh2ptg79uzzpaxpddhppcn30",
+    "mt1p68fyqqgqq8qvwh7zjy3vwm9h50zu4g9x2gfguhshhf8n2j423asdsggj4zn3y85ggzemzpu7s8uah7kh57en",
+    "mt1p68fyqqgqqgrrfz2gdhep7fvmf722ny0ht4m5k8vu8kgzd3q8f3de9hay6n4ejsqqqq4nmkgy3vxq35a"
+   ],
+   "says": "whole"
+  },
+  {
+   "name": "two-signings: a string missing",
+   "original": [
+    "mt1p68fyqqgqqqqgqqqqqqqyq75x9r2xdnzq0pzatxhg0yqmj6plgdst3hpydk7jrtpy0a957sxu8ztsms9plyms",
+    "mt1p68fyqqgqqpya0sqqqqqr7lllllqyqgsycqqqqqqqqew653fahkrwdh9vhal7nm5e8ke58zy9srrmnue4s8hc",
+    "mt1p68fyqqgqqzr7ga28wp3zkqgqz8xpzqygqkke6lpx89a4gzs572hvrjqxwl5k6n4z7hgqsj75l5uapz4xektm",
+    "mt1p68fyqqgqqr2gddh28t5vwgkq3qpgxxn4pkfg2c8elpjx489j90f3wjewv0350hr42jm7rnscjruvvz32hmyl",
+    "mt1p68fyqqgqqyqdr7tmqpgucygq3q96y9mf5y936umejx26l3572qv5lkc393lecdqltj5w33cjdfrula5pygac",
+    "mt1p68fyqqgqq9as05crgzypt98zlqqh3693zlfhh620c0envdj9jmgevue8368gxxmm023nmuzmwflf02a4gg6j",
+    "mt1p68fyqqgqqxq954yggz7573tghgwrw6c4xuy2gxa7ste8vacy49k4amj3nhu0hh2ptg79uzzpaxpddhppcn30",
+    "mt1p68fyqqgqq8qvwh7zjy3vwm9h50zu4g9x2gfguhshhf8n2j423asdsggj4zn3y85ggzemzpu7s8uah7kh57en",
+    "mt1p68fyqqgqqgrrfz2gdhep7fvmf722ny0ht4m5k8vu8kgzd3q8f3de9hay6n4ejsqqqq4nmkgy3vxq35a"
+   ],
+   "input": [
+    "mt1p68fyqqgqqpya0sqqqqqr7lllllqyqgsycqqqqqqqqew653fahkrwdh9vhal7nm5e8ke58zy9srrmnue4s8hc",
+    "mt1p68fyqqgqqzr7ga28wp3zkqgqz8xpzqygqkke6lpx89a4gzs572hvrjqxwl5k6n4z7hgqsj75l5uapz4xektm",
+    "mt1p68fyqqgqqr2gddh28t5vwgkq3qpgxxn4pkfg2c8elpjx489j90f3wjewv0350hr42jm7rnscjruvvz32hmyl",
+    "mt1p68fyqqgqqyqdr7tmqpgucygq3q96y9mf5y936umejx26l3572qv5lkc393lecdqltj5w33cjdfrula5pygac",
+    "mt1p68fyqqgqq9as05crgzypt98zlqqh3693zlfhh620c0envdj9jmgevue8368gxxmm023nmuzmwflf02a4gg6j",
+    "mt1p68fyqqgqqxq954yggz7573tghgwrw6c4xuy2gxa7ste8vacy49k4amj3nhu0hh2ptg79uzzpaxpddhppcn30",
+    "mt1p68fyqqgqq8qvwh7zjy3vwm9h50zu4g9x2gfguhshhf8n2j423asdsggj4zn3y85ggzemzpu7s8uah7kh57en",
+    "mt1p68fyqqgqqgrrfz2gdhep7fvmf722ny0ht4m5k8vu8kgzd3q8f3de9hay6n4ejsqqqq4nmkgy3vxq35a"
+   ],
+   "exit": 0,
+   "stdout": [
+    "mt1p68fyqqgqqpya0sqqqqqr7lllllqyqgsycqqqqqqqqew653fahkrwdh9vhal7nm5e8ke58zy9srrmnue4s8hc",
+    "mt1p68fyqqgqqzr7ga28wp3zkqgqz8xpzqygqkke6lpx89a4gzs572hvrjqxwl5k6n4z7hgqsj75l5uapz4xektm",
+    "mt1p68fyqqgqqr2gddh28t5vwgkq3qpgxxn4pkfg2c8elpjx489j90f3wjewv0350hr42jm7rnscjruvvz32hmyl",
+    "mt1p68fyqqgqqyqdr7tmqpgucygq3q96y9mf5y936umejx26l3572qv5lkc393lecdqltj5w33cjdfrula5pygac",
+    "mt1p68fyqqgqq9as05crgzypt98zlqqh3693zlfhh620c0envdj9jmgevue8368gxxmm023nmuzmwflf02a4gg6j",
+    "mt1p68fyqqgqqxq954yggz7573tghgwrw6c4xuy2gxa7ste8vacy49k4amj3nhu0hh2ptg79uzzpaxpddhppcn30",
+    "mt1p68fyqqgqq8qvwh7zjy3vwm9h50zu4g9x2gfguhshhf8n2j423asdsggj4zn3y85ggzemzpu7s8uah7kh57en",
+    "mt1p68fyqqgqqgrrfz2gdhep7fvmf722ny0ht4m5k8vu8kgzd3q8f3de9hay6n4ejsqqqq4nmkgy3vxq35a"
+   ],
+   "says": "partial"
+  },
+  {
+   "name": "two-signings: a string missing and one symbol",
+   "original": [
+    "mt1p68fyqqgqqqqgqqqqqqqyq75x9r2xdnzq0pzatxhg0yqmj6plgdst3hpydk7jrtpy0a957sxu8ztsms9plyms",
+    "mt1p68fyqqgqqpya0sqqqqqr7lllllqyqgsycqqqqqqqqew653fahkrwdh9vhal7nm5e8ke58zy9srrmnue4s8hc",
+    "mt1p68fyqqgqqzr7ga28wp3zkqgqz8xpzqygqkke6lpx89a4gzs572hvrjqxwl5k6n4z7hgqsj75l5uapz4xektm",
+    "mt1p68fyqqgqqr2gddh28t5vwgkq3qpgxxn4pkfg2c8elpjx489j90f3wjewv0350hr42jm7rnscjruvvz32hmyl",
+    "mt1p68fyqqgqqyqdr7tmqpgucygq3q96y9mf5y936umejx26l3572qv5lkc393lecdqltj5w33cjdfrula5pygac",
+    "mt1p68fyqqgqq9as05crgzypt98zlqqh3693zlfhh620c0envdj9jmgevue8368gxxmm023nmuzmwflf02a4gg6j",
+    "mt1p68fyqqgqqxq954yggz7573tghgwrw6c4xuy2gxa7ste8vacy49k4amj3nhu0hh2ptg79uzzpaxpddhppcn30",
+    "mt1p68fyqqgqq8qvwh7zjy3vwm9h50zu4g9x2gfguhshhf8n2j423asdsggj4zn3y85ggzemzpu7s8uah7kh57en",
+    "mt1p68fyqqgqqgrrfz2gdhep7fvmf722ny0ht4m5k8vu8kgzd3q8f3de9hay6n4ejsqqqq4nmkgy3vxq35a"
+   ],
+   "input": [
+    "mt1p68fyqqgqqpya0sqqqqqr7lllllqyqgsycqqqqqqqqew653fahkrwdh9vhal7nm5e8ke58zy9srrmnue4s8hc",
+    "mt1p68fyqqgqqzr7ga28wp3zkqgqz8vpzqygqkke6lpx89a4gzs572hvrjqxwl5k6n4z7hgqsj75l5uapz4xektm",
+    "mt1p68fyqqgqqr2gddh28t5vwgkq3qpgxxn4pkfg2c8elpjx489j90f3wjewv0350hr42jm7rnscjruvvz32hmyl",
+    "mt1p68fyqqgqqyqdr7tmqpgucygq3q96y9mf5y936umejx26l3572qv5lkc393lecdqltj5w33cjdfrula5pygac",
+    "mt1p68fyqqgqq9as05crgzypt98zlqqh3693zlfhh620c0envdj9jmgevue8368gxxmm023nmuzmwflf02a4gg6j",
+    "mt1p68fyqqgqqxq954yggz7573tghgwrw6c4xuy2gxa7ste8vacy49k4amj3nhu0hh2ptg79uzzpaxpddhppcn30",
+    "mt1p68fyqqgqq8qvwh7zjy3vwm9h50zu4g9x2gfguhshhf8n2j423asdsggj4zn3y85ggzemzpu7s8uah7kh57en",
+    "mt1p68fyqqgqqgrrfz2gdhep7fvmf722ny0ht4m5k8vu8kgzd3q8f3de9hay6n4ejsqqqq4nmkgy3vxq35a"
+   ],
+   "exit": 16,
+   "stdout": [
+    "mt1p68fyqqgqqpya0sqqqqqr7lllllqyqgsycqqqqqqqqew653fahkrwdh9vhal7nm5e8ke58zy9srrmnue4s8hc",
+    "mt1p68fyqqgqqzr7ga28wp3zkqgqz8xpzqygqkke6lpx89a4gzs572hvrjqxwl5k6n4z7hgqsj75l5uapz4xektm",
+    "mt1p68fyqqgqqr2gddh28t5vwgkq3qpgxxn4pkfg2c8elpjx489j90f3wjewv0350hr42jm7rnscjruvvz32hmyl",
+    "mt1p68fyqqgqqyqdr7tmqpgucygq3q96y9mf5y936umejx26l3572qv5lkc393lecdqltj5w33cjdfrula5pygac",
+    "mt1p68fyqqgqq9as05crgzypt98zlqqh3693zlfhh620c0envdj9jmgevue8368gxxmm023nmuzmwflf02a4gg6j",
+    "mt1p68fyqqgqqxq954yggz7573tghgwrw6c4xuy2gxa7ste8vacy49k4amj3nhu0hh2ptg79uzzpaxpddhppcn30",
+    "mt1p68fyqqgqq8qvwh7zjy3vwm9h50zu4g9x2gfguhshhf8n2j423asdsggj4zn3y85ggzemzpu7s8uah7kh57en",
+    "mt1p68fyqqgqqgrrfz2gdhep7fvmf722ny0ht4m5k8vu8kgzd3q8f3de9hay6n4ejsqqqq4nmkgy3vxq35a"
+   ],
+   "says": "partial"
+  },
+  {
+   "name": "two-signings: a string twice",
+   "original": [
+    "mt1p68fyqqgqqqqgqqqqqqqyq75x9r2xdnzq0pzatxhg0yqmj6plgdst3hpydk7jrtpy0a957sxu8ztsms9plyms",
+    "mt1p68fyqqgqqpya0sqqqqqr7lllllqyqgsycqqqqqqqqew653fahkrwdh9vhal7nm5e8ke58zy9srrmnue4s8hc",
+    "mt1p68fyqqgqqzr7ga28wp3zkqgqz8xpzqygqkke6lpx89a4gzs572hvrjqxwl5k6n4z7hgqsj75l5uapz4xektm",
+    "mt1p68fyqqgqqr2gddh28t5vwgkq3qpgxxn4pkfg2c8elpjx489j90f3wjewv0350hr42jm7rnscjruvvz32hmyl",
+    "mt1p68fyqqgqqyqdr7tmqpgucygq3q96y9mf5y936umejx26l3572qv5lkc393lecdqltj5w33cjdfrula5pygac",
+    "mt1p68fyqqgqq9as05crgzypt98zlqqh3693zlfhh620c0envdj9jmgevue8368gxxmm023nmuzmwflf02a4gg6j",
+    "mt1p68fyqqgqqxq954yggz7573tghgwrw6c4xuy2gxa7ste8vacy49k4amj3nhu0hh2ptg79uzzpaxpddhppcn30",
+    "mt1p68fyqqgqq8qvwh7zjy3vwm9h50zu4g9x2gfguhshhf8n2j423asdsggj4zn3y85ggzemzpu7s8uah7kh57en",
+    "mt1p68fyqqgqqgrrfz2gdhep7fvmf722ny0ht4m5k8vu8kgzd3q8f3de9hay6n4ejsqqqq4nmkgy3vxq35a"
+   ],
+   "input": [
+    "mt1p68fyqqgqqqqgqqqqqqqyq75x9r2xdnzq0pzatxhg0yqmj6plgdst3hpydk7jrtpy0a957sxu8ztsms9plyms",
+    "mt1p68fyqqgqqpya0sqqqqqr7lllllqyqgsycqqqqqqqqew653fahkrwdh9vhal7nm5e8ke58zy9srrmnue4s8hc",
+    "mt1p68fyqqgqqzr7ga28wp3zkqgqz8xpzqygqkke6lpx89a4gzs572hvrjqxwl5k6n4z7hgqsj75l5uapz4xektm",
+    "mt1p68fyqqgqqr2gddh28t5vwgkq3qpgxxn4pkfg2c8elpjx489j90f3wjewv0350hr42jm7rnscjruvvz32hmyl",
+    "mt1p68fyqqgqqyqdr7tmqpgucygq3q96y9mf5y936umejx26l3572qv5lkc393lecdqltj5w33cjdfrula5pygac",
+    "mt1p68fyqqgqq9as05crgzypt98zlqqh3693zlfhh620c0envdj9jmgevue8368gxxmm023nmuzmwflf02a4gg6j",
+    "mt1p68fyqqgqqxq954yggz7573tghgwrw6c4xuy2gxa7ste8vacy49k4amj3nhu0hh2ptg79uzzpaxpddhppcn30",
+    "mt1p68fyqqgqq8qvwh7zjy3vwm9h50zu4g9x2gfguhshhf8n2j423asdsggj4zn3y85ggzemzpu7s8uah7kh57en",
+    "mt1p68fyqqgqqgrrfz2gdhep7fvmf722ny0ht4m5k8vu8kgzd3q8f3de9hay6n4ejsqqqq4nmkgy3vxq35a",
+    "mt1p68fyqqgqqgrrfz2gdhep7fvmf722ny0ht4m5k8vu8kgzd3q8f3de9hay6n4ejsqqqq4nmkgy3vxq35a"
+   ],
+   "exit": 0,
+   "stdout": [
+    "mt1p68fyqqgqqqqgqqqqqqqyq75x9r2xdnzq0pzatxhg0yqmj6plgdst3hpydk7jrtpy0a957sxu8ztsms9plyms",
+    "mt1p68fyqqgqqpya0sqqqqqr7lllllqyqgsycqqqqqqqqew653fahkrwdh9vhal7nm5e8ke58zy9srrmnue4s8hc",
+    "mt1p68fyqqgqqzr7ga28wp3zkqgqz8xpzqygqkke6lpx89a4gzs572hvrjqxwl5k6n4z7hgqsj75l5uapz4xektm",
+    "mt1p68fyqqgqqr2gddh28t5vwgkq3qpgxxn4pkfg2c8elpjx489j90f3wjewv0350hr42jm7rnscjruvvz32hmyl",
+    "mt1p68fyqqgqqyqdr7tmqpgucygq3q96y9mf5y936umejx26l3572qv5lkc393lecdqltj5w33cjdfrula5pygac",
+    "mt1p68fyqqgqq9as05crgzypt98zlqqh3693zlfhh620c0envdj9jmgevue8368gxxmm023nmuzmwflf02a4gg6j",
+    "mt1p68fyqqgqqxq954yggz7573tghgwrw6c4xuy2gxa7ste8vacy49k4amj3nhu0hh2ptg79uzzpaxpddhppcn30",
+    "mt1p68fyqqgqq8qvwh7zjy3vwm9h50zu4g9x2gfguhshhf8n2j423asdsggj4zn3y85ggzemzpu7s8uah7kh57en",
+    "mt1p68fyqqgqqgrrfz2gdhep7fvmf722ny0ht4m5k8vu8kgzd3q8f3de9hay6n4ejsqqqq4nmkgy3vxq35a"
+   ],
+   "says": "whole"
+  },
+  {
+   "name": "two-signings: in another order",
+   "original": [
+    "mt1p68fyqqgqqqqgqqqqqqqyq75x9r2xdnzq0pzatxhg0yqmj6plgdst3hpydk7jrtpy0a957sxu8ztsms9plyms",
+    "mt1p68fyqqgqqpya0sqqqqqr7lllllqyqgsycqqqqqqqqew653fahkrwdh9vhal7nm5e8ke58zy9srrmnue4s8hc",
+    "mt1p68fyqqgqqzr7ga28wp3zkqgqz8xpzqygqkke6lpx89a4gzs572hvrjqxwl5k6n4z7hgqsj75l5uapz4xektm",
+    "mt1p68fyqqgqqr2gddh28t5vwgkq3qpgxxn4pkfg2c8elpjx489j90f3wjewv0350hr42jm7rnscjruvvz32hmyl",
+    "mt1p68fyqqgqqyqdr7tmqpgucygq3q96y9mf5y936umejx26l3572qv5lkc393lecdqltj5w33cjdfrula5pygac",
+    "mt1p68fyqqgqq9as05crgzypt98zlqqh3693zlfhh620c0envdj9jmgevue8368gxxmm023nmuzmwflf02a4gg6j",
+    "mt1p68fyqqgqqxq954yggz7573tghgwrw6c4xuy2gxa7ste8vacy49k4amj3nhu0hh2ptg79uzzpaxpddhppcn30",
+    "mt1p68fyqqgqq8qvwh7zjy3vwm9h50zu4g9x2gfguhshhf8n2j423asdsggj4zn3y85ggzemzpu7s8uah7kh57en",
+    "mt1p68fyqqgqqgrrfz2gdhep7fvmf722ny0ht4m5k8vu8kgzd3q8f3de9hay6n4ejsqqqq4nmkgy3vxq35a"
+   ],
+   "input": [
+    "mt1p68fyqqgqqgrrfz2gdhep7fvmf722ny0ht4m5k8vu8kgzd3q8f3de9hay6n4ejsqqqq4nmkgy3vxq35a",
+    "mt1p68fyqqgqq8qvwh7zjy3vwm9h50zu4g9x2gfguhshhf8n2j423asdsggj4zn3y85ggzemzpu7s8uah7kh57en",
+    "mt1p68fyqqgqqxq954yggz7573tghgwrw6c4xuy2gxa7ste8vacy49k4amj3nhu0hh2ptg79uzzpaxpddhppcn30",
+    "mt1p68fyqqgqq9as05crgzypt98zlqqh3693zlfhh620c0envdj9jmgevue8368gxxmm023nmuzmwflf02a4gg6j",
+    "mt1p68fyqqgqqyqdr7tmqpgucygq3q96y9mf5y936umejx26l3572qv5lkc393lecdqltj5w33cjdfrula5pygac",
+    "mt1p68fyqqgqqr2gddh28t5vwgkq3qpgxxn4pkfg2c8elpjx489j90f3wjewv0350hr42jm7rnscjruvvz32hmyl",
+    "mt1p68fyqqgqqzr7ga28wp3zkqgqz8xpzqygqkke6lpx89a4gzs572hvrjqxwl5k6n4z7hgqsj75l5uapz4xektm",
+    "mt1p68fyqqgqqpya0sqqqqqr7lllllqyqgsycqqqqqqqqew653fahkrwdh9vhal7nm5e8ke58zy9srrmnue4s8hc",
+    "mt1p68fyqqgqqqqgqqqqqqqyq75x9r2xdnzq0pzatxhg0yqmj6plgdst3hpydk7jrtpy0a957sxu8ztsms9plyms"
+   ],
+   "exit": 0,
+   "stdout": [
+    "mt1p68fyqqgqqqqgqqqqqqqyq75x9r2xdnzq0pzatxhg0yqmj6plgdst3hpydk7jrtpy0a957sxu8ztsms9plyms",
+    "mt1p68fyqqgqqpya0sqqqqqr7lllllqyqgsycqqqqqqqqew653fahkrwdh9vhal7nm5e8ke58zy9srrmnue4s8hc",
+    "mt1p68fyqqgqqzr7ga28wp3zkqgqz8xpzqygqkke6lpx89a4gzs572hvrjqxwl5k6n4z7hgqsj75l5uapz4xektm",
+    "mt1p68fyqqgqqr2gddh28t5vwgkq3qpgxxn4pkfg2c8elpjx489j90f3wjewv0350hr42jm7rnscjruvvz32hmyl",
+    "mt1p68fyqqgqqyqdr7tmqpgucygq3q96y9mf5y936umejx26l3572qv5lkc393lecdqltj5w33cjdfrula5pygac",
+    "mt1p68fyqqgqq9as05crgzypt98zlqqh3693zlfhh620c0envdj9jmgevue8368gxxmm023nmuzmwflf02a4gg6j",
+    "mt1p68fyqqgqqxq954yggz7573tghgwrw6c4xuy2gxa7ste8vacy49k4amj3nhu0hh2ptg79uzzpaxpddhppcn30",
+    "mt1p68fyqqgqq8qvwh7zjy3vwm9h50zu4g9x2gfguhshhf8n2j423asdsggj4zn3y85ggzemzpu7s8uah7kh57en",
+    "mt1p68fyqqgqqgrrfz2gdhep7fvmf722ny0ht4m5k8vu8kgzd3q8f3de9hay6n4ejsqqqq4nmkgy3vxq35a"
+   ],
+   "says": "whole"
+  },
+  {
+   "name": "two signings mixed",
+   "original": [
+    "mt1p68fyqqgqqqqgqqqqqqqyq75x9r2xdnzq0pzatxhg0yqmj6plgdst3hpydk7jrtpy0a957sxu8ztsms9plyms",
+    "mt1p68fyqqgqqpya0sqqqqqr7lllllqyqgsycqqqqqqqqew653fahkrwdh9vhal7nm5e8ke58zy9srrmnue4s8hc",
+    "mt1p68fyqqgqqzr7ga28wp3zkqgqz8xpzqygqkke6lpx89a4gzs572hvrjqxwl5k6n4z7hgqsj75l5uapz4xektm",
+    "mt1p68fyqqgqqr2gddh28t5vwgkq3qpgxxn4pkfg2c8elpjx489j90f3wjewv0350hr42jm7rnscjruvvz32hmyl",
+    "mt1p68fyqqgqqyqdr7tmqpgucygq3q96y9mf5y936umejx26l3572qv5lkc393lecdqltj5w33cjdfrula5pygac",
+    "mt1p68fyqqgqq9as05crgzypt98zlqqh3693zlfhh620c0envdj9jmgevue8368gxxmm023nmuzmwflf02a4gg6j",
+    "mt1p68fyqqgqqxq954yggz7573tghgwrw6c4xuy2gxa7ste8vacy49k4amj3nhu0hh2ptg79uzzpaxpddhppcn30",
+    "mt1p68fyqqgqq8qvwh7zjy3vwm9h50zu4g9x2gfguhshhf8n2j423asdsggj4zn3y85ggzemzpu7s8uah7kh57en",
+    "mt1p68fyqqgqqgrrfz2gdhep7fvmf722ny0ht4m5k8vu8kgzd3q8f3de9hay6n4ejsqqqq4nmkgy3vxq35a"
+   ],
+   "input": [
+    "mt1p68fyqqgqqqqgqqqqqqqyq75x9r2xdnzq0pzatxhg0yqmj6plgdst3hpydk7jrtpy0a957sxu8ztsms9plyms",
+    "mt1p68fyqqgqqpya0sqqqqqr7lllllqyqgsycqqqqqqqqew653fahkrwdh9vhal7nm5e8ke58zy9srrmnue4s8hc",
+    "mt1p68fyqqgqqzr7ga28wp3zkqgqz8xpzqygqkke6lpx89a4gzs572hvrjqxwl5k6n4z7hgqsj75l5uapz4xektm",
+    "mt1p68fyqqgqqr2gddh28t5vwgkq3qpgxxn4pkfg2c8elpjx489j90f3wjewv0350hr42jm7rnscjruvvz32hmyl",
+    "mt1p68fyqqgqqyqdr7tmqpgucygq3q96y9mf5y936umejx26l3572qv5lkc393lecdqltj5w33cjdfrula5pygac",
+    "mt1p68fyqqgqq9as05crgzypt98zlqqh3693zlfhh620c0envdj9jmgevue8368gxxmm023nmuzmwflf02a4gg6j",
+    "mt1p68fyqqgqqxq954yggz7573tghgwrw6c4xuy2gxa7ste8vacy49k4amj3nhu0hh2ptg79uzzpaxpddhppcn30",
+    "mt1p68fyqqgqq8qvwh7zjy3vwm9h50zu4g9x2gfguhshhf8n2j423asdsggj4zn3y85ggzemzpu7s8uah7kh57en",
+    "mt1pep4xqqgqqgrrfz2gdhep7fvmf722ny0ht4m5k8vu8kgzd3q8f3de9hay6n4ejsqqqqjwx8gfmhhln5t"
+   ],
+   "exit": 2,
+   "stdout": [],
+   "says": "refused"
+  },
+  {
+   "name": "two signings mixed, one symbol",
+   "original": [
+    "mt1p68fyqqgqqqqgqqqqqqqyq75x9r2xdnzq0pzatxhg0yqmj6plgdst3hpydk7jrtpy0a957sxu8ztsms9plyms",
+    "mt1p68fyqqgqqpya0sqqqqqr7lllllqyqgsycqqqqqqqqew653fahkrwdh9vhal7nm5e8ke58zy9srrmnue4s8hc",
+    "mt1p68fyqqgqqzr7ga28wp3zkqgqz8xpzqygqkke6lpx89a4gzs572hvrjqxwl5k6n4z7hgqsj75l5uapz4xektm",
+    "mt1p68fyqqgqqr2gddh28t5vwgkq3qpgxxn4pkfg2c8elpjx489j90f3wjewv0350hr42jm7rnscjruvvz32hmyl",
+    "mt1p68fyqqgqqyqdr7tmqpgucygq3q96y9mf5y936umejx26l3572qv5lkc393lecdqltj5w33cjdfrula5pygac",
+    "mt1p68fyqqgqq9as05crgzypt98zlqqh3693zlfhh620c0envdj9jmgevue8368gxxmm023nmuzmwflf02a4gg6j",
+    "mt1p68fyqqgqqxq954yggz7573tghgwrw6c4xuy2gxa7ste8vacy49k4amj3nhu0hh2ptg79uzzpaxpddhppcn30",
+    "mt1p68fyqqgqq8qvwh7zjy3vwm9h50zu4g9x2gfguhshhf8n2j423asdsggj4zn3y85ggzemzpu7s8uah7kh57en",
+    "mt1p68fyqqgqqgrrfz2gdhep7fvmf722ny0ht4m5k8vu8kgzd3q8f3de9hay6n4ejsqqqq4nmkgy3vxq35a"
+   ],
+   "input": [
+    "mt1p68fyqqgqqqqgqqqqqqqyq75x9r2xdnzq0pzatxhg0yqmj2plgdst3hpydk7jrtpy0a957sxu8ztsms9plyms",
+    "mt1p68fyqqgqqpya0sqqqqqr7lllllqyqgsycqqqqqqqqew653fahkrwdh9vhal7nm5e8ke58zy9srrmnue4s8hc",
+    "mt1p68fyqqgqqzr7ga28wp3zkqgqz8xpzqygqkke6lpx89a4gzs572hvrjqxwl5k6n4z7hgqsj75l5uapz4xektm",
+    "mt1p68fyqqgqqr2gddh28t5vwgkq3qpgxxn4pkfg2c8elpjx489j90f3wjewv0350hr42jm7rnscjruvvz32hmyl",
+    "mt1p68fyqqgqqyqdr7tmqpgucygq3q96y9mf5y936umejx26l3572qv5lkc393lecdqltj5w33cjdfrula5pygac",
+    "mt1p68fyqqgqq9as05crgzypt98zlqqh3693zlfhh620c0envdj9jmgevue8368gxxmm023nmuzmwflf02a4gg6j",
+    "mt1p68fyqqgqqxq954yggz7573tghgwrw6c4xuy2gxa7ste8vacy49k4amj3nhu0hh2ptg79uzzpaxpddhppcn30",
+    "mt1p68fyqqgqq8qvwh7zjy3vwm9h50zu4g9x2gfguhshhf8n2j423asdsggj4zn3y85ggzemzpu7s8uah7kh57en",
+    "mt1pep4xqqgqqgrrfz2gdhep7fvmf722ny0ht4m5k8vu8kgzd3q8f3de9hay6n4ejsqqqqjwx8gfmhhln5t"
+   ],
+   "exit": 2,
+   "stdout": [],
+   "says": "refused"
+  },
+  {
+   "name": "one-signing: the set number of the txid",
+   "original": [
+    "mt1pjlt9qqrqqqqgqqqqqqqyq75x9r2xdnzq0pzatxhg0yqmj6plgdst3hpydk7jrtpy0a957sxfczlqy79evyv8gu",
+    "mt1pjlt9qqrqqp2uqqqqqqlhllllcpspks6qqqqqqqqxtk4y28c6yedn0hky7e54d8ptu88pn64fqpwpwqmqt08t0w",
+    "mt1pjlt9qqrqqztqsmmz9vq9qpkcr0s3aqgwg8huykhvq5krdwtu3cwhgvh8w6qva92wspq38f54g5sew9cghx5rnc",
+    "mt1pjlt9qqrqqrtxcu2w4n5yjc2m9paadwv3ujsla8l8l62czlq7r8lj6xel26dy6sqqqqqqc70a7n3gy4pcp"
+   ],
+   "input": [
+    "mt1pshanqqrqqqqgqqqqqqqyq75x9r2xdnzq0pzatxhg0yqmj6plgdst3hpydk7jrtpy0a957sxfcvut8xl7p609jq",
+    "mt1pshanqqrqqp2uqqqqqqlhllllcpspks6qqqqqqqqxtk4y28c6yedn0hky7e54d8ptu88pn64fq0d2dcp8x3yf4j",
+    "mt1pshanqqrqqztqsmmz9vq9qpkcr0s3aqgwg8huykhvq5krdwtu3cwhgvh8w6qva92wspq38f54g6njdaz06chpfy",
+    "mt1pshanqqrqqrtxcu2w4n5yjc2m9paadwv3ujsla8l8l62czlq7r8lj6xel26dy6sqqqqqqc0l5le2ay2vnq"
+   ],
+   "exit": 2,
+   "stdout": [],
+   "says": "refused"
+  },
+  {
+   "name": "one-signing: the set number of the txid, one symbol",
+   "original": [
+    "mt1pjlt9qqrqqqqgqqqqqqqyq75x9r2xdnzq0pzatxhg0yqmj6plgdst3hpydk7jrtpy0a957sxfczlqy79evyv8gu",
+    "mt1pjlt9qqrqqp2uqqqqqqlhllllcpspks6qqqqqqqqxtk4y28c6yedn0hky7e54d8ptu88pn64fqpwpwqmqt08t0w",
+    "mt1pjlt9qqrqqztqsmmz9vq9qpkcr0s3aqgwg8huykhvq5krdwtu3cwhgvh8w6qva92wspq38f54g5sew9cghx5rnc",
+    "mt1pjlt9qqrqqrtxcu2w4n5yjc2m9paadwv3ujsla8l8l62czlq7r8lj6xel26dy6sqqqqqqc70a7n3gy4pcp"
+   ],
+   "input": [
+    "mt1pshanqqrqqqqgqqqqqqqyq75x9r2xdnzq0pzatxhg0yqmj6plgdst3hpydk7jrtpy0a957sxfcvut8xl7p609jq",
+    "mt1psjanqqrqqp2uqqqqqqlhllllcpspks6qqqqqqqqxtk4y28c6yedn0hky7e54d8ptu88pn64fq0d2dcp8x3yf4j",
+    "mt1pshanqqrqqztqsmmz9vq9qpkcr0s3aqgwg8huykhvq5krdwtu3cwhgvh8w6qva92wspq38f54g6njdaz06chpfy",
+    "mt1pshanqqrqqrtxcu2w4n5yjc2m9paadwv3ujsla8l8l62czlq7r8lj6xel26dy6sqqqqqqc0l5le2ay2vnq"
+   ],
+   "exit": 2,
+   "stdout": [],
+   "says": "refused"
+  },
+  {
+   "name": "one-signing: one signature byte changed, checksums right",
+   "original": [
+    "mt1pjlt9qqrqqqqgqqqqqqqyq75x9r2xdnzq0pzatxhg0yqmj6plgdst3hpydk7jrtpy0a957sxfczlqy79evyv8gu",
+    "mt1pjlt9qqrqqp2uqqqqqqlhllllcpspks6qqqqqqqqxtk4y28c6yedn0hky7e54d8ptu88pn64fqpwpwqmqt08t0w",
+    "mt1pjlt9qqrqqztqsmmz9vq9qpkcr0s3aqgwg8huykhvq5krdwtu3cwhgvh8w6qva92wspq38f54g5sew9cghx5rnc",
+    "mt1pjlt9qqrqqrtxcu2w4n5yjc2m9paadwv3ujsla8l8l62czlq7r8lj6xel26dy6sqqqqqqc70a7n3gy4pcp"
+   ],
+   "input": [
+    "mt1pjlt9qqrqqqqgqqqqqqqyq75x9r2xdnzq0pzatxhg0yqmj6plgdst3hpydk7jrtpy0a957sxfczlqy79evyv8gu",
+    "mt1pjlt9qqrqqp2uqqqqqqlhllllcpspks6qqqqqqqqxtk4y28c6yedn0hky7e54d8ptu88pn64fqpwpwqmqt08t0w",
+    "mt1pjlt9qqrqqztqsmmz9vq9qpkcr0s3aqgwg8huykhvq5krdwtu3cwhgvh8w6qva92wspq38f54g5sew9cghx5rnc",
+    "mt1pjlt9qqrqqrpxcu2w4n5yjc2m9paadwv3ujsla8l8l62czlq7r8lj6xel26dy6sqqqqqqra8d3p4gmu7dc"
+   ],
+   "exit": 2,
+   "stdout": [],
+   "says": "refused"
+  },
+  {
+   "name": "one-signing: a correction to a changed signature byte",
+   "original": [
+    "mt1pjlt9qqrqqqqgqqqqqqqyq75x9r2xdnzq0pzatxhg0yqmj6plgdst3hpydk7jrtpy0a957sxfczlqy79evyv8gu",
+    "mt1pjlt9qqrqqp2uqqqqqqlhllllcpspks6qqqqqqqqxtk4y28c6yedn0hky7e54d8ptu88pn64fqpwpwqmqt08t0w",
+    "mt1pjlt9qqrqqztqsmmz9vq9qpkcr0s3aqgwg8huykhvq5krdwtu3cwhgvh8w6qva92wspq38f54g5sew9cghx5rnc",
+    "mt1pjlt9qqrqqrtxcu2w4n5yjc2m9paadwv3ujsla8l8l62czlq7r8lj6xel26dy6sqqqqqqc70a7n3gy4pcp"
+   ],
+   "input": [
+    "mt1pjlt9qqrqqqqgqqqqqqqyq75x9r2xdnzq0pzatxhg0yqmj6plgdst3hpydk7jrtpy0a957sxfczlqy79evyv8gu",
+    "mt1pjlt9qqrqqp2uqqqqqqlhllllcpspks6qqqqqqqqxtk4y28c6yedn0hky7e54d8ptu88pn64fqpwpwqmqt08t0w",
+    "mt1pjlt9qqrqqztqsmmz9vq9qpkcr0s3aqgwg8huykhvq5krdwtu3cwhgvh8w6qva92wspq38f54g5sew9cghx5rnc",
+    "mt1pjlt9qqrqqrpxcu2w4n5yjc2m9ppadwv3ujslx8l8l62czlq7r8lj6xel26dy6sqqqqqqra8d3p4gmu7dc"
+   ],
+   "exit": 2,
+   "stdout": [],
+   "says": "refused"
+  },
+  {
+   "name": "two-signings: the set number of the txid",
+   "original": [
+    "mt1p68fyqqgqqqqgqqqqqqqyq75x9r2xdnzq0pzatxhg0yqmj6plgdst3hpydk7jrtpy0a957sxu8ztsms9plyms",
+    "mt1p68fyqqgqqpya0sqqqqqr7lllllqyqgsycqqqqqqqqew653fahkrwdh9vhal7nm5e8ke58zy9srrmnue4s8hc",
+    "mt1p68fyqqgqqzr7ga28wp3zkqgqz8xpzqygqkke6lpx89a4gzs572hvrjqxwl5k6n4z7hgqsj75l5uapz4xektm",
+    "mt1p68fyqqgqqr2gddh28t5vwgkq3qpgxxn4pkfg2c8elpjx489j90f3wjewv0350hr42jm7rnscjruvvz32hmyl",
+    "mt1p68fyqqgqqyqdr7tmqpgucygq3q96y9mf5y936umejx26l3572qv5lkc393lecdqltj5w33cjdfrula5pygac",
+    "mt1p68fyqqgqq9as05crgzypt98zlqqh3693zlfhh620c0envdj9jmgevue8368gxxmm023nmuzmwflf02a4gg6j",
+    "mt1p68fyqqgqqxq954yggz7573tghgwrw6c4xuy2gxa7ste8vacy49k4amj3nhu0hh2ptg79uzzpaxpddhppcn30",
+    "mt1p68fyqqgqq8qvwh7zjy3vwm9h50zu4g9x2gfguhshhf8n2j423asdsggj4zn3y85ggzemzpu7s8uah7kh57en",
+    "mt1p68fyqqgqqgrrfz2gdhep7fvmf722ny0ht4m5k8vu8kgzd3q8f3de9hay6n4ejsqqqq4nmkgy3vxq35a"
+   ],
+   "input": [
+    "mt1p87u6qqgqqqqgqqqqqqqyq75x9r2xdnzq0pzatxhg0yqmj6plgdst3hpydk7jrtpy0a957sxg4exfal5zlnnq",
+    "mt1p87u6qqgqqpya0sqqqqqr7lllllqyqgsycqqqqqqqqew653fahkrwdh9vhal7nm5e8ke58zy3zcwz4ngksslg",
+    "mt1p87u6qqgqqzr7ga28wp3zkqgqz8xpzqygqkke6lpx89a4gzs572hvrjqxwl5k6n4z7hgqsj7qd03y8dy9eprt",
+    "mt1p87u6qqgqqr2gddh28t5vwgkq3qpgxxn4pkfg2c8elpjx489j90f3wjewv0350hr42jm7rnsvqc342dqfhvv0",
+    "mt1p87u6qqgqqyqdr7tmqpgucygq3q96y9mf5y936umejx26l3572qv5lkc393lecdqltj5w33cxljw9ej9zyl4g",
+    "mt1p87u6qqgqq9as05crgzypt98zlqqh3693zlfhh620c0envdj9jmgevue8368gxxmm023nmuz0ujjsf9vkgljz",
+    "mt1p87u6qqgqqxq954yggz7573tghgwrw6c4xuy2gxa7ste8vacy49k4amj3nhu0hh2ptg79uzz40av5tcszcyel",
+    "mt1p87u6qqgqq8qvwh7zjy3vwm9h50zu4g9x2gfguhshhf8n2j423asdsggj4zn3y85ggzemzpu2zu3y33855f3r",
+    "mt1p87u6qqgqqgrrfz2gdhep7fvmf722ny0ht4m5k8vu8kgzd3q8f3de9hay6n4ejsqqqqw50ytgceqnk6z"
+   ],
+   "exit": 2,
+   "stdout": [],
+   "says": "refused"
+  },
+  {
+   "name": "two-signings: the set number of the txid, one symbol",
+   "original": [
+    "mt1p68fyqqgqqqqgqqqqqqqyq75x9r2xdnzq0pzatxhg0yqmj6plgdst3hpydk7jrtpy0a957sxu8ztsms9plyms",
+    "mt1p68fyqqgqqpya0sqqqqqr7lllllqyqgsycqqqqqqqqew653fahkrwdh9vhal7nm5e8ke58zy9srrmnue4s8hc",
+    "mt1p68fyqqgqqzr7ga28wp3zkqgqz8xpzqygqkke6lpx89a4gzs572hvrjqxwl5k6n4z7hgqsj75l5uapz4xektm",
+    "mt1p68fyqqgqqr2gddh28t5vwgkq3qpgxxn4pkfg2c8elpjx489j90f3wjewv0350hr42jm7rnscjruvvz32hmyl",
+    "mt1p68fyqqgqqyqdr7tmqpgucygq3q96y9mf5y936umejx26l3572qv5lkc393lecdqltj5w33cjdfrula5pygac",
+    "mt1p68fyqqgqq9as05crgzypt98zlqqh3693zlfhh620c0envdj9jmgevue8368gxxmm023nmuzmwflf02a4gg6j",
+    "mt1p68fyqqgqqxq954yggz7573tghgwrw6c4xuy2gxa7ste8vacy49k4amj3nhu0hh2ptg79uzzpaxpddhppcn30",
+    "mt1p68fyqqgqq8qvwh7zjy3vwm9h50zu4g9x2gfguhshhf8n2j423asdsggj4zn3y85ggzemzpu7s8uah7kh57en",
+    "mt1p68fyqqgqqgrrfz2gdhep7fvmf722ny0ht4m5k8vu8kgzd3q8f3de9hay6n4ejsqqqq4nmkgy3vxq35a"
+   ],
+   "input": [
+    "mt1p87u6qqgqqqqgqqqqqqqyq75x9r2xdnzq0pzatxhg0yqmj6plgdst3hpydk7jrtpy0a957sxg4exfal5zlnnq",
+    "mt1p87u6qq4qqpya0sqqqqqr7lllllqyqgsycqqqqqqqqew653fahkrwdh9vhal7nm5e8ke58zy3zcwz4ngksslg",
+    "mt1p87u6qqgqqzr7ga28wp3zkqgqz8xpzqygqkke6lpx89a4gzs572hvrjqxwl5k6n4z7hgqsj7qd03y8dy9eprt",
+    "mt1p87u6qqgqqr2gddh28t5vwgkq3qpgxxn4pkfg2c8elpjx489j90f3wjewv0350hr42jm7rnsvqc342dqfhvv0",
+    "mt1p87u6qqgqqyqdr7tmqpgucygq3q96y9mf5y936umejx26l3572qv5lkc393lecdqltj5w33cxljw9ej9zyl4g",
+    "mt1p87u6qqgqq9as05crgzypt98zlqqh3693zlfhh620c0envdj9jmgevue8368gxxmm023nmuz0ujjsf9vkgljz",
+    "mt1p87u6qqgqqxq954yggz7573tghgwrw6c4xuy2gxa7ste8vacy49k4amj3nhu0hh2ptg79uzz40av5tcszcyel",
+    "mt1p87u6qqgqq8qvwh7zjy3vwm9h50zu4g9x2gfguhshhf8n2j423asdsggj4zn3y85ggzemzpu2zu3y33855f3r",
+    "mt1p87u6qqgqqgrrfz2gdhep7fvmf722ny0ht4m5k8vu8kgzd3q8f3de9hay6n4ejsqqqqw50ytgceqnk6z"
+   ],
+   "exit": 2,
+   "stdout": [],
+   "says": "refused"
+  },
+  {
+   "name": "two-signings: one signature byte changed, checksums right",
+   "original": [
+    "mt1p68fyqqgqqqqgqqqqqqqyq75x9r2xdnzq0pzatxhg0yqmj6plgdst3hpydk7jrtpy0a957sxu8ztsms9plyms",
+    "mt1p68fyqqgqqpya0sqqqqqr7lllllqyqgsycqqqqqqqqew653fahkrwdh9vhal7nm5e8ke58zy9srrmnue4s8hc",
+    "mt1p68fyqqgqqzr7ga28wp3zkqgqz8xpzqygqkke6lpx89a4gzs572hvrjqxwl5k6n4z7hgqsj75l5uapz4xektm",
+    "mt1p68fyqqgqqr2gddh28t5vwgkq3qpgxxn4pkfg2c8elpjx489j90f3wjewv0350hr42jm7rnscjruvvz32hmyl",
+    "mt1p68fyqqgqqyqdr7tmqpgucygq3q96y9mf5y936umejx26l3572qv5lkc393lecdqltj5w33cjdfrula5pygac",
+    "mt1p68fyqqgqq9as05crgzypt98zlqqh3693zlfhh620c0envdj9jmgevue8368gxxmm023nmuzmwflf02a4gg6j",
+    "mt1p68fyqqgqqxq954yggz7573tghgwrw6c4xuy2gxa7ste8vacy49k4amj3nhu0hh2ptg79uzzpaxpddhppcn30",
+    "mt1p68fyqqgqq8qvwh7zjy3vwm9h50zu4g9x2gfguhshhf8n2j423asdsggj4zn3y85ggzemzpu7s8uah7kh57en",
+    "mt1p68fyqqgqqgrrfz2gdhep7fvmf722ny0ht4m5k8vu8kgzd3q8f3de9hay6n4ejsqqqq4nmkgy3vxq35a"
+   ],
+   "input": [
+    "mt1p68fyqqgqqqqgqqqqqqqyq75x9r2xdnzq0pzatxhg0yqmj6plgdst3hpydk7jrtpy0a957sxu8ztsms9plyms",
+    "mt1p68fyqqgqqpya0sqqqqqr7lllllqyqgsycqqqqqqqqew653fahkrwdh9vhal7nm5e8ke58zy9srrmnue4s8hc",
+    "mt1p68fyqqgqqzr7ga28wp3zkqgqz8xpzqygqkke6lpx89a4gzs572hvrjqxwl5k6n4z7hgqsj75l5uapz4xektm",
+    "mt1p68fyqqgqqr2gddh28t5vwgqq3qpgxxn4pkfg2c8elpjx489j90f3wjewv0350hr42jm7rnsd7svw7sam9pxh",
+    "mt1p68fyqqgqqyqdr7tmqpgucygq3q96y9mf5y936umejx26l3572qv5lkc393lecdqltj5w33cjdfrula5pygac",
+    "mt1p68fyqqgqq9as05crgzypt98zlqqh3693zlfhh620c0envdj9jmgevue8368gxxmm023nmuzmwflf02a4gg6j",
+    "mt1p68fyqqgqqxq954yggz7573tghgwrw6c4xuy2gxa7ste8vacy49k4amj3nhu0hh2ptg79uzzpaxpddhppcn30",
+    "mt1p68fyqqgqq8qvwh7zjy3vwm9h50zu4g9x2gfguhshhf8n2j423asdsggj4zn3y85ggzemzpu7s8uah7kh57en",
+    "mt1p68fyqqgqqgrrfz2gdhep7fvmf722ny0ht4m5k8vu8kgzd3q8f3de9hay6n4ejsqqqq4nmkgy3vxq35a"
+   ],
+   "exit": 2,
+   "stdout": [],
+   "says": "refused"
+  },
+  {
+   "name": "two-signings: a correction to a changed signature byte",
+   "original": [
+    "mt1p68fyqqgqqqqgqqqqqqqyq75x9r2xdnzq0pzatxhg0yqmj6plgdst3hpydk7jrtpy0a957sxu8ztsms9plyms",
+    "mt1p68fyqqgqqpya0sqqqqqr7lllllqyqgsycqqqqqqqqew653fahkrwdh9vhal7nm5e8ke58zy9srrmnue4s8hc",
+    "mt1p68fyqqgqqzr7ga28wp3zkqgqz8xpzqygqkke6lpx89a4gzs572hvrjqxwl5k6n4z7hgqsj75l5uapz4xektm",
+    "mt1p68fyqqgqqr2gddh28t5vwgkq3qpgxxn4pkfg2c8elpjx489j90f3wjewv0350hr42jm7rnscjruvvz32hmyl",
+    "mt1p68fyqqgqqyqdr7tmqpgucygq3q96y9mf5y936umejx26l3572qv5lkc393lecdqltj5w33cjdfrula5pygac",
+    "mt1p68fyqqgqq9as05crgzypt98zlqqh3693zlfhh620c0envdj9jmgevue8368gxxmm023nmuzmwflf02a4gg6j",
+    "mt1p68fyqqgqqxq954yggz7573tghgwrw6c4xuy2gxa7ste8vacy49k4amj3nhu0hh2ptg79uzzpaxpddhppcn30",
+    "mt1p68fyqqgqq8qvwh7zjy3vwm9h50zu4g9x2gfguhshhf8n2j423asdsggj4zn3y85ggzemzpu7s8uah7kh57en",
+    "mt1p68fyqqgqqgrrfz2gdhep7fvmf722ny0ht4m5k8vu8kgzd3q8f3de9hay6n4ejsqqqq4nmkgy3vxq35a"
+   ],
+   "input": [
+    "mt1p68fyqqgqqqqgqqqqqqqyq75x9r2xdnzq0pzatxhg0yqmj6plgdst3hpydk7jrtpy0a957sxu8ztsms9plyms",
+    "mt1p68fyqqgqqpya0sqqqqqr7lllllqyqgsycqqqqqqqqew653fahkrwdh9vhal7nm5e8ke58zy9srrmnue4s8hc",
+    "mt1p68fyqqgqqzr7ga28wp3zkqgqz8xpzqygqkke6lpx89a4gzs572hvrjqxwl5k6n4z7hgqsj75l5uapz4xektm",
+    "mt1p68fyqqgqqr2gddh28t5vwgqq3qpgxxn4pkxg2c8elpjx429j90f3wjewv0350hr42jm7rnsd7svw7sam9pxh",
+    "mt1p68fyqqgqqyqdr7tmqpgucygq3q96y9mf5y936umejx26l3572qv5lkc393lecdqltj5w33cjdfrula5pygac",
+    "mt1p68fyqqgqq9as05crgzypt98zlqqh3693zlfhh620c0envdj9jmgevue8368gxxmm023nmuzmwflf02a4gg6j",
+    "mt1p68fyqqgqqxq954yggz7573tghgwrw6c4xuy2gxa7ste8vacy49k4amj3nhu0hh2ptg79uzzpaxpddhppcn30",
+    "mt1p68fyqqgqq8qvwh7zjy3vwm9h50zu4g9x2gfguhshhf8n2j423asdsggj4zn3y85ggzemzpu7s8uah7kh57en",
+    "mt1p68fyqqgqqgrrfz2gdhep7fvmf722ny0ht4m5k8vu8kgzd3q8f3de9hay6n4ejsqqqq4nmkgy3vxq35a"
+   ],
+   "exit": 2,
+   "stdout": [],
+   "says": "refused"
+  }
+ ]
+}

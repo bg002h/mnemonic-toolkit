@@ -1062,3 +1062,129 @@ fn typed_mt1_refuses_two_inputs_and_a_lone_descriptor() {
         assert!(out.is_empty() && err.contains(message), "{err}");
     }
 }
+
+/// How many times the history steps are printed, in either wording: that of
+/// `mnemonic` and the present `mt-cli`, or that of an earlier `mt-cli`.
+fn history_blocks(err: &str) -> usize {
+    err.matches("YOUR SHELL MAY HAVE KEPT THIS COMMAND").count()
+        + err.matches("TO PURGE WHAT ALREADY LEAKED").count()
+}
+
+/// An `--out` path that cannot be written and that holds an mt1 string: the
+/// library's refusal of it names a typed value.
+fn unwritable_out_with_a_string(dir: &std::path::Path) -> String {
+    let path = dir.join("no-such-folder").join(&strings("even")[0]);
+    path.to_str().unwrap().to_string()
+}
+
+/// `mnemonic` prints the history steps for a warned argument itself, and the
+/// library it runs says nothing of them a second time.
+#[test]
+fn repair_mt1_prints_the_history_steps_once() {
+    let even = strings("even");
+    let dir = tempfile::tempdir().unwrap();
+    let out = unwritable_out_with_a_string(dir.path());
+
+    let mut set_on_argv = vec!["repair", "--mt1"];
+    set_on_argv.extend(even.iter().map(String::as_str));
+    set_on_argv.extend(["--out", &out]);
+
+    for args in [vec!["repair", "--mt1", "--in", &even[0]], set_on_argv] {
+        let (code, stdout, err) = binary(&args, "");
+        assert_eq!(code, Some(IO), "{err}");
+        assert!(stdout.is_empty(), "{err}");
+        assert!(err.starts_with("warning: argument"), "{err}");
+        assert_eq!(history_blocks(&err), 1, "{err}");
+    }
+}
+
+/// `mnemonic` warned about nothing, so the steps are the library's: the
+/// present ones, with no `sed` line.
+#[test]
+fn repair_mt1_out_path_holding_a_string_prints_no_sed_line() {
+    let f = tmp(&lines(&strings("even")));
+    let dir = tempfile::tempdir().unwrap();
+    let out = unwritable_out_with_a_string(dir.path());
+
+    let (code, stdout, err) = binary(
+        &[
+            "repair",
+            "--mt1",
+            "--in",
+            f.path().to_str().unwrap(),
+            "--out",
+            &out,
+        ],
+        "",
+    );
+    assert_eq!(code, Some(IO), "{err}");
+    assert!(stdout.is_empty(), "{err}");
+    assert!(!err.contains("sed -i"), "{err}");
+    assert!(
+        err.contains(r#"f=$HISTFILE; unset HISTFILE; nano "$f""#),
+        "{err}"
+    );
+    assert_eq!(history_blocks(&err), 1, "{err}");
+}
+
+/// Stored sets of two random regtest payments, damaged, with a string missing
+/// or twice, of two signings mixed, with the set number of the txid, and with a
+/// signature byte changed under right checksums. Whatever is called a whole set
+/// is the original one; everything else is a part that says so, or a refusal.
+/// The expected exit status and stdout are those of `mt repair`.
+#[test]
+fn repair_mt1_stored_random_sets_give_the_original_or_refuse() {
+    let file: serde_json::Value =
+        serde_json::from_str(include_str!("fixtures/repair_mt1_random_v1.json")).unwrap();
+    let list = |v: &serde_json::Value| -> Vec<String> {
+        v.as_array()
+            .unwrap()
+            .iter()
+            .map(|s| s.as_str().unwrap().to_string())
+            .collect()
+    };
+    let cases = file["cases"].as_array().unwrap();
+    assert_eq!(cases.len(), 26);
+    for (n, case) in cases.iter().enumerate() {
+        let name = case["name"].as_str().unwrap();
+        let input = list(&case["input"]);
+        let body = lines(&input);
+        let f = tmp(&body);
+        // By turns from a file, from stdin and from the arguments.
+        let (code, stdout, err) = match n % 3 {
+            0 => binary(&["repair", "--mt1", "--in", f.path().to_str().unwrap()], ""),
+            1 => binary(&["repair", "--mt1", "-"], &body),
+            _ => {
+                let mut args = vec!["repair", "--mt1"];
+                args.extend(input.iter().map(String::as_str));
+                binary(&args, "")
+            }
+        };
+        let got: Vec<String> = String::from_utf8(stdout)
+            .unwrap()
+            .lines()
+            .map(str::to_string)
+            .collect();
+        assert_eq!(code.map(i64::from), case["exit"].as_i64(), "{name}: {err}");
+        assert_eq!(got, list(&case["stdout"]), "{name}: {err}");
+        let original = list(&case["original"]);
+        let says = case["says"].as_str().unwrap();
+        assert_eq!(
+            err.contains("transaction re-derives its id."),
+            says == "whole",
+            "{name}: {err}"
+        );
+        match says {
+            "whole" => assert_eq!(got, original, "{name}"),
+            "partial" => {
+                assert!(err.contains("PARTIAL"), "{name}: {err}");
+                assert!(got.iter().all(|s| original.contains(s)), "{name}");
+            }
+            "refused" => {
+                assert!(err.contains("REFUSED"), "{name}: {err}");
+                assert!(got.is_empty(), "{name}");
+            }
+            other => panic!("{name}: {other}"),
+        }
+    }
+}
