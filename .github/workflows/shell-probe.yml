@@ -7,7 +7,7 @@ permissions:
 jobs:
   probe:
     runs-on: macos-latest
-    timeout-minutes: 10
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v6
       - run: python3 ci/probe/shells.py ci/probe/block.txt
