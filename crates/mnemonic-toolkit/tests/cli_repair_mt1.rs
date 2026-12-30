@@ -1118,6 +1118,18 @@ fn repair_mt1_out_path_holding_a_string_prints_no_sed_line() {
     assert_eq!(history_blocks(&err), 1, "{err}");
 }
 
+/// `mnemonic` warned about nothing, and the library refuses a typed value: the
+/// steps are the library's, so they are told once and not left out.
+#[test]
+fn repair_mt1_leaves_the_history_steps_to_the_library_where_it_warned_of_nothing() {
+    let path = unwritable_out_with_a_string(tempfile::tempdir().unwrap().path());
+    let (code, stdout, err) = binary(&["repair", "--mt1", "--in", &path], "");
+    assert_eq!(code, Some(IO), "{err}");
+    assert!(stdout.is_empty(), "{err}");
+    assert!(!err.contains("warning: argument"), "{err}");
+    assert_eq!(history_blocks(&err), 1, "{err}");
+}
+
 /// Stored sets of two random regtest payments, damaged, with a string missing
 /// or twice, of two signings mixed, with the set number of the txid, and with a
 /// signature byte changed under right checksums. Whatever is called a whole set
@@ -1162,6 +1174,12 @@ fn repair_mt1_stored_random_sets_give_the_original_or_refuse() {
         let says = case["says"].as_str().unwrap();
         assert_eq!(
             err.contains("transaction re-derives its id."),
+            says == "whole",
+            "{name}: {err}"
+        );
+        // The check number of the whole transaction, and never of a part.
+        assert_eq!(
+            err.contains("\nSIGNED COPY "),
             says == "whole",
             "{name}: {err}"
         );
