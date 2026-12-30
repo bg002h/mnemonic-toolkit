@@ -1838,6 +1838,8 @@ When the `md1` and a key card state different parent fingerprints for one key, s
 does not change: `warning: cosigner[0] mk1 xpub parent_fingerprint (bac14839) does not match the md1's (deadbeef); the
 keys and the addresses are the same, but only one of the two xpub texts is the signer's own: compare them with the
 signer`. `00000000` says that it was not known, and is not compared.
+An xpub that you type is compared with the key card as a whole: when both state a parent fingerprint and the two
+differ, `mk1_xpub_match` fails (exit 1).
 
 The row `mk1_wallet_tie` (`mk1_wallet_tie[i]` for each cosigner) compares the
 wallet a key card names, by its [tie](#wallet-tie-glossary), with this wallet.

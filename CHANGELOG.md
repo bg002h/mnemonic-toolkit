@@ -16,6 +16,9 @@ Releases under the `tech-manual-vX.Y.Z` tag namespace are documented inline belo
 - `restore` and `verify-bundle` of a template that states master fingerprints ask for a key card that was not given
   (exit 2). They said that the seed or the passphrase was another one (exit 1).
 - `verify-bundle` warns when an `md1` card and a key card state different parent fingerprints for one key.
+- **Fix (funds): `bundle` refuses a wallet in which two keys give one public key at one address** (exit 2), as a key
+  beside its own child does (`<0;5>/*` of a key and `/*` of its child 5): one signer would hold two seats. It made the
+  cards.
 - **Every flag that takes `@env:VAR` takes `@fd:N` too** (Linux, macOS and other Unix systems): the secret is read from
   the open file descriptor `N` of `mnemonic`. A program that runs `mnemonic` with two secrets can give the second one
   without a variable. An empty descriptor, one that is not open and one that is named twice are refused. A value that

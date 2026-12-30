@@ -3725,6 +3725,7 @@ pub fn emit_verify_checks_mapped(
     stdout: &mut dyn std::io::Write,
     stderr: &mut dyn std::io::Write,
 ) -> Result<Vec<VerifyCheck>, ToolkitError> {
+    warn_of_two_parents(supplied, typed_to_wire, stderr);
     if is_multisig {
         return emit_multisig_checks(
             expected,
@@ -5128,24 +5129,44 @@ fn emit_watch_only_xpub_path_cross_check<E: std::io::Write>(
         }
         // Deeper paths (depth >= 2) skip here; emit_full_path_parent_fingerprint_check
         // derives the parent from the seed (ms1) when available.
+    }
+}
 
-        // Check 3: the md1's own word for the parent of the same key. 00000000 states none.
+/// Warns of a key whose parent fingerprint the md1 and its key card state
+/// differently, in every mode. `00000000` states none. The keys are the same,
+/// so the exit code is not changed.
+fn warn_of_two_parents(
+    supplied: &SuppliedCards,
+    typed_to_wire: Option<&[usize]>,
+    stderr: &mut dyn std::io::Write,
+) {
+    let md1: Vec<&str> = supplied.md1.iter().map(|s| s.as_str()).collect();
+    let Ok(desc) = crate::cmd::restore::reassemble_any_form(&md1) else {
+        return;
+    };
+    for group in mk1_card_groups(supplied.mk1) {
+        let Ok(card) = crate::repair::decode_mk1(&group) else {
+            continue;
+        };
         let key = crate::synthesize::xpub_to_65(&card.xpub);
-        let stated =
-            desc.tlv.pubkeys.iter().flatten().find(|(j, k)| {
-                usize::from(*j) == *i && k.key == key && k.parent_fingerprint != [0; 4]
-            });
-        if let Some((_, k)) = stated {
-            if pfp != [0; 4] && pfp != k.parent_fingerprint {
-                writeln!(
-                    stderr,
-                    "warning: cosigner[{}] mk1 xpub parent_fingerprint ({}) does not match the md1's ({}); the keys and the addresses are the same, but only one of the two xpub texts is the signer's own: compare them with the signer",
-                    i,
-                    hex::encode(pfp),
-                    hex::encode(k.parent_fingerprint),
-                )
-                .ok();
+        let of_card = card.xpub.parent_fingerprint.to_bytes();
+        for (wire, k) in desc.tlv.pubkeys.iter().flatten() {
+            let wire = usize::from(*wire);
+            let of_md1 = k.parent_fingerprint;
+            if k.key != key || of_card == of_md1 || of_card == [0; 4] || of_md1 == [0; 4] {
+                continue;
             }
+            // The number that the holder typed, as in the rows.
+            let typed = typed_to_wire
+                .and_then(|m| m.iter().position(|w| *w == wire))
+                .unwrap_or(wire);
+            writeln!(
+                stderr,
+                "warning: cosigner[{typed}] mk1 xpub parent_fingerprint ({}) does not match the md1's ({}); the keys and the addresses are the same, but only one of the two xpub texts is the signer's own: compare them with the signer",
+                hex::encode(of_card),
+                hex::encode(of_md1),
+            )
+            .ok();
         }
     }
 }

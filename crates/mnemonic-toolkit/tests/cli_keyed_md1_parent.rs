@@ -157,8 +157,12 @@ fn template_with_fingerprints_names_the_missing_key_cards() {
     let (rc, _, err) = restore(card(2));
     assert_eq!(rc, Some(2), "{err}");
     assert!(err.lines().any(|l| l == "error: no key was given for @1 (master fingerprint b8688df1): give the mk1 key card of each with --cosigner. Your seed (73c5da0a) is the one that the card names for @0."), "{err}");
-    let (rc, _, err) = restore(&mk1[2..6]);
+    let (rc, out, err) = restore(&mk1[2..6]);
     assert_eq!(rc, Some(0), "{err}");
+    // The seed's own xpub and those of the key cards, as the signers export them.
+    for (xpub, _) in KEYS {
+        assert!(out.contains(xpub), "{out}");
+    }
     // The card of the own seed, or one card given twice, is no further key.
     let twice = [card(1), card(1)].concat();
     for given in [&mk1[0..4], &twice[..]] {
@@ -237,9 +241,23 @@ fn verify_bundle_names_two_parents_of_one_key() {
     let (rc, _, err) = verify(CARD.map(str::to_owned).to_vec());
     assert_eq!(rc, Some(0), "{err}");
     assert!(!err.contains(text), "{err}");
-    let (rc, _, err) = verify(other);
+    let (rc, _, err) = verify(other.clone());
     assert_eq!(rc, Some(0), "{err}");
     assert!(err.lines().any(|l| l == "warning: cosigner[0] mk1 xpub parent_fingerprint (bac14839) does not match the md1's (deadbeef); the keys and the addresses are the same, but only one of the two xpub texts is the signer's own: compare them with the signer"), "{err}");
+    // The wallet given as a descriptor says the same.
+    let of = |i: usize| format!("[{}/48'/1'/0'/2']{}/<0;1>/*", KEYS[i].1, KEYS[i].0);
+    let descriptor = format!("wsh(sortedmulti(2,{},{},{}))", of(0), of(1), of(2));
+    let mut args = words("verify-bundle --network testnet --descriptor");
+    args.push(descriptor);
+    for c in cards(&out, "mk1") {
+        args.extend(["--mk1".to_owned(), c.to_owned()]);
+    }
+    for c in other {
+        args.extend(["--md1".to_owned(), c]);
+    }
+    let (rc, _, err) = run(&args);
+    assert_eq!(rc, Some(0), "{err}");
+    assert!(err.contains("cosigner[0] mk1 xpub parent_fingerprint (bac14839) does not match the md1's (deadbeef)"), "{err}");
     // It hides no other difference of that key.
     let (rc, out, _) = verify(other_master);
     assert_eq!(rc, Some(1));
@@ -285,5 +303,111 @@ fn one_key_with_two_parents_is_a_repeated_key() {
             same.2
         );
         assert_eq!(run(&unknown.to_string()), same, "{verb}");
+    }
+}
+
+/// A card without a path whose key is the master key: the xpub has depth 0, and
+/// BIP 32 gives it no parent, whatever the card states.
+#[test]
+fn a_key_of_depth_0_has_no_parent() {
+    const MASTER: &str = "tpubD6NzVbkrYhZ4XYa9MoLt4BiMZ4gkt2faZ4BcmKu2a9te4LDpQmvEz2L2yDERivHxFPnxXXhqDRkUNnQCpZggCyEZLBktV7VaSmwayqMJy1s";
+    let (code, out, err) = bundle("--no-engraving-card");
+    assert_eq!(code, Some(0), "{err}");
+    let mut d = md_codec::chunk::reassemble(&cards(&out, "md1")).unwrap();
+    d.path_decl.paths =
+        md_codec::origin_path::PathDeclPaths::Shared(md_codec::origin_path::OriginPath {
+            components: Vec::new(),
+        });
+    let mut key = md_codec::AccountKey::from_xpub(&MASTER.parse().unwrap());
+    key.parent_fingerprint = [0xde, 0xad, 0xbe, 0xef];
+    d.tlv.pubkeys.as_mut().unwrap()[0].1 = key;
+    let mut args = words(
+        "restore --network testnet --json --origin @0=m --origin @1=m/48'/1'/0'/2' --origin @2=m/48'/1'/0'/2'",
+    );
+    for card in md_codec::chunk::split(&d).unwrap() {
+        args.extend(["--md1".to_owned(), card]);
+    }
+    let (code, out, err) = run(&args);
+    assert!(matches!(code, Some(0 | 4)), "{code:?} {out}{err}");
+    assert!(out.contains(&format!("[73c5da0a]{MASTER}/")), "{out}");
+    assert_eq!(
+        out.matches("tpubD6NzV").count(),
+        out.matches(MASTER).count()
+    );
+}
+
+/// A key and its own child make one public key at one address: `<0;5>/*` of the
+/// first is `/*` of the second.
+#[test]
+fn a_key_beside_its_own_child_is_a_repeated_key() {
+    const CHILD: &str = "tpubDGFvf87P9a13gTezmCVu5QxsH4dtAoiHuG5Qk3AVuFVJ6tFVuzFsneTYkGMZw1F1QCoczZgtGDvfBw7sWPSN7QsbhjqYQ7qcnA7VAyXPwQE";
+    let (xpub, fp) = KEYS[0];
+    let mut args = words("bundle --network testnet --no-engraving-card --descriptor");
+    args.push(format!(
+        "wsh(multi(2,[{fp}/48'/1'/0'/2']{xpub}/<0;5>/*,[{fp}/48'/1'/0'/2'/5]{CHILD}/*))"
+    ));
+    let (code, out, err) = run(&args);
+    assert_eq!((code, out.as_str()), (Some(2), ""), "{err}");
+    assert!(
+        err.contains("slots @0 and @1 give the same public key at the same address"),
+        "{err}"
+    );
+}
+
+/// The child number that an xpub states is compared, not only its key.
+#[test]
+fn an_xpub_with_another_child_number_is_not_the_one_of_the_key_card() {
+    use bitcoin::bip32::{ChildNumber, Xpub};
+    let (_, out, _) = bundle("");
+    let mut other: Xpub = KEYS[0].0.parse().unwrap();
+    other.child_number = ChildNumber::from_hardened_idx(1).unwrap();
+    let verify = |first: &str| {
+        let mut args = words("verify-bundle --network testnet --descriptor");
+        let key = |i: usize, xpub: &str| format!("[{}/48'/1'/0'/2']{xpub}/<0;1>/*", KEYS[i].1);
+        args.push(format!(
+            "wsh(sortedmulti(2,{},{},{}))",
+            key(0, first),
+            key(1, KEYS[1].0),
+            key(2, KEYS[2].0)
+        ));
+        for c in CARD {
+            args.extend(["--md1".to_owned(), c.to_owned()]);
+        }
+        for c in cards(&out, "mk1") {
+            args.extend(["--mk1".to_owned(), c.to_owned()]);
+        }
+        run(&args)
+    };
+    let (rc, rows, err) = verify(KEYS[0].0);
+    assert_eq!(rc, Some(0), "{rows}{err}");
+    let (rc, rows, err) = verify(&other.to_string());
+    assert_eq!(rc, Some(1), "{rows}{err}");
+    assert!(rows.contains("mk1_xpub_match[0]: fail"), "{rows}");
+}
+
+/// Field `0x02` held a key without its parent fingerprint. It is a field like
+/// any other that this release does not read.
+#[test]
+fn a_card_with_field_02_is_refused() {
+    let card = [
+        "md1pean9ssqyq802gggqpsq95peutks2z4qsjjn5z4jrwwujkrfcn5x7u88nrnyrygv",
+        "md1pean9ss99gtpr98q8s808l6szjkxjt6r83rk2jg0cqns0f30mtxq4agmphnztunt",
+        "md1pean9ssgym4fkca3cxteqm6kacqcp59u7xtxux3d5d847wsf4xclsk42kngjkxqx",
+    ];
+    for (verb, flag) in [
+        ("restore", "--md1"),
+        ("repair", "--md1"),
+        ("word-card", "--from"),
+    ] {
+        let mut args = words(verb);
+        for c in card {
+            args.extend([flag.to_owned(), c.to_owned()]);
+        }
+        let (rc, out, err) = run(&args);
+        assert_eq!((rc, out.as_str()), (Some(2), ""), "{verb}: {err}");
+        assert!(
+            err.contains("md1 field 0x02 is not one this release reads"),
+            "{verb}: {err}"
+        );
     }
 }
