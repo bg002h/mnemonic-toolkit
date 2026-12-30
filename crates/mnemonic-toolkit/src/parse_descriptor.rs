@@ -1991,6 +1991,21 @@ mod tests {
         check_key_vector_distinctness(&binding)
     }
 
+    /// One key is one key, whether or not its xpub states the parent.
+    #[test]
+    fn ckd_one_key_with_two_parents_collides() {
+        let mut other = xpub_a();
+        other.parent_fingerprint = Default::default();
+        assert_ne!(other, xpub_a());
+        assert!(matches!(
+            ckd(vec![
+                cinfo(xpub_a(), "48'/0'/0'/2'"),
+                cinfo(other, "48'/0'/0'/2'")
+            ]),
+            Err(ToolkitError::Bip388Distinctness { i: 0, j: 1 })
+        ));
+    }
+
     fn xpub_a() -> Xpub {
         Xpub::from_str("xpub6CUGRUonZSQ4TWtTMmzXdrXDtypWKiKrhko4egpiMZbpiaQL2jkwSB1icqYh2cfDfVxdx4df189oLKnC5fSwqPfgyP3hooxujYzAu3fDVmz").unwrap()
     }

@@ -183,6 +183,7 @@ mod cli_json_out_links;
 mod cli_json_out_mode_siblings;
 mod cli_keep_the_cards;
 mod cli_key_path_header;
+mod cli_keyed_md1_parent;
 mod cli_liana_restore;
 mod cli_manual_printed_commands;
 mod cli_master_fingerprint;
