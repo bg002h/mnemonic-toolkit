@@ -1,0 +1,13 @@
+name: shell-probe
+on:
+  push:
+    branches: [claude/project-thread-an933b-mac-probe]
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: macos-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+      - run: python3 ci/probe/shells.py
