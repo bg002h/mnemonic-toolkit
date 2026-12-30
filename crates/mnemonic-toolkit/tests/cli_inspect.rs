@@ -535,7 +535,7 @@ fn inspect_positional_mk1_md1_only_does_not_fire_argv_advisory() {
 /// symbol. U+0161 truncates to 0x61 ('a'), so 0.47.0 read this card as valid.
 #[test]
 fn inspect_refuses_non_ascii_char_that_aliased_a_codex32_symbol() {
-    let aliased = VALID_MD1_CHUNK0.replacen("ean9", "e\u{0161}n9", 1);
+    let aliased = VALID_MD1_CHUNK0.replacen("55aq", "55\u{0161}q", 1);
     Command::cargo_bin("mnemonic")
         .unwrap()
         .args([

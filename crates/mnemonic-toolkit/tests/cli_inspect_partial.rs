@@ -286,7 +286,7 @@ fn inspect_md1_doctored_content_id_dead_card_does_not_partial_render() {
     // NOT partial-render (exit != 4) and must NOT emit the origin marker.
     let mut foreign_d = elide_keyed(KEYED_ORIGIN_MD1);
     if let Some(pks) = foreign_d.tlv.pubkeys.as_mut() {
-        pks[0].1[10] ^= 0x01; // shift content-id
+        pks[0].1.key[10] ^= 0x01; // shift content-id
     }
     let clean = keyed_dead_chunks();
     let foreign = md_codec::chunk::split(&foreign_d).expect("split foreign");

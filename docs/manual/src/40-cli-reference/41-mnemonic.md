@@ -737,7 +737,7 @@ mnemonic bundle --network <NETWORK> [OPTIONS]
 | `--passphrase-stdin` | read `--passphrase` from stdin (raw, NULL-byte preserving); single stdin per invocation |
 | `--passphrase-exact` | use the passphrase exactly as given, a space at an end included; without it such a passphrase is refused (exit 8). A passphrase outside 1 to 100 printable ASCII characters is refused with or without it |
 | `--account <ACCOUNT>` | BIP-32 account index (default 0); must be below 2147483648 (2^31), else refused (usage error, exit 64) |
-| `--md1-form <policy\|template>` | (#28) what the `md1` card encodes (default `policy`). `policy` = the full keyed wallet-policy `md1` (pre-#28; identifies **this** wallet). `template` = a **keyless**, fingerprint-stripped, template `md1` — the wallet's shape without its keys. The path is left off only when every key sits at the shape's standard path (such cards are byte-identical across all users of the type, "one engraving for thousands"); any other path (another account, a test network, BIP-87) is written on the card, and a `bip49` card always carries its path. Keys are supplied at restore and the specific wallet is identified out-of-band by the `WalletPolicyId` printed on **stderr**. **(phase 1, v0.59.0)** single-sig (`bip44` / `bip49` / `bip84` / `bip86`). **(phase 2, v0.60.0)** ALSO multisig (`wsh(multi/sortedmulti)`, `sh(wsh)`), general / thresh policies, `tr(NUMS, multi_a)` and `tr(sortedmulti_a)` — emitting one keyless template `md1` + N cosigner key cards (`mk1`), which name the wallet by its tie, with a loud key-ordering warning. Still refused: other single-key scripts — use `--md1-form=policy`. See [Template-only md1](#template-only-md1) and [Multisig template completion](#multisig-template-completion) |
+| `--md1-form <policy\|template\|template-with-fingerprints>` | (#28) what the `md1` card encodes (default `policy`). `policy` = the full keyed wallet-policy `md1` (pre-#28; identifies **this** wallet). `template` = a **keyless**, fingerprint-stripped, template `md1` — the wallet's shape without its keys. The path is left off only when every key sits at the shape's standard path (such cards are byte-identical across all users of the type, "one engraving for thousands"); any other path (another account, a test network, BIP-87) is written on the card, and a `bip49` card always carries its path. Keys are supplied at restore and the specific wallet is identified out-of-band by the `WalletPolicyId` printed on **stderr**. **(phase 1, v0.59.0)** single-sig (`bip44` / `bip49` / `bip84` / `bip86`). **(phase 2, v0.60.0)** ALSO multisig (`wsh(multi/sortedmulti)`, `sh(wsh)`), general / thresh policies, `tr(NUMS, multi_a)` and `tr(sortedmulti_a)` — emitting one keyless template `md1` + N cosigner key cards (`mk1`), which name the wallet by its tie, with a loud key-ordering warning. Still refused: other single-key scripts — use `--md1-form=policy`. `template-with-fingerprints` = the same card with the master fingerprint of each key, for one wallet of two or more keys; see [Fingerprints on a template](#template-with-fingerprints). See [Template-only md1](#template-only-md1) and [Multisig template completion](#multisig-template-completion) |
 | `--untied` | make shorter key cards that name no wallet. Nothing on such a card shows it if it is mixed up with a card of another wallet of the same kind; compare an address before you trust a set of them. Without the flag every key card names the wallet by its [tie](#wallet-tie-glossary). A wallet with [a hardened step after a key](#hardened-use-site-no-cards) gets no cards, with or without the flag |
 | `--json` | emit JSON output |
 | `--no-engraving-card` | suppress the stderr engraving-card layout |
@@ -1059,6 +1059,29 @@ single-sig template card with another use-site, which earlier versions
 could emit. **Multisig and general
 policies** have their own template form (phase 2, v0.60.0) — see
 [Multisig template completion](#multisig-template-completion) below.
+
+### Fingerprints on a template {#template-with-fingerprints}
+
+A template states no master fingerprints, so that one template can serve many
+wallets. For a template of **one** wallet you can have them on the card:
+`--md1-form=template-with-fingerprints`. The card then says which seed goes
+with which key, and for a slot whose fingerprint the card states, `restore`
+refuses another seed or key card. Key cards that name the wallet are placed without a wallet
+id or an address, as with `template`; for others give `--cosigner @N=`, the
+wallet id or an address. `bundle` says on stderr
+
+```text
+notice: this template states the master fingerprint of your keys — keep it for this one wallet and do not share it.
+```
+
+and, when fingerprint and path together name each slot, `note: the md1 card
+says which key goes in which slot, by master fingerprint and path.` in place of
+the key-ordering warning. A fingerprint links the card to the other wallets of
+the same seed: anyone who reads the card learns it. Refused (exit 2): together
+with `--privacy-preserving`, for a wallet of one key, and when no key has a
+fingerprint. When only some have one, the notice says how many ("of 1 of your 3
+keys"). If you then `restore` without one of the key cards, `restore` names the
+slot and the master fingerprint of each missing one (exit 2).
 
 ### Multisig template completion {#multisig-template-completion}
 
@@ -1810,6 +1833,11 @@ A card with another seed fails the row, which shows no letter of either card, in
 The row `md1_origin_match` compares each key origin that the `md1` states: the master fingerprint and the path. Another
 one fails (exit 1): `@1: expected master fingerprint b8688df1, card declares deadbeef`. A card that states none passes,
 and the row says so. `@1` is the number that you typed, also where the `md1` numbers its keys in another order.
+
+When the `md1` and a key card state different parent fingerprints for one key, stderr has a warning, and the exit code
+does not change: `warning: cosigner[0] mk1 xpub parent_fingerprint (bac14839) does not match the md1's (deadbeef); the
+keys and the addresses are the same, but only one of the two xpub texts is the signer's own: compare them with the
+signer`. `00000000` says that it was not known, and is not compared.
 
 The row `mk1_wallet_tie` (`mk1_wallet_tie[i]` for each cosigner) compares the
 wallet a key card names, by its [tie](#wallet-tie-glossary), with this wallet.

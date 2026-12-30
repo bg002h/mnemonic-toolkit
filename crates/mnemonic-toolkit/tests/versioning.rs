@@ -78,7 +78,7 @@ fn versioning_vector_file_is_the_pinned_one() {
     let text = vector_file();
     assert_eq!(
         hex::encode(Sha256::digest(text.as_bytes())),
-        "c57066b2784f7f5e2d212a0816de55df3f4da6f681c06b0cf67db6ca0f58e34f"
+        "ab877659162df91fbe45bff4b5eea9fbe99ceb47568d317cd6328190d2ca514c"
     );
     for (format, rows) in [
         ("md1", 122),

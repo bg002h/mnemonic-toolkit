@@ -23,7 +23,7 @@ One key can stand in two wallets, and the other wallet's key card then has the r
 
 ## Invariant 2 — Multiset `md1_xpub_match` (sort-then-compare)
 
-\index{md1\_xpub\_match}\index{multiset semantics}The `md1_xpub_match` check (`verify_bundle.rs::emit_multisig_checks`) asserts that the **multiset** of pubkeys in the supplied md1's `Tag::Pubkeys = 0x02` TLV equals the multiset of pubkeys in the expected md1's same TLV. Implementation:
+\index{md1\_xpub\_match}\index{multiset semantics}The `md1_xpub_match` check (`verify_bundle.rs::emit_multisig_checks`) asserts that the **multiset** of pubkeys in the supplied md1's `Tag::Pubkeys = 0x06` TLV equals the multiset of pubkeys in the expected md1's same TLV. Implementation:
 
 ```rust
 let exp_pubs: Vec<[u8; 65]> = expected_md_decoded.tlv.pubkeys ...
@@ -39,7 +39,7 @@ let pubkeys_match = exp_sorted == act_sorted;
 
 - **Set equality, not order equality.** A `wsh(multi(2,@0,@1,@2))` template with cosigners written in slot-index order vs. xpub-sort order would otherwise produce two distinct bundles with the same wallet semantics. Sort-then-compare neutralizes that.
 - **Multiplicity matters.** A degenerate `wsh(multi(K,@0,@0))` (same key twice) would compare equal to `wsh(multi(K,@0,@1))` under plain set semantics. The sorted-Vec equality preserves multiplicity: two copies of pubkey *X* in `exp_pubs` require two copies in `act_pubs`. SPEC v0.5 §5.7 line 138 makes this normative.
-- **65-byte form, not 33-byte form.** The pubkeys-TLV stores the md1 65-byte form (`chain_code || compressed_pubkey`, `synthesize.rs::xpub_to_65`). Two xpubs with the same compressed pubkey but different chain codes are *distinct* under this comparison — which is the correct behavior, since a BIP-32 derivation step depends on the chain code as well as the parent pubkey.
+- **65-byte form, not 33-byte form.** The comparison uses 65 bytes of each entry (`chain_code || compressed_pubkey`, `AccountKey::key`, `synthesize.rs::xpub_to_65`). The parent fingerprint, which the entry holds too, does not enter: `00000000` there says that it is not known. Two xpubs with the same compressed pubkey but different chain codes are *distinct* under this comparison — which is the correct behavior, since a BIP-32 derivation step depends on the chain code as well as the parent pubkey.
 
 The check fails with `passed: false` and populated forensic fields (`expected` and `actual` set to comma-joined hex; `diff_byte_offset` set to first-differ index). The `detail` text reads `"md1 pubkeys differ from expected set"`.
 
@@ -107,20 +107,20 @@ The typed check is `check_key_vector_distinctness` at `parse_descriptor.rs::chec
 ```rust
 for i in 0..cs.len() {
     for j in (i + 1)..cs.len() {
-        if cs[i].xpub.to_string() == cs[j].xpub.to_string() && cs[i].path == cs[j].path {
+        if crate::key_claims::same_key(&cs[i].xpub, &cs[j].xpub) && cs[i].path == cs[j].path {
             return Err(ToolkitError::Bip388Distinctness { i, j });
         }
     }
 }
 ```
 
-`cs[i].path: DerivationPath` compares via the typed `PartialEq` derived for `DerivationPath`, which is what folds `h` ↔ `'`.
+`cs[i].path: DerivationPath` compares via the typed `PartialEq` derived for `DerivationPath`, which is what folds `h` ↔ `'`. `key_claims::same_key` compares the chain code and the public key: one key is one key, whatever parent fingerprint its xpub states (`00000000` when it was not known).
 
 ### Both layers are typed: no bifurcation
 
-\index{bifurcation (BIP-388 enforcement)}Template-mode bundle synthesis (where the user supplies `--scheme <name>` + per-slot subkeys) goes through `check_resolved_slots_distinctness` at `bundle.rs::check_resolved_slots_distinctness`, which compares **`slots[i].xpub.to_string() == slots[j].xpub.to_string() && slots[i].path == slots[j].path`** — the **typed** `DerivationPath`, exactly like the descriptor-layer `check_key_vector_distinctness` (`parse_descriptor.rs::check_key_vector_distinctness`). `h`/`'`-notation folds in **both** layers, so `48h/0h/0h/2h` and `48'/0'/0'/2'` (with the same xpub) collide at synthesis **and** at verify-bundle. There is no raw-string-vs-typed asymmetry.
+\index{bifurcation (BIP-388 enforcement)}Template-mode bundle synthesis (where the user supplies `--scheme <name>` + per-slot subkeys) goes through `check_resolved_slots_distinctness` at `bundle.rs::check_resolved_slots_distinctness`, which compares **`same_key(&slots[i].xpub, &slots[j].xpub) && slots[i].path == slots[j].path`** — the **typed** `DerivationPath`, exactly like the descriptor-layer `check_key_vector_distinctness` (`parse_descriptor.rs::check_key_vector_distinctness`). `h`/`'`-notation folds in **both** layers, so `48h/0h/0h/2h` and `48'/0'/0'/2'` (with the same xpub) collide at synthesis **and** at verify-bundle. There is no raw-string-vs-typed asymmetry.
 
-This convergence is the result of the v0.37.9 path unification (`SPEC_path_raw_bracketed_bare_unification.md` A2): the former `ResolvedSlot.path_raw` raw-string field was **deleted**, leaving the typed `path` (plus the `origin_path_bare()` / `bracketed_origin()` accessors) as the only path representation. The `bundle.rs::check_resolved_slots_distinctness` doc-comment was updated to the typed framing (v0.5 §4.11.b deliberate reversal) at the same time, and the `error.rs::ToolkitError::Bip388Distinctness` variant doc-comment was likewise resynced to the typed `(xpub.to_string(), path)` `DerivationPath` framing. Both the runtime behavior at both layers and the source doc-comments are now typed; no raw-string lag remains.
+This convergence is the result of the v0.37.9 path unification (`SPEC_path_raw_bracketed_bare_unification.md` A2): the former `ResolvedSlot.path_raw` raw-string field was **deleted**, leaving the typed `path` (plus the `origin_path_bare()` / `bracketed_origin()` accessors) as the only path representation. The `bundle.rs::check_resolved_slots_distinctness` doc-comment was updated to the typed framing (v0.5 §4.11.b deliberate reversal) at the same time, and the `error.rs::ToolkitError::Bip388Distinctness` variant doc-comment was likewise resynced to the typed `(key, path)` `DerivationPath` framing. Both the runtime behavior at both layers and the source doc-comments are now typed; no raw-string lag remains.
 
 ### Error surfacing
 
@@ -150,6 +150,6 @@ The diagnostic identifies the two colliding slot indices (`@0` and `@1`); for an
 - `mnemonic-toolkit/crates/mnemonic-toolkit/src/cmd/bundle.rs::check_resolved_slots_distinctness` — typed-`DerivationPath` `check_resolved_slots_distinctness`; doc-comment updated (v0.5 §4.11.b).
 - `mnemonic-toolkit/crates/mnemonic-toolkit/src/cmd/bundle.rs::build_unified_card` — the engraved identifiers.
 - `mnemonic-toolkit/crates/mnemonic-toolkit/src/wallet_tie.rs` — the verdicts on ties and their texts.
-- `mnemonic-toolkit/crates/mnemonic-toolkit/src/error.rs::ToolkitError::Bip388Distinctness` — `Bip388Distinctness` / `Bip388VerifyDistinctness` variants (exit-code mapping at `error.rs::ToolkitError::exit_code`). The `Bip388Distinctness` variant doc-comment at `error.rs::ToolkitError::Bip388Distinctness` carries the typed `(xpub.to_string(), path)` `DerivationPath`-equality framing (v0.5 §4.11.b), resynced in lockstep with the `bundle.rs` doc-comment.
+- `mnemonic-toolkit/crates/mnemonic-toolkit/src/error.rs::ToolkitError::Bip388Distinctness` — `Bip388Distinctness` / `Bip388VerifyDistinctness` variants (exit-code mapping at `error.rs::ToolkitError::exit_code`). The `Bip388Distinctness` variant doc-comment at `error.rs::ToolkitError::Bip388Distinctness` carries the typed `(key, path)` `DerivationPath`-equality framing (v0.5 §4.11.b), resynced in lockstep with the `bundle.rs` doc-comment.
 - BIP-388 §"Specification" — wallet-policy template + distinct key-information vector requirement.
 - Toolkit SPEC v0.5 §4.11.b — typed `DerivationPath` equality (the deliberate v0.4 → v0.5 reversal). §5.7 — multiset `md1_xpub_match` + four-case ms1 table + mk1 cosigner-mapping diagnostic. §6.6 row 13 — `Bip388Distinctness` exit-2 row.

@@ -64,10 +64,7 @@ fn cards(from: &[Slot; 2], want: &[Slot; 2]) -> Vec<String> {
     for (slot, (fp, _, key, _)) in want.iter().enumerate() {
         let xpub: bitcoin::bip32::Xpub = key.parse().unwrap();
         let fp: bitcoin::bip32::Fingerprint = fp.parse().unwrap();
-        let mut packed = [0u8; 65];
-        packed[..32].copy_from_slice(xpub.chain_code.as_ref());
-        packed[32..].copy_from_slice(&xpub.public_key.serialize());
-        md.tlv.pubkeys.as_mut().unwrap()[slot].1 = packed;
+        md.tlv.pubkeys.as_mut().unwrap()[slot].1 = md_codec::AccountKey::from_xpub(&xpub);
         md.tlv.fingerprints.as_mut().unwrap()[slot].1 = fp.to_bytes();
         keys.push((xpub, fp));
     }
@@ -151,7 +148,7 @@ fn one_key_in_two_slots_is_never_ok() {
         (
             TWO_PATHS,
             two_origins,
-            "md1 slots @0 and @1 carry the SAME key",
+            "md1 slots @0 and @1 give the same public key",
         ),
     ] {
         let cards = cards(&from, &bad);
@@ -198,7 +195,7 @@ fn neither_form_makes_cards_of_one_key_in_two_slots() {
     let two_origins = [GOOD[0], ("b8688df1", "48'/0'/0'", A, "/<0;1>/*")];
     let two_keys = [GOOD[0], ("73c5da0a", "87'/0'/0'", B, "/<0;1>/*")];
     for (bad, says) in [
-        (two_origins, "md1 slots @0 and @1 carry the SAME key"),
+        (two_origins, "md1 slots @0 and @1 give the same public key"),
         (two_keys, "md1 slots @0 and @1 both declare"),
     ] {
         for wallet in [concrete(&bad), placeholders(&bad)] {

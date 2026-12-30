@@ -442,6 +442,7 @@ pub(crate) fn concrete_keys_to_placeholders(
         keys.push(ParsedKey {
             i: idx,
             payload: crate::synthesize::xpub_to_65(&xpub),
+            parent_fingerprint: xpub.parent_fingerprint.to_bytes(),
         });
         fingerprints.push(ParsedFingerprint {
             i: idx,

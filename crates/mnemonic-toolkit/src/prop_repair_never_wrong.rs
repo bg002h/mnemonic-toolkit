@@ -49,9 +49,9 @@ const VALID_MK1_REG: &str =
     "mk1pppv6epp0f30mtxzd65mvwcur9usdatwuqvq6z70r9nwrgk6xn6l8gy6nv9ntxxnk03cwradr3dwn";
 
 /// Real 3-chunk bip84 md1 card (reassembles via `md_codec::chunk::reassemble`).
-const MD1_C0: &str = "md1pean9ssqyq802gggqpsq95peutks2z4qsjjn5z4jrwwujkrfcn5x7u88nrnyrygv";
-const MD1_C1: &str = "md1pean9ss99gtpr98q8s808l6szjkxjt6r83rk2jg0cqns0f30mtxq4agmphnztunt";
-const MD1_C2: &str = "md1pean9ssgym4fkca3cxteqm6kacqcp59u7xtxux3d5d847wsf4xclsk42kngjkxqx";
+const MD1_C0: &str = "md1plmxzssqyq802gggqpsq95peutks2x4zsqqqqqqy55aq4vsmnhy4s6j40htjz6gcz6k";
+const MD1_C1: &str = "md1plmxzss9cn5j59s3jnsrcrhnlagpftrf9apnc3m9fy8uqfc85cha4nc5ht24nzp7mkm";
+const MD1_C2: &str = "md1plmxzssgym4fkca3cxteqm6kacqcp59u7xtxux3d5d847wsf4xc94ng595puywp4";
 
 /// Canonical v0.30 single-string (non-chunked) md1 — a COMPLETE card in one
 /// string, with NO cross-chunk hash. Used for the (c) documented-residual KAT.

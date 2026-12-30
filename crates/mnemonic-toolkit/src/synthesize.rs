@@ -63,12 +63,15 @@ pub enum Md1Form {
     Policy,
     /// Keyless template md1 (shareable).
     Template,
+    /// Keyless template md1 with the master fingerprint of each key: for one
+    /// wallet, so that the card says which seed goes with which key.
+    TemplateWithFingerprints,
 }
 
 impl Md1Form {
-    /// `true` for the keyless template form (the #28 mutation path).
+    /// `true` for the keyless template forms (the #28 mutation path).
     pub fn is_template(self) -> bool {
-        matches!(self, Md1Form::Template)
+        matches!(self, Md1Form::Template | Md1Form::TemplateWithFingerprints)
     }
 }
 
@@ -193,8 +196,8 @@ pub fn xpub_to_65(xpub: &Xpub) -> [u8; 65] {
     out
 }
 
-/// Can two extended keys have the same parent? An md1 card holds a key without its parent's
-/// fingerprint, so a key printed from one (`restore --md1`) states 00000000 there: "not stated",
+/// Can two extended keys have the same parent? An md1 card states 00000000 for a parent that was
+/// not known when it was made, and so does a key printed from it (`restore --md1`): "not stated",
 /// and not another parent.
 pub fn same_parent(a: &Xpub, b: &Xpub) -> bool {
     let unstated = |x: &Xpub| x.parent_fingerprint == Fingerprint::default();
@@ -220,7 +223,6 @@ fn singlesig_descriptor(
     fingerprint: Fingerprint,
     origin_path: OriginPath,
 ) -> Descriptor {
-    let xpub_65 = xpub_to_65(xpub);
     let fp_bytes: [u8; 4] = fingerprint.to_bytes();
     let tree = template.wrapper_node(1, 1);
 
@@ -235,7 +237,7 @@ fn singlesig_descriptor(
         tlv: TlvSection {
             use_site_path_overrides: None,
             fingerprints: Some(vec![(0, fp_bytes)]),
-            pubkeys: Some(vec![(0, xpub_65)]),
+            pubkeys: Some(vec![(0, md_codec::AccountKey::from_xpub(xpub))]),
             origin_path_overrides: None,
             unknown: Vec::new(),
         },
@@ -303,7 +305,7 @@ pub fn wallet_policy_id_for_template(
     let triples: Vec<TemplateSlotKey> = slots
         .iter()
         .map(|s| TemplateSlotKey {
-            key65: xpub_to_65(&s.xpub),
+            key: md_codec::AccountKey::from_xpub(&s.xpub),
             fingerprint: s.fingerprint.to_bytes(),
             origin: derivation_path_to_origin_path(&s.path),
         })
@@ -320,8 +322,8 @@ pub fn wallet_policy_id_for_template(
 /// placed at `@i` of the template.
 #[derive(Clone, Debug)]
 pub struct TemplateSlotKey {
-    /// 65-byte canonical key (chain_code || compressed pubkey).
-    pub key65: [u8; 65],
+    /// The key as md1 holds it.
+    pub key: md_codec::AccountKey,
     /// Master-key fingerprint (BIP-380 origin `[fp/...]`).
     pub fingerprint: [u8; 4],
     /// The BUILT per-slot origin (own: `--origin`/account-substituted family;
@@ -366,10 +368,10 @@ pub fn build_keyed_template_descriptor(
         .enumerate()
         .map(|(i, s)| (i as u8, s.fingerprint))
         .collect();
-    let pubkeys: Vec<(u8, [u8; 65])> = slots
+    let pubkeys: Vec<(u8, md_codec::AccountKey)> = slots
         .iter()
         .enumerate()
-        .map(|(i, s)| (i as u8, s.key65))
+        .map(|(i, s)| (i as u8, s.key))
         .collect();
     Ok(Descriptor {
         n: n as u8,
@@ -652,8 +654,8 @@ fn nested_sortedmulti_check(d: &Descriptor) -> Result<(), ToolkitError> {
 
 /// BIP-388: where one key is used at `<M;N>` and at `<P;Q>`, the two sets must be disjoint;
 /// its invalid example is `<0;1>` with `<1;2>`. A step in both gives one public key twice, in
-/// one script or in two. md-codec refuses one key in two slots only when the whole use-site is
-/// the same (`validate_no_duplicate_key_slots`), and that case is left to it.
+/// one script or in two. Where the whole use-site is the same, or one key was made from the
+/// other, md-codec refuses it (`validate_no_duplicate_key_slots`).
 ///
 /// Only paths with the same wildcard are held against each other: `/0/*` and `/0/*h` give
 /// different keys. A path with no multipath has no set, and the rule says nothing of it.
@@ -669,7 +671,7 @@ fn overlapping_multipath_check(d: &Descriptor) -> Result<(), ToolkitError> {
                 continue;
             };
             if a.xpub.is_none()
-                || a.xpub != b.xpub
+                || a.xpub.map(|k| k.key) != b.xpub.map(|k| k.key)
                 || pa == pb
                 || pa.wildcard_hardened != pb.wildcard_hardened
             {
@@ -705,8 +707,10 @@ fn overlapping_multipath_check(d: &Descriptor) -> Result<(), ToolkitError> {
 fn key_slot_check(d: &Descriptor) -> Result<(), ToolkitError> {
     use md_codec::validate;
     validate::validate_origin_key_consistency(d)?;
+    // First the check that names the shared steps: md-codec refuses those too.
+    overlapping_multipath_check(d)?;
     validate::validate_no_duplicate_key_slots(d)?;
-    overlapping_multipath_check(d)
+    Ok(())
 }
 
 /// What a wallet must keep, beside `key_slot_check`, before `verify-bundle` compares cards with
@@ -867,10 +871,34 @@ fn synthesize_descriptor_for(
     // mutations (SPEC §4.2) produce a byte-shareable, account-agnostic md1; the
     // key cards name the wallet, not the template.
     if md1_form.is_template() {
+        let fingerprints = md1_form == Md1Form::TemplateWithFingerprints;
+        if fingerprints && privacy_preserving {
+            return Err(ToolkitError::BadInput(
+                "--md1-form=template-with-fingerprints writes master fingerprints on the md1 card and --privacy-preserving leaves them out: give one of the two".into(),
+            ));
+        }
+        if fingerprints && n < 2 {
+            return Err(ToolkitError::BadInput(
+                "--md1-form=template-with-fingerprints is for a wallet with two or more keys; for one key use --md1-form=template".into(),
+            ));
+        }
+        if fingerprints
+            && descriptor
+                .tlv
+                .fingerprints
+                .iter()
+                .flatten()
+                .all(|(_, fp)| *fp == [0; 4])
+        {
+            return Err(ToolkitError::BadInput(
+                "--md1-form=template-with-fingerprints needs the master fingerprint of at least one key, and none was given".into(),
+            ));
+        }
         return synthesize_template_descriptor(
             descriptor,
             cosigners,
             privacy_preserving,
+            fingerprints,
             run_language,
             card_tie,
         );
@@ -1009,10 +1037,10 @@ pub fn synthesize_multisig_watch_only(
         .enumerate()
         .map(|(i, c)| (i as u8, c.master_fingerprint.to_bytes()))
         .collect();
-    let pubkeys: Vec<(u8, [u8; 65])> = cosigners
+    let pubkeys: Vec<(u8, md_codec::AccountKey)> = cosigners
         .iter()
         .enumerate()
-        .map(|(i, c)| (i as u8, xpub_to_65(&c.xpub)))
+        .map(|(i, c)| (i as u8, md_codec::AccountKey::from_xpub(&c.xpub)))
         .collect();
 
     let descriptor = Descriptor {
@@ -1245,10 +1273,10 @@ pub fn synthesize_unified(
         .enumerate()
         .map(|(i, s)| (i as u8, s.fingerprint.to_bytes()))
         .collect();
-    let pubkeys: Vec<(u8, [u8; 65])> = slots
+    let pubkeys: Vec<(u8, md_codec::AccountKey)> = slots
         .iter()
         .enumerate()
-        .map(|(i, s)| (i as u8, xpub_to_65(&s.xpub)))
+        .map(|(i, s)| (i as u8, md_codec::AccountKey::from_xpub(&s.xpub)))
         .collect();
 
     let descriptor = Descriptor {
@@ -1362,6 +1390,7 @@ fn synthesize_template_descriptor(
     descriptor: &Descriptor,
     cosigners: &[CosignerKeyInfo],
     privacy_preserving: bool,
+    fingerprints: bool,
     run_language: bip39::Language,
     card_tie: CardTie,
 ) -> Result<Bundle, ToolkitError> {
@@ -1396,7 +1425,19 @@ fn synthesize_template_descriptor(
     // --- The mutations (SPEC §3.2) on a clone -------------------------------
     let mut template = descriptor.clone();
     template.tlv.pubkeys = None; // mutation 1
-    template.tlv.fingerprints = None; // mutation 2
+
+    // mutation 2: left out unless asked for; 00000000 is "not known".
+    template.tlv.fingerprints = descriptor
+        .tlv
+        .fingerprints
+        .clone()
+        .filter(|_| fingerprints)
+        .map(|v| {
+            v.into_iter()
+                .filter(|(_, fp)| *fp != [0; 4])
+                .collect::<Vec<_>>()
+        })
+        .filter(|v| !v.is_empty());
 
     // mutation 3 — C1-CONDITIONAL origin handling. The canonical_origin verdict
     // is a whole-tree property (the wrapper shape), so it governs all `@N` at
@@ -1969,7 +2010,11 @@ mod tests {
             let mut payload = [0u8; 65];
             payload[0..32].copy_from_slice(&xpub.chain_code.to_bytes());
             payload[32..65].copy_from_slice(&xpub.public_key.serialize());
-            keys.push(ParsedKey { i, payload });
+            keys.push(ParsedKey {
+                i,
+                payload,
+                parent_fingerprint: xpub.parent_fingerprint.to_bytes(),
+            });
             fps.push(ParsedFingerprint {
                 i,
                 fp: master_fp.to_bytes(),
@@ -2334,6 +2379,7 @@ mod tests {
             keys.push(ParsedKey {
                 i: i as u8,
                 payload,
+                parent_fingerprint: xpub.parent_fingerprint.to_bytes(),
             });
             fps.push(ParsedFingerprint {
                 i: i as u8,
@@ -2783,10 +2829,10 @@ mod tests {
             .enumerate()
             .map(|(i, s)| (i as u8, s.fingerprint.to_bytes()))
             .collect();
-        let pubkeys: Vec<(u8, [u8; 65])> = slots
+        let pubkeys: Vec<(u8, md_codec::AccountKey)> = slots
             .iter()
             .enumerate()
-            .map(|(i, s)| (i as u8, xpub_to_65(&s.xpub)))
+            .map(|(i, s)| (i as u8, md_codec::AccountKey::from_xpub(&s.xpub)))
             .collect();
         let descriptor = Descriptor {
             n: 2,
@@ -2824,6 +2870,7 @@ mod tests {
         let bundle = synthesize_template_descriptor(
             &descriptor,
             &cosigners,
+            false,
             false,
             bip39::Language::English,
             CardTie::Wallet,
@@ -2866,6 +2913,7 @@ mod tests {
         let bundle = synthesize_template_descriptor(
             &descriptor,
             &cosigners,
+            false,
             false,
             bip39::Language::English,
             CardTie::Wallet,
@@ -2954,7 +3002,7 @@ mod tests {
                 _entropy_pin: None,
             });
             origin_paths.push(derivation_path_to_origin_path(&path));
-            pubkeys.push((i, xpub_to_65(&xpub)));
+            pubkeys.push((i, md_codec::AccountKey::from_xpub(&xpub)));
             fps.push((i, master_fp.to_bytes()));
         }
         let descriptor = Descriptor {
@@ -3063,6 +3111,7 @@ mod tests {
             &descriptor,
             &cosigners,
             false,
+            false,
             bip39::Language::English,
             CardTie::Wallet,
         )
@@ -3113,6 +3162,7 @@ mod tests {
             &descriptor,
             &cosigners,
             false,
+            false,
             bip39::Language::Spanish,
             CardTie::Wallet,
         )
@@ -3157,6 +3207,7 @@ mod tests {
         let bundle = synthesize_template_descriptor(
             &descriptor,
             &cosigners,
+            false,
             false,
             bip39::Language::Spanish,
             CardTie::Wallet,
@@ -3229,6 +3280,7 @@ mod tests {
             &descriptor,
             &cosigners,
             false,
+            false,
             bip39::Language::Spanish,
             CardTie::Wallet,
         )
@@ -3273,6 +3325,7 @@ mod tests {
             &descriptor,
             &cosigners,
             false,
+            false,
             bip39::Language::English,
             CardTie::Wallet,
         )
@@ -3311,6 +3364,7 @@ mod tests {
             let templated = synthesize_template_descriptor(
                 &descriptor,
                 &cosigners,
+                false,
                 false,
                 lang,
                 CardTie::Wallet,

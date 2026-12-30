@@ -70,7 +70,7 @@ fn elide(md1_with_origin: &[&str]) -> Vec<String> {
 fn elide_doctored(md1_with_origin: &[&str]) -> Vec<String> {
     let mut foreign = md_codec::chunk::reassemble(md1_with_origin).expect("decode");
     if let Some(pks) = foreign.tlv.pubkeys.as_mut() {
-        pks[0].1[10] ^= 0x01;
+        pks[0].1.key[10] ^= 0x01;
     }
     foreign.path_decl.paths = PathDeclPaths::Shared(OriginPath { components: vec![] });
     let foreign_chunks = md_codec::chunk::split(&foreign).expect("split foreign");

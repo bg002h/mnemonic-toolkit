@@ -177,9 +177,6 @@ fn p25_controls_cosigner_internal_key_and_named_alternatives() {
 /// (`convert --to xpub --network signet --path m/48'/1'/0'/2'`).
 const XA: &str = "tpubDFH9dgzveyD8zTbPUFuLrGmCydNvxehyNdUXKJAQN8x4aZ4j6UZqGfnqFrD4NqyaTVGKbvEW54tsvPTK2UoSbCC1PJY8iCNiwTL3RWZEheQ";
 const XB: &str = "tpubDEfobrrtptRTbKf4gysDhoabneABDTAcdj3Vbn4XwPsLE2pmqpizSPRG6zHsbAMuiSgWmWPsYCLHTKTPpyrGJ5rAoTpKoQNZcxodiPf2tSJ";
-/// `bundle --descriptor <D_DUP_AT0> --slot @0.phrase=C0 --network signet`
-/// derives @0 at the BIP-48 default m/48'/1'/0'/2' with this account key.
-const XA_BUNDLE: &str = "tpubDDuXvjq5jan2D61HJDa31HeizPJdArvkNnax3csWXAmrggizBTFT5opWe81xufQv33vJUbzYaCEtPA3qJQY9hvQrMFckTU7zKvB3wHAnLHe";
 
 fn ka() -> String {
     format!("[73c5da0a/48'/1'/0'/2']{XA}")
@@ -367,7 +364,7 @@ fn bip388v_restore_repeated_key_bip388_refused() {
         "--slot",
         &format!("@0.phrase={C0}"),
         // One distinct key takes no BIP-48 default (tk-bh1125-rr1-m3-bip48-
-        // thresh-scope, Brian 2026-11-26): state the path XA_BUNDLE sits at.
+        // thresh-scope, Brian 2026-11-26): state the path XA sits at.
         "--slot",
         "@0.path=m/48'/1'/0'/2'",
         "--network",
@@ -390,9 +387,9 @@ fn bip388v_restore_repeated_key_bip388_refused() {
         alt[index] = fmt.into();
         let (code, out, err) = run(&alt);
         assert_eq!(code, 0, "{fmt}: {err}");
-        assert!(out.contains(&XA_BUNDLE.to_string()), "{fmt}: {out}");
+        assert!(out.contains(&XA.to_string()), "{fmt}: {out}");
     }
-    refused(run(&r), &dup_text(0, 1, XA_BUNDLE));
+    refused(run(&r), &dup_text(0, 1, XA));
 }
 
 fn build_dup(extra: &[&str]) -> Vec<String> {

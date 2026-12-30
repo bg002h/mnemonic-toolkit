@@ -988,7 +988,7 @@ fn build_tr_leaf_descriptor(
     // Distinct keys keep the fixture mintable and change nothing it tests: the
     // trunk index is still a leaf index, which is the whole point.
     let secp = bitcoin::secp256k1::Secp256k1::new();
-    let pubkeys: Vec<(u8, [u8; 65])> = (0..n)
+    let pubkeys: Vec<(u8, md_codec::AccountKey)> = (0..n)
         .map(|i| {
             let mut sk_bytes = [0u8; 32];
             sk_bytes[31] = i + 1; // 1, 2, 3, ... — valid, distinct, deterministic
@@ -997,7 +997,7 @@ fn build_tr_leaf_descriptor(
             let pk = bitcoin::secp256k1::PublicKey::from_secret_key(&secp, &sk);
             let mut b = xpub_bytes;
             b[32..].copy_from_slice(&pk.serialize());
-            (i, b)
+            (i, md_codec::AccountKey::with_unknown_parent(b))
         })
         .collect();
 

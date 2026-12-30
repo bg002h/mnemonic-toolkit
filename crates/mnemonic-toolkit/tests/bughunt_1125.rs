@@ -460,13 +460,10 @@ fn tk2_master_key_card_is_found_at_m_with_master_warning() {
     let refs: Vec<&str> = md1.iter().map(|s| s.as_str()).collect();
     let mut d = md_codec::chunk::reassemble(&refs).expect("decode");
     let master = Xpub::from_str(&xpub_at(A, "m", "mainnet")).unwrap();
-    let mut k65 = [0u8; 65];
-    k65[..32].copy_from_slice(master.chain_code.as_bytes());
-    k65[32..].copy_from_slice(&master.public_key.serialize());
     let pks = d.tlv.pubkeys.as_mut().expect("keyed card");
     for (idx, key) in pks.iter_mut() {
         if *idx == 0 {
-            *key = k65;
+            *key = md_codec::AccountKey::from_xpub(&master);
         }
     }
     let md1 = md_codec::chunk::split(&d).expect("re-split");

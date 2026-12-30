@@ -653,7 +653,13 @@ mod tests {
                 // use-site make the script `multi(k, K, K)`, satisfiable k
                 // times by one signer. Nothing here tests key repetition, so
                 // the fixture just needed two keys.
-                pubkeys: Some(vec![(0, xpub_bytes), (1, second_slot_key(&xpub_bytes))]),
+                pubkeys: Some(vec![
+                    (0, md_codec::AccountKey::with_unknown_parent(xpub_bytes)),
+                    (
+                        1,
+                        md_codec::AccountKey::with_unknown_parent(second_slot_key(&xpub_bytes)),
+                    ),
+                ]),
                 origin_path_overrides: None,
                 unknown: Vec::new(),
             },
@@ -774,7 +780,13 @@ mod tests {
                 // use-site make the script `multi(k, K, K)`, satisfiable k
                 // times by one signer. Nothing here tests key repetition, so
                 // the fixture just needed two keys.
-                pubkeys: Some(vec![(0, xpub_bytes), (1, second_slot_key(&xpub_bytes))]),
+                pubkeys: Some(vec![
+                    (0, md_codec::AccountKey::with_unknown_parent(xpub_bytes)),
+                    (
+                        1,
+                        md_codec::AccountKey::with_unknown_parent(second_slot_key(&xpub_bytes)),
+                    ),
+                ]),
                 origin_path_overrides: None,
                 unknown: Vec::new(),
             },
