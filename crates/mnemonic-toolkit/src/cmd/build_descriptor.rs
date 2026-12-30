@@ -88,8 +88,9 @@ pub struct BuildDescriptorArgs {
     pub final_key: Option<String>,
 
     /// Relative timelock (blocks) on the gated path. In a decaying-multisig
-    /// every path waits: also the first quorum can spend a coin only this many
-    /// blocks after it came in, and before that nobody can.
+    /// the first quorum waits too: it can spend a coin only this many blocks
+    /// after the coin came in. From --after on, the final key alone can spend
+    /// every coin at once, without waiting.
     #[arg(long, requires = "scheme")]
     pub older: Option<u32>,
 

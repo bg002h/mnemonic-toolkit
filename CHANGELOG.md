@@ -15,6 +15,9 @@ Releases under the `tech-manual-vX.Y.Z` tag namespace are documented inline belo
 - **Fix (funds): the `restore with:` line of `bundle --md1-form template` names the passphrase.** With a seed and a
   passphrase the line now has `--passphrase @env:VAR`, and a line under it says that `VAR` is the environment variable
   that holds the passphrase. Followed as printed before, it left the passphrase out: that restores another wallet.
+- **The `decaying-multisig` scheme of `build-descriptor` says what its last path does.** From `--after` on, the final
+  key alone can spend every coin at once, without waiting `--older` blocks. The help of `--older` and the summary of
+  the scheme said that every path waits and that nobody can spend before. The descriptor is unchanged.
 - **Fix (funds): `verify-bundle` compares a multisig template that is completed with `--cosigner @N=` with the wallet
   that its key cards name.** If they name another wallet, it is a mismatch (exit 1): the `--passphrase` was left out,
   for example, or a card is from another wallet. If nothing given names the wallet, the verdict is
