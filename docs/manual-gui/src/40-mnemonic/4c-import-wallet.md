@@ -279,6 +279,13 @@ may be plaintext (5-line `BSMS 1.0\n…`) OR an ENCRYPTED Round-1 wire
 decrypted with `--bsms-encryption-token`. v0.27.0 accepts a file path
 only (no stdin `-`).
 
+With a wallet file as well, the run also compares the file with the records: a
+record whose key is not in the wallet, a key with another origin than the signed
+one, or a wallet key without a record is a warning and exit 4 (exit 1 under
+`--bsms-verify-strict`). No record signs the rule of the wallet: a `note:` shows
+it with the fingerprint of each key and the first address: compare all three with
+every other signer.
+
 The GUI renders this as a Path widget with `repeating: true`. When
 `--bsms-round1` is supplied without `--blob`, `--blob` is no longer
 required (the standalone Round-1 verify mode).

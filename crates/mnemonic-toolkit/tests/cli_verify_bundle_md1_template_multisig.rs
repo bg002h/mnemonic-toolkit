@@ -1157,3 +1157,236 @@ fn verify_bundle_general_policy_template_id_search_ok() {
         "general md1_template_match must pass: {j}"
     );
 }
+
+/// `--cosigner @N=` builds a wallet of whatever is given. The key cards say
+/// which wallet they belong to: another passphrase or a card of another wallet
+/// is a mismatch, and with nothing that names the wallet the run is UNVERIFIED.
+#[test]
+fn verify_bundle_explicit_assignment_is_checked_against_the_key_cards() {
+    let cos = &[(SEED_A, 0u32), (SEED_B, 0u32), (SEED_C, 0u32)];
+    let other = &[(SEED_A, 0u32), (SEED_B, 0u32), (SEED_OUTSIDER, 0u32)];
+    let script = "wsh-sortedmulti";
+    let md1 = emit_template_md1(script, "2", cos);
+    let stubs = emit_template_mk1_stubs(script, "2", cos);
+    let id = emit_template_wallet_id(script, "2", cos);
+    let golden = golden_addresses(script, 2, cos, true, 1).remove(0);
+    let untied = {
+        let mut args = canonical_bundle_args("template", script, "2", cos);
+        args.push("--untied".into());
+        let out = mnemonic().args(&args).assert().success();
+        mk1_groups(&String::from_utf8(out.get_output().stdout.clone()).unwrap())
+    };
+    let run = |cards: [&[String]; 2], more: &[&str]| {
+        let mut args: Vec<String> = ["verify-bundle", "--network", "mainnet", "--from"]
+            .map(String::from)
+            .to_vec();
+        args.push(format!("phrase={SEED_A}"));
+        for (slot, card) in cards.iter().enumerate() {
+            for string in card.iter() {
+                args.push("--cosigner".into());
+                args.push(format!("@{}={string}", slot + 1));
+            }
+        }
+        args.extend(more.iter().map(|s| s.to_string()));
+        match more.contains(&"--mk1") {
+            true => push_md1(&mut args, &md1),
+            false => args.extend(md1.iter().cloned()),
+        }
+        let out = mnemonic().args(&args).output().unwrap();
+        (
+            out.status.code().unwrap(),
+            String::from_utf8(out.stdout).unwrap(),
+            String::from_utf8(out.stderr).unwrap(),
+        )
+    };
+    let ok = "OK (multisig template recomposed)";
+    let unverified = "UNVERIFIED (multisig template recomposed)";
+    let nothing =
+        "warning: nothing given here names this wallet, so the cards are not verified. A \
+                   forgotten --passphrase, a key card of another wallet or a wrong @N= makes \
+                   another wallet without an error. Compare the first two receive addresses with \
+                   ones you know. If every other key is a key card with a fingerprint, \
+                   --expect-wallet-id with the wallet id that you wrote down compares it too. The key card of every key, yours \
+                   too, with --mk1 shows a forgotten --passphrase, and the other two only if the \
+                   cards name their wallet.\n";
+    let none_or = |first: &str| {
+        format!(
+            "note: either {first}, or --account or the seed is not the one it was made with, or --cosigner \
+             @N= puts a card in the wrong place, or a card or --cosigner key is from another \
+             wallet. Keep the cards. "
+        )
+    };
+    let tied: [&[String]; 2] = [&stubs[1], &stubs[2]];
+    let bare: [&[String]; 2] = [&untied[1], &untied[2]];
+
+    // The cards name the wallet.
+    let (code, out, err) = run(tied, &[]);
+    assert_eq!(code, 0, "{out}{err}");
+    assert!(out.contains(ok) && out.contains(&golden), "{out}");
+    assert_eq!(
+        err.matches(": the card names this wallet (").count(),
+        2,
+        "{err}"
+    );
+    // Another passphrase, or the card of a stranger: no card names what they make.
+    let stranger = emit_template_mk1_stubs(script, "3", other);
+    for (cards, more) in [
+        (tied, &["--passphrase", "TREZOR"][..]),
+        ([&stubs[1], &stranger[2]], &[]),
+    ] {
+        let (code, out, err) = run(cards, more);
+        assert_eq!(code, 1, "{out}{err}");
+        assert!(out.contains("mismatch") && !out.contains("OK"), "{out}");
+        assert_eq!(err.matches("; this wallet is ").count(), 2, "{err}");
+        // What was typed comes before the cards, and the cards are to be kept.
+        let causes = match more.is_empty() {
+            true => none_or("this wallet was made with a --passphrase and none was given"),
+            false => "note: either --passphrase, --account or the seed is not the one this wallet was made \
+                      with, or --cosigner @N= puts a card in the wrong place, or a card or \
+                      --cosigner key is from another wallet. Keep the cards. "
+                .into(),
+        };
+        assert!(err.contains(&causes), "{err}");
+    }
+    // A key that is in two wallets: the other card names this one.
+    let elsewhere = emit_template_mk1_stubs(script, "2", other);
+    let (code, out, err) = run([&elsewhere[1], &stubs[2]], &[]);
+    assert_eq!(code, 0, "{out}{err}");
+    assert!(err.contains("another card names this wallet"), "{err}");
+    // Cards that name no wallet: not verified, also in JSON.
+    let (code, out, err) = run(bare, &[]);
+    assert_eq!(code, 4, "{out}{err}");
+    assert!(out.contains(unverified) && !out.contains(ok), "{out}");
+    assert!(err.contains(nothing), "{err}");
+    let second = golden_addresses(script, 2, cos, true, 2).remove(1);
+    let shown = format!("first recv:  {golden}\nsecond recv: {second}\n");
+    assert!(out.contains(&shown), "{out}");
+    let (code, out, _) = run(bare, &["--json"]);
+    let v: serde_json::Value = serde_json::from_str(&out).unwrap();
+    assert_eq!((code, &v["result"]), (4, &"unverified".into()), "{v}");
+    assert_eq!(v["second_receive"], second.as_str(), "{v}");
+    // Too few characters of an id could be another wallet's.
+    let (code, out, _) = run(bare, &["--expect-wallet-id", &id[..6]]);
+    assert_eq!(code, 4, "{out}");
+    // The recorded wallet id stands for the cards; four bytes of it are enough.
+    for id in [&id[..], &id[..8]] {
+        let (code, out, err) = run(bare, &["--expect-wallet-id", id]);
+        assert_eq!(code, 0, "{out}{err}");
+        assert!(out.contains(ok) && !err.contains(nothing), "{out}{err}");
+    }
+    // The key card of every key: another passphrase is found. Cards that name no
+    // wallet cannot show more, which is said, with two addresses to compare.
+    let every: Vec<&str> = untied
+        .iter()
+        .flatten()
+        .flat_map(|s| ["--mk1", s.as_str()])
+        .collect();
+    let (code, out, err) = run(bare, &every);
+    assert_eq!(code, 0, "{out}{err}");
+    assert!(out.contains(ok) && out.contains(&shown), "{out}");
+    assert!(err.contains("warning: no key card names its wallet, so nothing shows that these keys belong together. Compare the first two addresses"), "{err}");
+    let (code, _, err) = run(bare, &[&every[..], &["--passphrase", "TREZOR"]].concat());
+    assert_eq!(code, 1, "{err}");
+    // A --cosigner card is heard beside an --mk1 card of the same key that names
+    // no wallet, for this wallet and for another.
+    let (code, out, err) = run(tied, &every);
+    assert_eq!(code, 0, "{out}{err}");
+    assert!(!err.contains("no key card names its wallet"), "{err}");
+    let (code, out, err) = run([&elsewhere[1], &untied[2]], &every);
+    assert_eq!(code, 1, "{out}{err}");
+    assert_eq!(err.matches("; this wallet is ").count(), 1, "{err}");
+    // A --cosigner card that names this wallet is heard beside an --mk1 card of
+    // the same key that names another wallet: the 3 of 3 of the same keys.
+    let three_of_three = emit_template_mk1_stubs(script, "3", cos);
+    let others: Vec<&str> = three_of_three
+        .iter()
+        .flatten()
+        .flat_map(|s| ["--mk1", s.as_str()])
+        .collect();
+    let (code, out, err) = run(tied, &others);
+    assert_eq!(code, 0, "{out}{err}");
+    assert_eq!(
+        err.matches(": the card names this wallet (").count(),
+        2,
+        "{err}"
+    );
+    assert_eq!(
+        err.matches("another card names this wallet").count(),
+        3,
+        "{err}"
+    );
+    // Without a --cosigner card that names this wallet it stays a mismatch.
+    let (code, out, err) = run(bare, &others);
+    assert_eq!(code, 1, "{out}{err}");
+    assert_eq!(err.matches("; this wallet is ").count(), 3, "{err}");
+}
+
+/// `--account` is named as a cause only where the md1 states no path.
+#[test]
+fn verify_bundle_the_causes_name_account_only_where_it_is_read() {
+    let mut args = canonical_bundle_args("template", "wsh-sortedmulti", "2", &[]);
+    args.extend(["--multisig-path-family".into(), "bip87".into()]);
+    for (slot, seed) in [SEED_A, SEED_B].iter().enumerate() {
+        args.extend(["--slot".into(), format!("@{slot}.phrase={seed}")]);
+    }
+    let out = mnemonic().args(&args).assert().success();
+    let out = String::from_utf8(out.get_output().stdout.clone()).unwrap();
+    let mut args: Vec<String> = ["verify-bundle", "--network", "mainnet", "--from"]
+        .map(String::from)
+        .to_vec();
+    args.push(format!("phrase={SEED_A}"));
+    args.extend(["--passphrase".into(), "TREZOR".into()]);
+    for string in &mk1_groups(&out)[1] {
+        args.extend(["--cosigner".into(), format!("@1={string}")]);
+    }
+    args.extend(md1_lines(&out));
+    let out = mnemonic().args(&args).output().unwrap();
+    let err = String::from_utf8(out.stderr).unwrap();
+    assert_eq!(out.status.code(), Some(1), "{err}");
+    let causes = "note: either --passphrase or the seed is not the one this wallet was made with, \
+                  or --cosigner @N= puts a card in the wrong place, or a card or --cosigner key is \
+                  from another wallet. Keep the cards. ";
+    assert!(err.contains(causes), "{err}");
+}
+
+/// `multi` depends on the order of the keys: a card in the wrong place is a
+/// mismatch, with the key card of every key given or not.
+#[test]
+fn verify_bundle_a_wrong_place_is_found_by_the_key_cards() {
+    let cos = &[(SEED_A, 0u32), (SEED_B, 0u32), (SEED_C, 0u32)];
+    let md1 = emit_template_md1("wsh-multi", "2", cos);
+    let cards = emit_template_mk1_stubs("wsh-multi", "2", cos);
+    for (every, causes) in [
+        (
+            false,
+            "note: either this wallet was made with a --passphrase and none was given, or --account or the seed is not the one it was made with, or --cosigner @N= puts a card in the wrong \
+             place, or a card or --cosigner key is from another wallet. Keep the cards. ",
+        ),
+        (
+            true,
+            "note: either the order of --cosigner @N= is not the one this wallet was made with, \
+             or a card or --cosigner key is from another wallet. Keep the cards. ",
+        ),
+    ] {
+        for (second, third, code) in [(1, 2, 0), (2, 1, 1)] {
+            let mut args: Vec<String> = vec!["verify-bundle".into(), "--network".into()];
+            args.extend(["mainnet".into(), "--from".into()]);
+            args.push(format!("phrase={SEED_A}"));
+            for (slot, card) in [(second, &cards[1]), (third, &cards[2])] {
+                for string in card {
+                    args.extend(["--cosigner".into(), format!("@{slot}={string}")]);
+                }
+            }
+            if every {
+                push_mk1_stubs(&mut args, &cards);
+                push_md1(&mut args, &md1);
+            } else {
+                args.extend(md1.iter().cloned());
+            }
+            let out = mnemonic().args(&args).output().unwrap();
+            let err = String::from_utf8(out.stderr).unwrap();
+            assert_eq!(out.status.code(), Some(code), "{err}");
+            assert_eq!(err.contains(causes), code == 1, "{err}");
+        }
+    }
+}

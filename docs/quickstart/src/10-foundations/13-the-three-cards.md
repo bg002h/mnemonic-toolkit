@@ -60,6 +60,10 @@ guarantees per card are:
   (e.g., illegible smudges) can be reconstructed; or up to 13 in
   a single consecutive run (a scratch).
 
+These are limits of the code. The tools do less: they correct up to 4
+wrong characters in any card, and `ms repair` also fills in up to 8
+characters that you mark with `?` in an ms1 string.
+
 An erasure means *the position is preserved, the value is
 unknown*. **Deletions and insertions** (length-changing damage)
 are outside this model and are caught by length-check rather than

@@ -785,3 +785,33 @@ fn v7_export_wallet_refuses_disagreeing_md1() {
         );
     }
 }
+
+/// A keyless md1 rebuilds nothing without the public key of every cosigner, so
+/// the Recovery line of `--md1-form=template` names every key card.
+#[test]
+fn the_recovery_line_of_a_keyless_md1_names_every_key_card() {
+    for (template, line) in [
+        (
+            "wsh(sortedmulti(2,K0,K1,K2))",
+            "# Recovery: any 2 of 3 signing keys + the key cards (mk1) of all 3 + md1 \
+             (template card).\n",
+        ),
+        (
+            "wsh(or_d(pk(K2),multi(2,K0,K1)))",
+            "# Recovery: general policy, not k-of-n (the md1 policy decides which key sets can \
+             spend); keep all 3 signing keys, the key cards (mk1) of all 3, any hash preimages it \
+             names, and md1 (template card).\n",
+        ),
+    ] {
+        let d = subst(template);
+        let out = Command::cargo_bin("mnemonic")
+            .unwrap()
+            .args(["bundle", "--network", "mainnet", "--descriptor", &d])
+            .arg("--md1-form=template")
+            .output()
+            .unwrap();
+        let e = String::from_utf8(out.stderr).unwrap();
+        assert_eq!(out.status.code(), Some(0), "{template}: {e}");
+        assert!(e.contains(line), "{template}: {e}");
+    }
+}

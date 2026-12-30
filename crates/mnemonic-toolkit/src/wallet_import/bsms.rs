@@ -337,23 +337,7 @@ pub(crate) fn first_address_audit(
     let Some(a) = p.bsms_audit() else {
         return Ok(());
     };
-    // The body without its BIP-380 `#checksum` (the re-parse below takes the
-    // bare body; a checksummed one would not parse after `/**` expansion).
-    let body = p
-        .original_descriptor
-        .split_once('#')
-        .map_or(p.original_descriptor.as_str(), |(body, _)| body);
-    // `/**` is `/<0;1>/*` (BIP-388), which the parser below does not know.
-    let body = crate::parse_descriptor::expand_literal_double_star(body);
-    // LENIENT: the strict parse refuses policies that this verb takes, and the
-    // check would then not be made.
-    let computed = crate::parse_descriptor::parse_descriptor_lenient(body.as_ref())
-        .map_err(|e| ToolkitError::DescriptorParse(e.to_string()))
-        .and_then(|d| {
-            let branch = first_branch(body.as_ref(), &a.derivation_path);
-            crate::derive_address::derive_first_address_of_branch(&d, branch, network)
-        });
-    let computed = match computed {
+    let computed = match first_address(p, network) {
         Ok(computed) => computed,
         Err(e) => {
             return writeln!(
@@ -380,6 +364,32 @@ pub(crate) fn first_address_audit(
          other signers see",
         declared = printed_quoted(&a.first_address),
     )))
+}
+
+/// The first address of a wallet file, on the chain that its BIP-129 path
+/// restrictions name first.
+pub(crate) fn first_address(
+    p: &ParsedImport,
+    network: bitcoin::Network,
+) -> Result<String, ToolkitError> {
+    // The body without its BIP-380 `#checksum` (the re-parse below takes the
+    // bare body; a checksummed one would not parse after `/**` expansion).
+    let body = p
+        .original_descriptor
+        .split_once('#')
+        .map_or(p.original_descriptor.as_str(), |(body, _)| body);
+    // `/**` is `/<0;1>/*` (BIP-388), which the parser below does not know.
+    let body = crate::parse_descriptor::expand_literal_double_star(body);
+    // LENIENT: the strict parse refuses policies that this verb takes, and the
+    // check would then not be made.
+    crate::parse_descriptor::parse_descriptor_lenient(body.as_ref())
+        .map_err(|e| ToolkitError::DescriptorParse(e.to_string()))
+        .and_then(|d| {
+            let branch = p
+                .bsms_audit()
+                .map_or(0, |a| first_branch(body.as_ref(), &a.derivation_path));
+            crate::derive_address::derive_first_address_of_branch(&d, branch, network)
+        })
 }
 
 /// Which chain of `<a;b>` the first address is on. BIP-129: "If there are path

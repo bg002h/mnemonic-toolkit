@@ -21,12 +21,12 @@ N's plates:
 | **Blue × 3 (mk1)** | every cosigner | the three mk1 cards (2 strings each) |
 | **Green (md1)** | every cosigner | the shared md1 (6 strings) |
 
-The mk1 plates are public xpub material — distributing copies across
-all three cosigners is harmless and useful (any cosigner can
-reconstruct the full wallet's watch-only side from their own copy).
-The md1 plate is also public; it carries no secrets, only the
-wallet policy. The single plate that must be guarded is the cosigner's
-own red ms1.
+The mk1 and md1 plates cannot spend, so every cosigner can hold a full
+set. They are private, not secret: they show all addresses and balances, and
+together with one private key from below a cosigner's account they give the
+private key of that account. (With them any cosigner
+can rebuild the wallet's watch-only side.) The red ms1 plate is the
+cosigner's seed: guard it as such.
 
 The stamping discipline from [chapter 25](../20-singlesig/25-stamp.md)
 applies per plate: stamp, re-decode through `mnemonic verify-bundle`

@@ -1477,7 +1477,7 @@ fn verify_singlesig_template<W: Write, E: Write>(
             let wallet = crate::synthesize::keyed_singlesig_descriptor(template, slot);
             checks.extend(crate::wallet_tie::bundle_rows(
                 md_codec::compute_wallet_tie(&wallet),
-                &[(None, Ok(card))],
+                &[(None, Ok(&card.wallet_ties[..]))],
             ));
         }
         Err(e) => {
@@ -1690,7 +1690,9 @@ fn refuse_completion_flags(args: &VerifyBundleArgs) -> Result<(), ToolkitError> 
 ///       `WalletDescriptorTemplateId` (key-invariant) equals the completed
 ///       wallet's — i.e. the engraved md1 IS this wallet's template;
 ///     - `mk1_wallet_tie[slot]`: what each supplied `--mk1` card names, the
-///       wallet's own tie, another, or none;
+///       wallet's own tie, another, or none. Where nothing else is compared, the
+///       `--cosigner` cards too: a slot whose two cards name different wallets
+///       has two rows;
 ///  4. recompose the watch-only wallet (descriptor + first receive) via the
 ///     IDENTICAL engine restore emits with (funds-safety parity);
 ///  5. surface the completed `WalletPolicyId` + first address as a `VerifyCheck`.
@@ -1791,7 +1793,8 @@ fn verify_multisig_template<W: Write, E: Write>(
         // verify-bundle has no --recalibrate-threads flag: it reuses whatever
         // `restore` measured, and never re-measures on a verification path.
         recalibrate_threads: false,
-        // The row `mk1_wallet_tie` compares the cards of the bundle (--mk1).
+        // The rows `mk1_wallet_tie` below compare the key cards: those of --mk1,
+        // and those of --cosigner where no id or address is compared.
         use_wallet_ties: false,
         accept_tie_mismatch: false,
     };
@@ -1842,11 +1845,13 @@ fn verify_multisig_template<W: Write, E: Write>(
         .map_err(|e| {
         ToolkitError::DescriptorParse(format!("completed descriptor parse: {e}"))
     })?;
-    let first_recv =
-        crate::derive_address::derive_receive_addresses(&parsed, 1, network.to_bitcoin_network())?
-            .into_iter()
-            .next()
-            .ok_or_else(|| ToolkitError::DescriptorParse("no first receive address".into()))?;
+    let mut receive =
+        crate::derive_address::derive_receive_addresses(&parsed, 2, network.to_bitcoin_network())?
+            .into_iter();
+    let first_recv = receive
+        .next()
+        .ok_or_else(|| ToolkitError::DescriptorParse("no first receive address".into()))?;
+    let second_recv = receive.next();
 
     // (5) Surface the completed WalletPolicyId + first address (funds-safety).
     let completed_id =
@@ -2007,14 +2012,53 @@ fn verify_multisig_template<W: Write, E: Write>(
         }
         placed.push((slot, card));
     }
-    placed.sort_by_key(|(slot, _)| *slot);
+    // What shows that this is the user's wallet and not another one that the same
+    // template also makes: an id or an address to compare with, or the cards.
+    let reference_holds = match (&outcome.mode, args.expect_wallet_id.as_deref()) {
+        (crate::cmd::restore::CompletionMode::Explicit, None) => false,
+        (crate::cmd::restore::CompletionMode::Explicit, Some(prefix)) => {
+            let len = crate::cmd::restore::decode_wallet_id_prefix(prefix)?.len();
+            mnemonic_toolkit::permutation_search::validate_prefix_strength(len, 1).is_ok()
+        }
+        _ => true,
+    };
+    let mut cards: Vec<(usize, &[crate::wallet_tie::Tie])> = placed
+        .iter()
+        .map(|(slot, card)| (*slot, &card.wallet_ties[..]))
+        .collect();
+    // The key cards given with --cosigner, where nothing else is compared.
+    if !reference_holds {
+        for (slot, &key) in outcome.assignment.iter().enumerate() {
+            if let Some(card) = &outcome.pool[key].card {
+                match cards.iter().position(|(s, _)| *s == slot) {
+                    None => cards.push((slot, card.ties())),
+                    // The --mk1 card of the same key names no wallet; this one may.
+                    Some(i) if cards[i].1.is_empty() => cards[i].1 = card.ties(),
+                    // Two cards of one key that name different wallets: both get a row.
+                    Some(i) if !card.ties().is_empty() && cards[i].1 != card.ties() => {
+                        cards.push((slot, card.ties()));
+                    }
+                    Some(_) => {}
+                }
+            }
+        }
+    }
+    cards.sort_by_key(|(slot, _)| *slot);
     let tie_rows = crate::wallet_tie::bundle_rows(
         md_codec::compute_wallet_tie(&outcome.completed),
-        &placed
+        &cards
             .iter()
-            .map(|(slot, card)| (Some(*slot), Ok(card)))
+            .map(|(slot, ties)| (Some(*slot), Ok(*ties)))
             .collect::<Vec<_>>(),
     );
+    let a_card_names_it = tie_rows
+        .iter()
+        .any(|row| row.passed && row.decode_error.is_none());
+    // The plates of every key (`--mk1`) hold the seed's own key too.
+    let vouched = reference_holds || a_card_names_it || !groups.is_empty();
+    // Then the holder compares addresses, two of them as `restore` shows.
+    let compare = !reference_holds && !a_card_names_it;
+    let a_tie_failed = tie_rows.iter().any(|row| !row.passed);
     checks.splice(tie_rows_at..tie_rows_at, tie_rows);
     if !groups.is_empty() {
         for (slot, _) in card_of_slot.iter().enumerate().filter(|(_, c)| c.is_none()) {
@@ -2034,7 +2078,11 @@ fn verify_multisig_template<W: Write, E: Write>(
     let any_fail = checks.iter().any(|c| !c.passed);
     let tx_v = tx_v_applies(&checks);
     if json_context {
-        let result = if any_fail { "mismatch" } else { "ok" };
+        let result = match (any_fail, vouched) {
+            (true, _) => "mismatch",
+            (false, true) => "ok",
+            (false, false) => "unverified",
+        };
         let json = serde_json::json!({
             "result": result,
             "mode": "multisig-template",
@@ -2042,6 +2090,7 @@ fn verify_multisig_template<W: Write, E: Write>(
             "own_position": own_pos,
             "descriptor": descriptor,
             "first_receive": first_recv,
+            "second_receive": second_recv,
             "checks": checks.iter().map(VerifyCheck::short_json).collect::<Vec<_>>(),
         });
         writeln!(stdout, "{}", serde_json::to_string(&json).unwrap()).map_err(ToolkitError::Io)?;
@@ -2052,15 +2101,19 @@ fn verify_multisig_template<W: Write, E: Write>(
         if any_fail {
             writeln!(stdout, "mismatch").map_err(ToolkitError::Io)?;
         } else {
+            let verdict = if vouched { "OK" } else { "UNVERIFIED" };
             writeln!(
                 stdout,
-                "OK (multisig template recomposed){}",
+                "{verdict} (multisig template recomposed){}",
                 crate::wallet_tie::not_compared(&checks)
             )
             .map_err(ToolkitError::Io)?;
             writeln!(stdout, "wallet-policy-id: {completed_id_hex}").map_err(ToolkitError::Io)?;
             writeln!(stdout, "descriptor:  {descriptor}").map_err(ToolkitError::Io)?;
             writeln!(stdout, "first recv:  {first_recv}").map_err(ToolkitError::Io)?;
+            if let Some(second) = second_recv.filter(|_| compare) {
+                writeln!(stdout, "second recv: {second}").map_err(ToolkitError::Io)?;
+            }
             if let Some(p) = own_pos {
                 writeln!(stdout, "your seed completes cosigner slot @{p}")
                     .map_err(ToolkitError::Io)?;
@@ -2070,11 +2123,44 @@ fn verify_multisig_template<W: Write, E: Write>(
 
     emit_tx_v(tx_v, args, stderr);
     let options = ctx.own_key_options(crate::cmd::restore::declared_paths(d)?.as_deref());
-    if let Some(note) = causes_note(&checks, args, &options, cause::CARD_OR_KEY) {
+    let note = causes_note(&checks, args, &options, cause::CARD_OR_KEY).or_else(|| {
+        // The keys are right one by one, or none was compared: the ties alone say
+        // that together they are not the wallet of the cards.
+        (a_tie_failed && compare).then(|| match groups.is_empty() {
+            true => cause::note(
+                cause::Passphrase::of(args.passphrase.as_deref().unwrap_or_default()),
+                &options,
+                &format!(
+                    "--cosigner @N= puts a card in the wrong place, or {}",
+                    cause::CARD_OR_KEY
+                ),
+            ),
+            false => cause::note(
+                cause::Passphrase::NoSeed,
+                &["the order of --cosigner @N="],
+                cause::CARD_OR_KEY,
+            ),
+        })
+    });
+    if let Some(note) = note {
         writeln!(stderr, "{note}").map_err(ToolkitError::Io)?;
     }
-    Ok(verdict_exit_code(&checks, false))
+    let unverified = !any_fail && !vouched;
+    if unverified {
+        writeln!(stderr, "{NOTHING_NAMES_THIS_WALLET}").map_err(ToolkitError::Io)?;
+    } else if compare && !any_fail {
+        let line = crate::wallet_tie::NO_CARD_NAMES_ITS_WALLET;
+        writeln!(stderr, "{line}").map_err(ToolkitError::Io)?;
+    }
+    Ok(verdict_exit_code(&checks, unverified))
 }
+
+const NOTHING_NAMES_THIS_WALLET: &str = "warning: nothing given here names this wallet, so the \
+     cards are not verified. A forgotten --passphrase, a key card of another wallet or a wrong \
+     @N= makes another wallet without an error. Compare the first two receive addresses with ones \
+     you know. If every other key is a key card with a fingerprint, --expect-wallet-id with the \
+     wallet id that you wrote down compares it too. The key card of every key, yours too, with --mk1 shows a \
+     forgotten --passphrase, and the other two only if the cards name their wallet.";
 
 fn run_full<W: Write, E: Write>(
     args: &VerifyBundleArgs,
@@ -3811,7 +3897,7 @@ pub fn emit_verify_checks_mapped(
 
     checks.extend(crate::wallet_tie::bundle_rows(
         expected_wallet_tie(expected),
-        &[(None, Ok(&mk_card))],
+        &[(None, Ok(&mk_card.wallet_ties[..]))],
     ));
 
     // 7+8+9: md1.
@@ -4068,7 +4154,7 @@ fn emit_multisig_checks(
         .iter()
         .enumerate()
         .map(|(i, card)| {
-            let card = card.as_ref().map(|card| *card);
+            let card = card.as_ref().map(|card| &card.wallet_ties[..]);
             let why = |failure: &MappingFailure| match failure {
                 MappingFailure::NotSupplied => format!("skipped: mk1[{i}] not supplied"),
                 _ => format!("skipped: mk1[{i}] decode failed"),

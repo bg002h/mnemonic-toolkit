@@ -41,12 +41,14 @@ mismatch fails loudly (exit 1) instead of handing you addresses for the
 wrong wallet:
 
 ```sh
-seed="abandon abandon abandon abandon abandon abandon abandon \
-abandon abandon abandon abandon about"
-printf '%s' "$seed" |
-  mnemonic restore --from phrase=- --scheme bip84 \
+mnemonic restore --from phrase=- --scheme bip84 \
     --expect-fingerprint 73c5da0a
 ```
+
+It asks for the phrase: type it, press Enter, then Ctrl-D (on Windows, Ctrl-Z
+then Enter). Never put your phrase in the command itself, where it stays in
+your shell's history. `73c5da0a` is the fingerprint of the public test phrase
+(`abandon` eleven times, then `about`); give your own.
 
 Stdout leads with the verification line, then the descriptor + first
 address:
@@ -60,12 +62,16 @@ If you used a passphrase, feed it through the stdin channel (the seed
 then comes via `@env:` so neither secret touches the argv):
 
 ```sh
-export RSEED="$seed"
+IFS= read -rs RSEED; export RSEED
 mnemonic restore --from phrase=@env:RSEED --scheme bip84 \
     --passphrase - --expect-fingerprint <your-fingerprint>
+unset RSEED
 ```
 
-It asks for the passphrase and does not show it.
+The first line waits for the phrase: type it and press Enter; nothing is shown
+or kept in your shell's history. (In fish, type `read -s -x --delimiter \n RSEED`
+for the first line and `set -e RSEED` for the last.) The second asks for the
+passphrase and does not show it.
 
 If your seed lives on an `ms1` card rather than as words, restore reads
 it directly — `--from ms1=-` reads the card from stdin, or
@@ -232,8 +238,11 @@ an mk1 or md1 card use `--mk1` or `--md1`. A line such as `1 correction at
 position 13: 'p' -> 'q'` counts from 0 and leaves out the prefix. The exit
 code is 20 (repaired, and not checked against anything else): compare the
 mended card with the plate, and the wallet it gives with one you know. For
-damage beyond four characters that you cannot correct by re-reading the
-plate, fall back to re-deriving from the seed (or other cosigners' cards in
+a character of an ms1 card that you cannot read at all, run `ms repair --ms1 -`
+instead and type the card the same way, with `?` in the place of that
+character: it fills in up to eight, if every other character is right (see
+[Unreadable characters: what to type](#unreadable-characters-what-to-type)). For more damage that you cannot
+correct by re-reading the plate, fall back to re-deriving from the seed (or other cosigners' cards in
 multisig).
 
 ## Worst-case scenarios

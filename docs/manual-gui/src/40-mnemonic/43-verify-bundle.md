@@ -570,9 +570,10 @@ Multisig invocations use the per-cosigner-interleaved
 A real bundle that has drifted from its master (passphrase typo,
 wrong template, wrong account index) reports `fail` on the
 relevant check rows plus an overall `result: mismatch`. The exit
-code is 0 for `result: ok` and 4 for `result: mismatch` (per
-`crates/mnemonic-toolkit/src/cmd/verify_bundle.rs:235`'s
-`Ok(if any_fail { 4 } else { 0 })`).
+code is 0 for `result: ok`, 1 for `result: mismatch`, 2 for a card that
+does not decode, and 4 for `result: partial` or for a multisig template
+with nothing that names the wallet (`UNVERIFIED`). A corrected card
+adds 16.
 
 ## Refusals
 

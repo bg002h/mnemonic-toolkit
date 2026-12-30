@@ -27,6 +27,18 @@ printf '%s' 'abandon abandon abandon abandon abandon abandon abandon abandon aba
   --md1 md1pean9ssgym4fkca3cxteqm6kacqcp59u7xtxux3d5d847wsf4xclsk42kngjkxqx
 ```
 
+For your own bundle, keep the phrase and the ms1 card out of the command: what
+is in it stays in your shell's history. First type
+
+```sh
+IFS= read -rs MS1; export MS1
+```
+
+(in fish, `read -s -x --delimiter \n MS1`), then the ms1 card, and press Enter:
+nothing is shown. Then run the command above without the `printf` line, the
+`|` and `MS1=…`. It asks for the phrase: type it, press Enter, then Ctrl-D.
+Then type `unset MS1` (in fish, `set -e MS1`).
+
 The flag set:
 
 - **`--ms1 <STRING>`** — the single ms1 card. It is secret material, so

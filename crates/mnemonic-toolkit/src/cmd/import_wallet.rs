@@ -209,7 +209,8 @@ pub struct ImportWalletArgs {
     /// `--json` envelope's `bsms_round1_verifications` field. Verify failure
     /// is fatal under `--bsms-verify-strict`; otherwise emits a stderr NOTICE
     /// and sets `signature_verified: false` per-record. With `--blob`, the
-    /// record's key must also be among the wallet's keys: if not, a warning and
+    /// record's key must also be among the wallet's keys, with the signed origin,
+    /// and every key of the wallet must have a record: if not, a warning and
     /// exit 4 (exit 1 under `--bsms-verify-strict`). `-` reads stdin; a file named `-` is `./-`.
     #[arg(long = "bsms-round1", value_name = "FILE")]
     pub bsms_round1: Vec<PathBuf>,
@@ -237,7 +238,8 @@ pub struct ImportWalletArgs {
     /// Without this flag, verify mismatches emit a stderr NOTICE and proceed
     /// with `signature_verified: false`. With this flag, verify mismatch is
     /// `BsmsSignatureMismatch` exit 1, and so is a record whose key is not in
-    /// the `--blob` wallet (`BsmsKeyNotInWallet`).
+    /// the `--blob` wallet (`BsmsKeyNotInWallet`), and a wallet key with another
+    /// origin than the signed one or with no record (`BsmsWalletNotAsSigned`).
     #[arg(long = "bsms-verify-strict")]
     pub bsms_verify_strict: bool,
 
@@ -1691,6 +1693,20 @@ descriptor|electrum|jade|sparrow|specter>"
         writeln!(stderr, "warning: {}", stranger.message()).map_err(ToolkitError::Io)?;
     }
 
+    let mut any_not_as_signed = false;
+    if !round1_verifications.is_empty() {
+        for difference in not_as_signed(&round1_verifications, &parsed) {
+            any_not_as_signed = true;
+            if args.bsms_verify_strict {
+                return Err(difference);
+            }
+            writeln!(stderr, "warning: {}", difference.message()).map_err(ToolkitError::Io)?;
+        }
+        for p in &parsed {
+            show_what_no_record_signs(&round1_verifications, p, stderr)?;
+        }
+    }
+
     // Emit stdout.
     if args.json {
         emit_json_envelope(
@@ -1732,7 +1748,7 @@ descriptor|electrum|jade|sparrow|specter>"
     let any_round1_failed = round1_verifications
         .iter()
         .any(|v| matches!(v.status, Round1VerificationStatus::Failed { .. }));
-    Ok(if any_round1_failed || any_stranger {
+    Ok(if any_round1_failed || any_stranger || any_not_as_signed {
         4
     } else {
         0
@@ -2424,6 +2440,13 @@ fn emit_json_envelope<W: Write, E: Write>(
                         .collect(),
                 ),
             );
+            env.insert(
+                "bsms_keys_without_record".to_string(),
+                json!(keys_without_record(
+                    round1_verifications,
+                    std::slice::from_ref(p)
+                )),
+            );
         }
 
         // Names, labels and other free text of the file, for every format.
@@ -2922,13 +2945,179 @@ impl Round1Verification {
     /// Is this signer's KEY among the keys of the wallet? BIP-129 (Round 2,
     /// Signer): an exact match on the key, never on the fingerprint.
     fn key_is_in(&self, wallet: &ParsedImport) -> bool {
+        wallet.cosigners.iter().any(|c| self.is_for(c))
+    }
+
+    fn is_for(&self, c: &crate::synthesize::ResolvedSlot) -> bool {
         use crate::wallet_import::bsms_round1::KeyField;
-        wallet.cosigners.iter().any(|c| match &self.key {
+        match &self.key {
             KeyField::RawPubkey { pubkey, .. } => c.xpub.public_key == *pubkey,
             KeyField::Xpub { xpub, .. } => {
                 c.xpub.public_key == xpub.public_key && c.xpub.chain_code == xpub.chain_code
             }
-        })
+        }
+    }
+
+    /// The first origin that the wallet file gives this signer's key and that
+    /// is not the one the signer signed: `(signed, in the file)`.
+    fn other_origin(&self, wallets: &[ParsedImport]) -> Option<(String, String)> {
+        use crate::wallet_import::bsms_round1::KeyField;
+        let (KeyField::RawPubkey {
+            fingerprint, path, ..
+        }
+        | KeyField::Xpub {
+            fingerprint, path, ..
+        }) = &self.key;
+        wallets
+            .iter()
+            .flat_map(|p| &p.cosigners)
+            .find(|c| self.is_for(c) && (c.fingerprint != *fingerprint || c.path != *path))
+            .map(|c| {
+                let signed = key_origin(fingerprint, path);
+                (signed, key_origin(&c.fingerprint, &c.path))
+            })
+    }
+}
+
+fn key_origin(
+    fingerprint: &bitcoin::bip32::Fingerprint,
+    path: &bitcoin::bip32::DerivationPath,
+) -> String {
+    match path.is_empty() {
+        true => format!("[{fingerprint}]"),
+        false => format!("[{fingerprint}/{path}]"),
+    }
+}
+
+/// The keys of the wallet file that no Round-1 record is for, each once, as
+/// `[origin]xpub`. A signature that failed is reported for itself, so its
+/// record counts as given.
+fn keys_without_record(records: &[Round1Verification], wallets: &[ParsedImport]) -> Vec<String> {
+    let mut keys = Vec::new();
+    for c in wallets.iter().flat_map(|p| &p.cosigners) {
+        let key = format!("{}{}", key_origin(&c.fingerprint, &c.path), c.xpub);
+        if !records.iter().any(|v| v.is_for(c)) && !keys.contains(&key) {
+            keys.push(key);
+        }
+    }
+    keys
+}
+
+/// How the wallet file differs from what the Round-1 records sign.
+fn not_as_signed(records: &[Round1Verification], wallets: &[ParsedImport]) -> Vec<ToolkitError> {
+    let mut found = Vec::new();
+    for v in records {
+        if let Some((signed, in_file)) = v.other_origin(wallets) {
+            found.push(ToolkitError::BsmsWalletNotAsSigned {
+                reason: format!(
+                    "record {} (signer pubkey {}): the signer signed this key with the origin \
+                     {signed}, and the wallet file gives it the origin {in_file}. A signing device \
+                     finds its key by the origin, so with a wrong one it may not sign. Ask the \
+                     coordinator for the file again",
+                    v.index, v.signer_pubkey
+                ),
+            });
+        }
+    }
+    let keys = keys_without_record(records, wallets);
+    if !keys.is_empty() {
+        let (these, each) = match keys.len() {
+            1 => ("a key that no record is for", "it"),
+            _ => ("keys that no record is for", "each"),
+        };
+        found.push(ToolkitError::BsmsWalletNotAsSigned {
+            reason: format!(
+                "the wallet file has {these}: {}. Give the record of every signer, or have the \
+                 signer who holds it compare {each} with the key on their own device: a key that \
+                 nobody holds may belong to a stranger",
+                keys.join(", ")
+            ),
+        });
+    }
+    found
+}
+
+/// A Round-1 record signs one key and nothing about the wallet that the
+/// coordinator makes of the keys. So the rule and the first address are shown,
+/// for the signers to compare with each other.
+fn show_what_no_record_signs<E: Write>(
+    records: &[Round1Verification],
+    wallet: &ParsedImport,
+    stderr: &mut E,
+) -> Result<(), ToolkitError> {
+    let address = match crate::wallet_import::bsms::first_address(wallet, wallet.network) {
+        Ok(address) => format!(", first address {address}"),
+        Err(_) => String::new(),
+    };
+    writeln!(
+        stderr,
+        "note: a Round-1 record signs one key only, not the rule of the wallet. Compare this rule, \
+         which signer has which [fingerprint], and the address with every other signer before the \
+         wallet receives coins: rule {}{address}",
+        rule_text(&wallet.original_descriptor)
+    )
+    .map_err(ToolkitError::Io)?;
+    for keys in keys_with_one_fingerprint(wallet) {
+        writeln!(
+            stderr,
+            "note: these keys have the same [fingerprint], which each signer states without proof. \
+             If they are not all of one signer, the rule does not say whose key stands where: \
+             compare the whole keys too: {}",
+            keys.join(", ")
+        )
+        .map_err(ToolkitError::Io)?;
+    }
+    use crate::wallet_import::bsms_round1::KeyField;
+    for v in records {
+        if let KeyField::RawPubkey { .. } = &v.key {
+            for c in wallet.cosigners.iter().filter(|c| v.is_for(c)) {
+                writeln!(
+                    stderr,
+                    "note: record {} holds a public key alone, so the chain code that the wallet \
+                     file gives this key was not compared: {}{}. The signer who holds it compares \
+                     this whole key with the one that their own device shows.",
+                    v.index,
+                    key_origin(&c.fingerprint, &c.path),
+                    c.xpub
+                )
+                .map_err(ToolkitError::Io)?;
+            }
+        }
+    }
+    Ok(())
+}
+
+/// The different keys of a wallet that state one fingerprint, as `[origin]xpub`,
+/// for each fingerprint that has more than one.
+fn keys_with_one_fingerprint(wallet: &ParsedImport) -> Vec<Vec<String>> {
+    let mut by_fingerprint: std::collections::BTreeMap<_, Vec<String>> = Default::default();
+    for c in &wallet.cosigners {
+        let keys = by_fingerprint.entry(c.fingerprint).or_default();
+        let key = format!("{}{}", key_origin(&c.fingerprint, &c.path), c.xpub);
+        if !keys.contains(&key) {
+            keys.push(key);
+        }
+    }
+    by_fingerprint
+        .into_values()
+        .filter(|keys| keys.len() > 1)
+        .collect()
+}
+
+/// The descriptor with its keys written `@0[fingerprint]`, `@1[fingerprint]`, … in
+/// their order. The fingerprint says whose key stands where, and shows a signer
+/// who has more than one place.
+fn rule_text(descriptor: &str) -> String {
+    let body = descriptor.split('#').next().unwrap_or(descriptor);
+    match crate::wallet_import::pipeline::concrete_keys_to_placeholders(body) {
+        Ok((placeholders, ..)) => {
+            static ORIGIN: std::sync::OnceLock<regex::Regex> = std::sync::OnceLock::new();
+            let origin = ORIGIN.get_or_init(|| {
+                regex::Regex::new(r"(@\d+\[[0-9a-fA-F]{8})[^\]]*\]").expect("origin regex is fixed")
+            });
+            origin.replace_all(&placeholders, "$1]").into_owned()
+        }
+        Err(_) => body.to_string(),
     }
 }
 
@@ -3135,7 +3324,8 @@ fn emit_round1_only_summary<W: Write>(
     Ok(())
 }
 
-/// `wallet` is what `--blob` held; without one `key_in_wallet` is `null`.
+/// `wallet` is what `--blob` held; without one `key_in_wallet` is `null`, and
+/// so is `origin_matches_wallet`, also for a key that is not in the wallet.
 fn round1_verification_to_json(
     v: &Round1Verification,
     wallet: Option<&[ParsedImport]>,
@@ -3152,6 +3342,9 @@ fn round1_verification_to_json(
         "signature_verified": signature_verified,
         "failure_reason": failure_reason,
         "key_in_wallet": wallet.map(|parsed| parsed.iter().any(|p| v.key_is_in(p))),
+        "origin_matches_wallet": wallet
+            .filter(|parsed| parsed.iter().any(|p| v.key_is_in(p)))
+            .map(|parsed| v.other_origin(parsed).is_none()),
     })
 }
 

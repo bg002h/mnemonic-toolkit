@@ -134,7 +134,7 @@ Anatomy of a multisig card (sections in the order they emit):
 # Passphrase: USED — not engraved on any card; record separately.
 ```
 
-A general policy (a multisig descriptor that is not plain k-of-n, SPEC §5.5) prints no `# Threshold:` line, and its Recovery line reads `# Recovery: general policy, not k-of-n (the md1 policy decides which key sets can spend); keep all {N} signing keys, any hash preimages it names, and md1 (template card).` (`format.rs::engraving_card_unified`; the K comes from `bundle.rs::plain_multisig_threshold`). A single-sig card prints neither line.
+A general policy (a multisig descriptor that is not plain k-of-n, SPEC §5.5) prints no `# Threshold:` line, and its Recovery line reads `# Recovery: general policy, not k-of-n (the md1 policy decides which key sets can spend); keep all {N} signing keys, any hash preimages it names, and md1 (template card).` (`format.rs::engraving_card_unified`; the K comes from `bundle.rs::plain_multisig_threshold`). With `--md1-form=template` the md1 holds no keys, and the Recovery line of every multisig also names the key cards (mk1) of all {N}. A single-sig card prints neither line.
 
 The single-sig card collapses the cosigners block to up to four lines (`ms1`, `mk1`, `fingerprint`, `origin path`; `format.rs::engraving_card_unified`). The `fingerprint` line is suppressed under `--privacy-preserving` and the `origin path` line is suppressed when the slot carries no path; both fields are guarded by `if let Some(...)` at `format.rs::engraving_card_unified`. A taproot-multisig template (`tr-multi-a` / `tr-sortedmulti-a`) appends a hardware-wallet caveat block (`format.rs::engraving_card_unified`) flagging that signing-side support is nascent at v0.4.
 

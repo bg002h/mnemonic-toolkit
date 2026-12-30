@@ -129,7 +129,8 @@ Output (formatted):
       "token_hex": "deadbeef…",
       "signature_verified": true,
       "failure_reason": null,
-      "key_in_wallet": null
+      "key_in_wallet": null,
+      "origin_matches_wallet": null
     },
     {
       "index": 1,
@@ -138,7 +139,8 @@ Output (formatted):
       "token_hex": "deadbeef…",
       "signature_verified": true,
       "failure_reason": null,
-      "key_in_wallet": null
+      "key_in_wallet": null,
+      "origin_matches_wallet": null
     }
   ]
 }
@@ -148,7 +150,8 @@ The `failure_reason` field is `Some(<string>)` on lenient-mode failures
 (strict mode exits early before emitting the envelope).
 `key_in_wallet` is `true` or `false` when a wallet file is given with
 `--blob`, and `null` without one: a good signature alone does not say that
-the signer belongs to your wallet.
+the signer belongs to your wallet. `origin_matches_wallet` is `true` or `false`
+when the key is in the wallet file, and `null` otherwise.
 
 ## Combined with Round-2 import
 
@@ -166,14 +169,43 @@ mnemonic import-wallet \
   --json
 ```
 
-This is the full-audit flow: it reads the Round-2 output, checks the
-signature of each Round-1 record, and checks that the key of each record is
-among the wallet's keys (the same public key and chain code, not only the
-same fingerprint). A record whose key is not in the wallet is a warning and
-exit 4: the coordinator's file is not the wallet that signer gave a key for.
-With `--bsms-verify-strict` it is an error (exit 1) and nothing is written.
-Give every signer's record: a key in the wallet for which you gave no record
-is not reported.
+It reads the Round-2 output, checks the signature of each Round-1 record, and
+compares the wallet file with the records. Each of these is a warning and
+exit 4; with `--bsms-verify-strict` it is an error (exit 1) and nothing is
+written:
+
+- The key of a record is not among the wallet's keys (the same public key and
+  chain code, not only the same fingerprint): the coordinator's file is not the
+  wallet that signer gave a key for. A record that holds a raw public key and no
+  xpub signs no chain code, so only the public key is compared: a `note:` shows
+  each xpub of the file with that public key, and that signer compares it with
+  their own device.
+- A key has another origin in the wallet file than the one its signer signed:
+  that signer's device may not find its key, and then does not sign.
+- A key of the wallet has no record. So give every signer's record. As a signer
+  who has only your own, read the keys that the warning names to the signers who
+  hold them.
+
+With `--json` the second is `origin_matches_wallet` in each record, and the keys
+without a record are in `bsms_keys_without_record` of the envelope.
+
+**What no record can show, you compare with each other.** A signer signs a key,
+not the wallet that the coordinator makes of the keys. A file with every right
+key can still ask for one signature where you agreed on two, or have another way
+to spend, or let another signer than agreed spend alone. So a `note:` prints the
+rule of the wallet, with its keys as `@0`, `@1`, … and the fingerprint of the
+signer's device behind each, and the first address:
+
+```text
+note: a Round-1 record signs one key only, not the rule of the wallet. Compare this rule, which signer has which [fingerprint], and the address with every other signer before the wallet receives coins: rule wsh(sortedmulti(2,@0[5046779f]/**,@1[81fe63d9]/**,@2[cbb5cde9]/**)), first address bc1q090nc2q7mtqrk3kh2pmju2rzp36zne3x0cp9d4ykjxs7vvyzcs6s08h83r
+```
+
+Read the number of signatures, count the keys, and see whose fingerprint stands in
+which place. One that stands twice has two places, or two signers state the same
+fingerprint: a second `note:` then shows the whole keys to compare. Then every signer runs this on
+the file that they themselves received, and all compare the rule with its
+fingerprints and the first address over a channel that the coordinator does not control, by voice for
+example. Send no coins to the wallet before all of them agree.
 
 ## Verification protocol details
 

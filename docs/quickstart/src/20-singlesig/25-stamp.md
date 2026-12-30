@@ -79,11 +79,15 @@ locations. A common arrangement:
 - **Green (md1)** — trusted family member, attorney, or off-site
   vault.
 
-An attacker who finds
-only one plate cannot derive the wallet alone — the mk1 and md1
-together are watch-only, and the ms1 alone leaves recovery
-software to *guess* the spending rule. Distribute the three plates
-across people, jurisdictions, and threat models.
+The plates are not worth the same to a thief:
+
+- **ms1 alone is the money.** It is the seed. Whoever reads it can
+  spend everything in a single-sig wallet: any wallet program tries
+  the usual derivations by itself. Hide it as you would hide the
+  phrase. Only a BIP-39 passphrase, which is on no card, stands
+  between this plate and the coins.
+- **mk1 and md1, alone or together, cannot spend.** They show the
+  wallet's addresses and balance, so they are private, not secret.
 
 For taproot variants, `--privacy-preserving`, and the long version
 of this ceremony, see the reference manual's

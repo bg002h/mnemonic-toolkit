@@ -39,17 +39,26 @@ can be `phrase` (BIP-39 seed phrase), `xpub` (watch-only xpub),
 The full subkey grammar lives in `mnemonic bundle --help`.
 :::
 
-For a real bundle, replace the canonical phrase with the one you
-generated in [Generating entropy safely](22-generate-entropy.md).
+For a real bundle, use the phrase that you generated in [Generating
+entropy safely](22-generate-entropy.md), and never put it in the
+command, where it stays in your shell's history. Leave out the
+`printf` line and the `|`:
+
+```sh
+mnemonic bundle \
+    --network mainnet \
+    --scheme bip84 \
+    --slot @0.phrase=-
+```
+
+The command asks for the phrase: type it, press Enter, then Ctrl-D
+(on Windows, Ctrl-Z then Enter).
 
 ## Output
 
 Each card's strings are printed unbroken by default; pass
 `--group-size 5` for the 5-character groups that are handy for
-engraving. For a real seed, pipe the phrase in via
-`--slot @0.phrase=-` rather than on the command line — the toolkit
-also prints a leading `warning:` about argv exposure, omitted below
-for brevity:
+engraving:
 
 ```{.text include="qs-23-bundle.out" lines="1-"}
 ```

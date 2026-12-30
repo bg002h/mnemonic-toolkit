@@ -10,9 +10,11 @@ For the formal spec see
 ## The basics
 
 A BIP-32 *master node* is a 32-byte private key plus a 32-byte
-"chain code" (extra entropy that prevents an attacker who learns one
-child key from inferring siblings). From any node, two operations
-produce a child node:
+"chain code" (extra entropy: without it, one child key does not give
+its siblings). An extended public key (`xpub`) holds the chain code,
+so with the xpub that protection is gone; see [Why hardening matters
+for recovery](#why-hardening-matters-for-recovery). From any node, two
+operations produce a child node:
 
 - **Normal (non-hardened) derivation:** `child_i = HMAC-SHA-512(parent_chain_code, parent_pubkey || i)`
 - **Hardened derivation:** `child_i' = HMAC-SHA-512(parent_chain_code, 0x00 || parent_privkey || ser32(i))` where the resulting child is labelled with index `i + 2^31`.
@@ -74,11 +76,21 @@ children form valid receive/change addresses."
 
 ## Why hardening matters for recovery
 
-If an attacker compromises *one* xpub down a non-hardened path, they
-can derive all sibling xpubs at the same level (and below, if those
-levels are also non-hardened). Hardening at the *purpose / coin /
-account* boundary prevents this; child-level non-hardening is
-acceptable because the children only carry public keys.
+An xpub gives every public key below it that non-hardened steps make.
+And an xpub together with **any one private key below it** that only
+non-hardened steps made gives the xpub's own private key, and so every
+private key under it (BIP-32, "Implications").
+
+For a usual wallet this means: the account's xpub and the private key
+of a **single address**, a WIF for example, are the whole account. The
+xpub is on the mk1 and md1 cards and in every watch-only wallet. So
+guard a private key that you take out of a wallet as you guard the
+seed, for as long as that wallet holds coins. `mnemonic convert` prints
+a note when it makes such a key.
+
+A hardened step stops this. Whoever has the xpub of one account and a
+private key below it learns nothing about another account: that is why
+purpose, coin and account are hardened.
 
 The m-format constellation follows this convention: hardened path up to the
 account level, then non-hardened wildcards for receive/change.

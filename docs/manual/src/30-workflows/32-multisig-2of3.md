@@ -47,8 +47,8 @@ flowchart LR
 Three cosigners produce **seven cards total**: three ms1 cards (one per
 cosigner), three mk1 cards (one per cosigner), and one md1 card (the
 shared wallet policy). Each cosigner's private engraving set is their
-own ms1 + the three mk1s + the one md1. The xpubs are public; sharing
-mk1s across cosigners is safe.
+own ms1 + the three mk1s + the one md1. The mk1s cannot spend, so the
+cosigners can share them with each other; to others they are private.
 
 ## Step 1 — pick your template
 
@@ -191,9 +191,12 @@ A common arrangement:
 | Blue×3 (mk1s) | every cosigner | three mk1 cards (2 strings each) |
 | Green (md1) | every cosigner | shared md1 (6 strings for this policy) |
 
-The mk1 plates are public, so distributing them is harmless. The
-md1 plate is also public (it carries no secret). Only the personal
-ms1 plate must be guarded.
+The mk1 and md1 plates cannot spend, so every cosigner can hold a full
+set. They are private, not secret: they show all addresses and balances, and
+together with one private key from below a cosigner's account they give the
+private key of that account ([Why hardening matters for
+recovery](#why-hardening-matters-for-recovery)). The personal ms1 plate is the
+seed: guard it as such.
 
 Stamping discipline (plate-by-plate, decode-after-each) follows the
 same drill as the [single-sig ceremony](#single-sig-steel-engraved-backup);
@@ -211,9 +214,9 @@ remains:
 | One cosigner's ms1 | Other two cosigners' ms1s + the public mk1 set + md1 reconstruct the wallet. The lost ms1 is a regenerable surface (re-stamp from the still-valid phrase, if the cosigner can restate it). |
 | One mk1 plate | Re-run the watch-only `mnemonic bundle --scheme wsh-sortedmulti --threshold 2 --slot @N.xpub=… --slot @N.fingerprint=…` (one pair per cosigner, as in the [air-gapped variant](#air-gapped-variant)); it re-emits every mk1. `convert --to mk1` cannot do this: an mk1 binds its xpub to the wallet policy, so it comes only from `bundle`. The mk1 carries no secret; rebuilding it is fast. |
 | The md1 plate | Re-derive from the same watch-only `mnemonic bundle` (one xpub and fingerprint per cosigner; no seeds are needed). |
-| Any *one* full card category (all ms1s, or all mk1s, or the md1) | Recoverable — the seeds reconstruct everything from scratch given the policy. |
-| Two ms1s + the md1 | The threshold is 2; the surviving two seeds spend the wallet. |
-| Three ms1s lost | Wallet is bricked — funds unrecoverable. |
+| All mk1s, or the md1 | Recoverable — the seeds reconstruct both from scratch given the policy. |
+| Two ms1s | Only one seed is left on steel, and two must sign. The funds are lost unless one of the two lost phrases is also kept elsewhere: make that ms1 again from it. |
+| Three ms1s | The same, but two of the three phrases must be kept elsewhere. |
 
 The detailed scenarios are in
 [Recovery paths by damaged-card scenario](#recovery-paths-by-damaged-card-scenario).

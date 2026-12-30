@@ -402,6 +402,16 @@ already-deployed wallet.
 v0.24.0). `bundle` still writes the card, with the advisory, so a deployed
 wallet keeps a backup that `restore --md1` and `md address` read back.
 
+One `--language` is read for every seed of the run that names no language of
+its own: an `entropy=` value, or an `ms1` card that names none (one made from an
+English phrase or from `entropy=`). If
+several seeds are given and the flag is not English, a `warning:` names each
+such slot, with the master fingerprint of the key that was made and the one the
+seed has in English. Compare it with that cosigner's own signer. When the
+cosigners' seeds are in different languages, give each seed as its `ms1` card
+and leave `--language` out: `mnemonic convert --from phrase=- --to ms1
+--language japanese` makes a card that names its language.
+
 ### An absolute timelock that has passed {#past-timelock}
 
 `bundle --descriptor` and `export-wallet --descriptor` warn when a spend path
@@ -1055,7 +1065,8 @@ reference given, it takes the one whose wallet the key cards name (see
 3. **explicit assignment** — pin every cosigner with `--cosigner @N=` (no
    search). It checks `--expect-wallet-id` if given (a mismatch refuses,
    exit 1) and refuses `--search-address` (exit 64): drop the `@N=` prefixes
-   to let the address place the cosigners.
+   to let the address place the cosigners. Without `--expect-wallet-id` only the
+   [ties of the key cards](#wallet-tie-glossary) say that it is your wallet.
 
 #### What the key cards say {#restore-wallet-tie}
 
@@ -1459,6 +1470,11 @@ single-key bundle prints neither line. The `abd03` / `abd0` short tags
 are chunk-set-id hex prefixes for the corresponding cards, useful when
 matching a recovered card-set back to its bundle.
 
+All this is for the default md1, which holds the keys. With
+`--md1-form=template` it holds none, and the Recovery line of every multisig
+also names the key cards of all N: `# Recovery: any K of N signing keys + the
+key cards (mk1) of all N + md1 (template card).`
+
 ##### JSON envelope form (`--json`)
 
 For programmatic consumption — and crucially for the verify-bundle
@@ -1720,13 +1736,31 @@ wallet a key card names, by its [tie](#wallet-tie-glossary), with this wallet.
 One key can stand in two wallets, and the other wallet's key card then has the
 right key, fingerprint and path. If no key card names this wallet, such a card
 fails the row (exit 1) with both ties: look for this wallet's own key card. If
-another card of the bundle names this wallet, the row passes and says so.
+another card of the bundle names this wallet, the row passes and says so. A key
+has two rows if its `--mk1` card and its `--cosigner` card name different wallets.
 
 A card made with `--untied` names no wallet. Its row reads `mk1_wallet_tie: not
 checked: the card names no wallet`, and the last line `result: ok (wallet tie not
 compared for 1 key card: it names no wallet)`, exit 0. Its key, fingerprint and
 path were compared. In `--json` the row has `"status": "not checked"`,
 `"passed": null` and the reason in `decode_error`.
+
+### A multisig template and nothing that names the wallet {#verify-bundle-template-unverified}
+
+A keyless multisig template that is completed with `--cosigner @N=` makes a
+wallet of whatever keys it is given, so something must name the wallet: the
+ties of the key cards, those given with `--cosigner` too, or a whole
+`--expect-wallet-id`. If a card names another wallet and none names this one, its
+row fails (exit 1), and a `note:` says what it can come from: the `--passphrase`
+was left out, an `@N=` puts a card in the wrong place, or a card is from another
+wallet. If nothing names the wallet, stdout says `UNVERIFIED (multisig template
+recomposed)`, `--json` has `"result": "unverified"`, a `warning:` says what to
+compare, and the exit code is 4.
+
+The key card of every key with `--mk1` shows a left-out `--passphrase` even when
+the cards name no wallet, so the verdict is then `OK`, with a `warning:`: such
+cards cannot show a card of another wallet or a wrong `@N=`. In both cases the
+second receive address is printed too: compare the two with ones you know.
 
 ### A check that did not run {#verify-bundle-not-checked}
 
@@ -1788,8 +1822,10 @@ descriptor (keys supplied via `--slot`) alike.
 >
 > **Changed again at the constellation exit-code cutover.** A card
 > mismatch is now exit 1, a failed BIP-388 key-distinctness check and an
-> undecodable supplied card are exit 2, and exit 4 means only `result:
-> partial` (see [Appendix J](#appendix-j-exit-codes)). A supplied md1
+> undecodable supplied card are exit 2, and exit 4 means `result:
+> partial`, or a multisig template with [nothing that names the
+> wallet](#verify-bundle-template-unverified) (see
+> [Appendix J](#appendix-j-exit-codes)). A supplied md1
 > that decodes but is a template only (the `md1_wallet_policy` check
 > fails, so there are no keys to compare) is exit 2 too: the card is the
 > wrong kind of input, not a card that disagrees with the seed. Each
@@ -2067,6 +2103,14 @@ mnemonic bundle --network mainnet --scheme bip84 --language japanese \
   --slot @0.phrase=- < ~/seeds/seed-2026-11-28-xxxxxxxx-japanese.txt
 ms encode --in ~/seeds/seed-2026-11-28-xxxxxxxx.txt
 ```
+
+### A private key below an account {#mnemonic-convert-child-key}
+
+`--to wif`, `--to bip38` and `--to xprv` with a `--path` whose last step is not
+hardened print a `note:` on stderr. That key and the extended public key above
+it, which is on the mk1 and md1 cards, together give the private key of the
+whole account, so guard it as you guard the seed. See [Why hardening matters for
+recovery](#why-hardening-matters-for-recovery).
 
 ### Exit codes {#mnemonic-convert-exit-codes}
 
@@ -2440,6 +2484,12 @@ printf '%s' "$seed" |
   mnemonic restore --from phrase=- --scheme bip84 \
     --expect-fingerprint 73c5da0a
 ```
+
+For your own seed, leave out the `seed=` lines and `printf '%s' "$seed" |`: the
+command asks for the phrase, and it stays out of your shell's history. Type it,
+press Enter, then Ctrl-D (on Windows, Ctrl-Z then Enter). In the example with a
+passphrase, type `IFS= read -rs RSEED; export RSEED` in place of the line
+`export RSEED="$seed"`, then the phrase. Type `unset RSEED` when you are done.
 
 Stdout:
 
@@ -2900,8 +2950,8 @@ mnemonic import-wallet --blob <FILE|-> [OPTIONS]
 | `--slot <@N.phrase=<phrase>>` | per-slot seed overlay; equivalent to `--ms1` but the phrase is converted to entropy and the derived xpub at the cosigner's origin path is compared against the blob's xpub; mutually exclusive with `--ms1[N]` for the same N; accepts `@env:VAR`; only the `phrase` subkey is accepted on `import-wallet` in v0.26.0. A seed for a cosigner that the wallet does not have is refused (exit 2); they are numbered from 0. So is a surplus `--ms1` |
 | `--json` | emit a JSON envelope array on stdout (SPEC §7.4) instead of the human-readable summary; refused, exit 2, for a wallet with [a hardened step after a key](#hardened-use-site-no-cards), because the envelope holds a card set; the v0.27.0 envelope `bundle` field is the full toolkit-native `BundleJson` shape (was a parse-side summary in v0.26.0; the v0.27.0 wire-shape replacement is documented in CHANGELOG `### Changed`) plus a new top-level `schema_version: "1"` field |
 | `--bsms-encryption-token <FILE\|->` | (v0.31.0) BIP-129 §Encryption decrypt token; reads session TOKEN from PATH or `-` for stdin. At a terminal, wait for the prompt. If it warns that typing will be visible, cancel before entering the token. Retry on a private offline terminal with hidden input. Otherwise type the token, press Enter and signal EOF. The command applies PBKDF2-SHA512 + AES-256-CTR + HMAC-SHA256 per BIP-129 §Encryption. Combine with `--format bsms` to decrypt encrypted Round-2 wallet shares (`--blob`), **OR (v0.32.1)** with `--bsms-round1` to decrypt encrypted Round-1 key records. **(v0.32.2) repeatable** (BIP-129 line 74: one shared TOKEN or one per Signer): a SINGLE `--bsms-encryption-token` is SHARED — it decrypts every encrypted Round-1 record AND the Round-2 blob (backward-compatible). MULTIPLE tokens are paired POSITIONALLY with `--bsms-round1` records (the Nth token decrypts the Nth record); per-Signer mode requires every `--bsms-round1` record to be encrypted, the token count to equal the record count, and NO encrypted Round-2 `--blob` in the same invocation (a single Round-2 share carries a single token → supplying multiple tokens with an encrypted blob is refused). Token file contents: lowercase ASCII hex (16 chars STANDARD, 32 chars EXTENDED); whitespace stripped; uppercase normalized. At most one token may read from stdin (`-`). Encrypted Round-2 blobs lack the `BSMS 1.0` header so `--format bsms` is REQUIRED for the encrypted Round-2 path. MAC verify failure → exit 1 (typed `BsmsMacMismatch`). |
-| `--bsms-round1 <FILE>` | (v0.27.0) BIP-129 Round-1 key record (Signer → Coordinator) for BIP-322 ECDSA signature verification; repeating flag — one per record; each record verified independently; verify state propagates to `--json` envelope's `bsms_round1_verifications` field; standalone mode (no `--blob` supplied) emits per-record verify envelope and exits 0 when every record verifies. `-` reads one record from stdin (one `-` per call; a second is refused, `64`). **(v0.32.1)** the record file may be EITHER plaintext (5-line `BSMS 1.0\n…`) OR an ENCRYPTED Round-1 wire (hex `MAC \|\| ciphertext`); encrypted records are auto-detected (raw hex, no `BSMS 1.0` header) and decrypted with `--bsms-encryption-token` (MAC-verified per BIP-129 §Encryption) before the BIP-322 verify. An encrypted record supplied without `--bsms-encryption-token` → `BadInput` (exit 2); MAC verify failure → exit 1 (`BsmsMacMismatch`). **(v0.85.0)** in the default lenient mode, if ANY record's `signature_verified` is `false`, the full per-record report/envelope is still printed but the invocation now exits **4** (VERIFY-ME — do not trust) instead of 0 — this applies in BOTH standalone mode (no `--blob`) AND combined mode (`--blob` + `--bsms-round1` together; the parsed bundle/card is still synthesized and emitted, only the exit code changes). `$?`-gated scripts that previously treated exit 0 as "all signatures verified" must check for exit 4. `--bsms-verify-strict` is unaffected — a failed signature under strict mode was already fatal (exit 1) before this point. In combined mode each record's key must also be among the wallet's keys (same public key and chain code): if not, a `warning:` names the record and the exit is **4**. `-` reads stdin; a file named `-` is `./-`. |
-| `--bsms-verify-strict` | (v0.27.0) make BIP-129 Round-1 SIG verification failures fatal; without this flag, verify mismatches emit a stderr NOTICE and proceed with `signature_verified: false` (exit 4 per the `--bsms-round1` row above, v0.85.0); a record whose key is not in the `--blob` wallet is fatal too (exit 1); requires `--bsms-round1` to be meaningful |
+| `--bsms-round1 <FILE>` | (v0.27.0) BIP-129 Round-1 key record (Signer → Coordinator) for BIP-322 ECDSA signature verification; repeating flag — one per record; each record verified independently; verify state propagates to `--json` envelope's `bsms_round1_verifications` field; standalone mode (no `--blob` supplied) emits per-record verify envelope and exits 0 when every record verifies. `-` reads one record from stdin (one `-` per call; a second is refused, `64`). **(v0.32.1)** the record file may be EITHER plaintext (5-line `BSMS 1.0\n…`) OR an ENCRYPTED Round-1 wire (hex `MAC \|\| ciphertext`); encrypted records are auto-detected (raw hex, no `BSMS 1.0` header) and decrypted with `--bsms-encryption-token` (MAC-verified per BIP-129 §Encryption) before the BIP-322 verify. An encrypted record supplied without `--bsms-encryption-token` → `BadInput` (exit 2); MAC verify failure → exit 1 (`BsmsMacMismatch`). **(v0.85.0)** in the default lenient mode, if ANY record's `signature_verified` is `false`, the full per-record report/envelope is still printed but the invocation now exits **4** (VERIFY-ME — do not trust) instead of 0 — this applies in BOTH standalone mode (no `--blob`) AND combined mode (`--blob` + `--bsms-round1` together; the parsed bundle/card is still synthesized and emitted, only the exit code changes). `$?`-gated scripts that previously treated exit 0 as "all signatures verified" must check for exit 4. `--bsms-verify-strict` is unaffected — a failed signature under strict mode was already fatal (exit 1) before this point. In combined mode each record's key must also be among the wallet's keys (same public key and chain code; for a record with a raw public key only the public key, and a `note:` says so), with the origin that its signer signed, and every key of the wallet must have a record: if not, a `warning:` names the record or the key and the exit is **4**. A `note:` shows the rule of the wallet and its first address, which no record signs: [compare them with every other signer](#combined-with-round-2-import). `-` reads stdin; a file named `-` is `./-`. |
+| `--bsms-verify-strict` | (v0.27.0) make BIP-129 Round-1 SIG verification failures fatal; without this flag, verify mismatches emit a stderr NOTICE and proceed with `signature_verified: false` (exit 4 per the `--bsms-round1` row above, v0.85.0); a record whose key is not in the `--blob` wallet, a wallet key with another origin than the signed one and a wallet key without a record are fatal too (exit 1); requires `--bsms-round1` to be meaningful |
 | `--decrypt-password <VALUE>` | (v0.33.2) password for an Electrum **BIE1** (user-password) storage-encrypted wallet file. A storage-encrypted Electrum wallet is a single base64 blob (decoded magic `BIE1`), NOT JSON; the toolkit auto-detects it and decrypts it to the wallet JSON (ECIES: PBKDF2-HMAC-SHA512 → secp256k1 key → AES-128-CBC + HMAC-SHA256 + zlib) BEFORE sniff/parse, then imports watch-only as usual. Only consumed when a `BIE1` blob is detected; ignored (with a stderr notice) otherwise. `-` reads it from stdin and `@env:VAR` from the environment (the `--passphrase` rule); any other value is refused (exit 8) unless `--allow-argv-secret` is given. Wrong password → `decryption failed (wrong password or corrupted wallet file)`. Mutually exclusive with the other two `--decrypt-password*` forms. |
 | `--decrypt-password-file <PATH>` | (v0.33.2) read the BIE1 decryption password from a file (one trailing newline stripped). `-` reads stdin; a file named `-` is `./-`. |
 | `--decrypt-password-stdin` | (v0.33.2) read the BIE1 decryption password from stdin (NULL-byte preserving). Cannot co-exist with any other stdin consumer (`--blob=-`, `--bsms-encryption-token=-`). |
@@ -2962,9 +3012,9 @@ auto-rewriting).
 | Code | Meaning |
 |---|---|
 | `0` | success (round-trip ok; may emit WARNING for semantic-only match) |
-| `1` | `ImportWalletSeedMismatch` — supplied seed does not match blob's declared xpub at the cosigner's origin path; `BsmsMacMismatch`; under `--bsms-verify-strict`, a failed BIP-322 signature or a Round-1 key that is not in the wallet (`BsmsKeyNotInWallet`) |
+| `1` | `ImportWalletSeedMismatch` — supplied seed does not match blob's declared xpub at the cosigner's origin path; `BsmsMacMismatch`; under `--bsms-verify-strict`, a failed BIP-322 signature, a Round-1 key that is not in the wallet (`BsmsKeyNotInWallet`), or a wallet key with another origin than the signed one or without a record (`BsmsWalletNotAsSigned`) |
 | `2` | `ImportWalletAmbiguousFormat`, `ImportWalletFormatMismatch`, `ImportWalletParse`, `ImportWalletXprvForbidden`, a future format (e.g. `BSMS 2.0`, `FutureFormat`), or a BCH-correctable BSMS descriptor `mk1` chunk (the repair is printed as advice; see [auto-fire on decode failure](#auto-fire-on-decode-failure-v0221)) |
-| `4` | (v0.85.0) `--bsms-round1` lenient-default mode with any record's `signature_verified: false` (standalone OR combined with `--blob`), or with a Round-1 key that is not in the `--blob` wallet — report/envelope still printed |
+| `4` | (v0.85.0) `--bsms-round1` lenient-default mode with any record's `signature_verified: false` (standalone OR combined with `--blob`), or with a Round-1 key that is not in the `--blob` wallet, or a key of that wallet with another origin than the signed one or without a record — report/envelope still printed |
 | `8` | network mismatch: a source of one network contradicts the run's network or another source (SPEC_network_rule); nothing was written |
 | `32` | `EnvVarMissing` (an `@env:VAR` that is unset), or a file that cannot be read |
 | `64` | an `@env:` reference with an invalid variable name, or another command-line error |
@@ -3271,6 +3321,10 @@ abandon abandon abandon abandon abandon abandon abandon" |
   mnemonic final-word --from phrase=- --language english
 ```
 
+For your own words, leave out the `echo` line and the `|`: the command then asks
+for them. Type them, press Enter, then Ctrl-D (on Windows, Ctrl-Z then Enter).
+Words in the command itself stay in your shell's history.
+
 Stdout: 8 sorted candidate words, one per line — including `art` (the
 canonical zero-entropy 24-word vector). For N=12 partial input
 (`abandon × 11`), the output is 128 lines including `about` (the
@@ -3369,6 +3423,10 @@ abandon abandon abandon abandon abandon abandon abandon abandon \
 abandon abandon abandon abandon abandon abandon abandon art" |
   mnemonic seed-xor split --from phrase=- --shares 3 --deterministic-from-master
 ```
+
+For your own phrase, leave out the `echo` line and the `|`: the command then asks
+for the phrase. Type it, press Enter, then Ctrl-D (on Windows, Ctrl-Z then Enter).
+A phrase in the command itself stays in your shell's history.
 
 Stdout: 3 lines, each a 24-word BIP-39 phrase. Reverse via:
 
@@ -3557,6 +3615,10 @@ abandon abandon abandon abandon abandon abandon abandon abandon \
 abandon abandon abandon abandon abandon abandon abandon art" |
   mnemonic slip39 split --from phrase=- --group-threshold 1 --group 2,2
 ```
+
+For your own phrase, leave out the `echo` line and the `|`: the command then asks
+for the phrase. Type it, press Enter, then Ctrl-D (on Windows, Ctrl-Z then Enter).
+A phrase in the command itself stays in your shell's history.
 
 Stdout: 2 shares, each a 33-word SLIP-39 mnemonic (33 words for the
 32-byte master entropy at default `iter_exp=0`). Reverse with both:
@@ -4016,6 +4078,10 @@ abandon abandon abandon abandon abandon abandon abandon art" |
   mnemonic ms-shares split --from phrase=- --threshold 2 --shares 3
 ```
 
+For your own phrase, leave out the `echo` line and the `|`: the command then asks
+for the phrase. Type it, press Enter, then Ctrl-D (on Windows, Ctrl-Z then Enter).
+A phrase in the command itself stays in your shell's history.
+
 Stdout: 3 `ms1`-format codex32 shares, one per line, each carrying the
 threshold digit `2`, a shared random identifier, and a distinct non-`s`
 index. Reverse with any 2:
@@ -4155,6 +4221,11 @@ printf '%s' 'abandon abandon abandon abandon abandon abandon abandon abandon aba
   | qrencode -8 -o compact-seedqr.png   # -8 = byte mode
 ```
 
+For your own phrase, leave out the `printf` line and the `|` before `mnemonic`:
+the command then asks for the phrase. Type it, press Enter, then Ctrl-D (on
+Windows, Ctrl-Z then Enter). A phrase in the command itself stays in your
+shell's history.
+
 Decode a scanned CompactSeedQR (hex of the scanned bytes):
 
 ```sh
@@ -4212,6 +4283,11 @@ Pipe to a QR generator:
 printf '%s' 'abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about' \
   | mnemonic seedqr encode --from phrase=- | tr -d '\n' | qrencode -o out.png
 ```
+
+For your own phrase, leave out the `printf` line and the `|` before `mnemonic`:
+the command then asks for the phrase. Type it, press Enter, then Ctrl-D (on
+Windows, Ctrl-Z then Enter). A phrase in the command itself stays in your
+shell's history.
 
 ### Worked example — 24-word vector
 
@@ -5486,6 +5562,17 @@ material (the usual stderr advisory applies). `md1` (chunked) recovers
 per-chunk like mk1, with cross-chunk reassembly validation. Default `0`
 disables the search (behavior unchanged).
 
+The search takes one `ms1` card at a time. When several are given and one of
+them needs it, nothing is repaired: the run names the cards by their place and
+exits 2. Run the command once for each card. Several cards that need no search
+are repaired as usual.
+
+For an `mk1` or `md1` card only the recovered string is printed. If another
+string of an `mk1` card has wrong characters, a line on stderr names it
+(`repair: string 1 of the mk1 card also has 1 wrong character, …`), and `--json`
+lists it in `other_strings_wrong`: put the recovered string in the place of the
+damaged one, and run the command again without `--max-indel` for the whole card.
+
 A unique recovery that this release does not read (see [Strings of an
 unread version](#mnemonic-repair-md1-unreadable-version)) is reported as a
 corrected string of that kind is: the recovered string alone goes to
@@ -5854,6 +5941,10 @@ PHRASE="abandon abandon abandon abandon abandon abandon abandon abandon abandon 
 # one typed on the command line is refused (exit 8).
 printf '%s' "$PHRASE" | mnemonic xpub-search path-of-xpub --phrase-stdin --target-xpub "$ZPUB"
 ```
+
+For your own phrase, leave out the `PHRASE=` line and `printf '%s' "$PHRASE" |`:
+the command waits for the phrase. Type it, press Enter, then Ctrl-D (on Windows,
+Ctrl-Z then Enter).
 
 Stdout (text form):
 
@@ -6236,6 +6327,10 @@ printf '%s' "$PHRASE" | mnemonic xpub-search passphrase-of-xpub \
     --passphrase @env:PASS \
     --target-xpub "$ZPUB"
 ```
+
+For your own phrase, leave out the `PHRASE=` line and `printf '%s' "$PHRASE" |`:
+the command waits for the phrase. Type it, press Enter, then Ctrl-D (on Windows,
+Ctrl-Z then Enter).
 
 Stdout (text form, match):
 

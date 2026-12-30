@@ -26,6 +26,10 @@ printf '%s' 'ms10entrsqqqqqqqqqqqqqqqqqqqqqqqqqqqqcj9sxraq34v7f' \
   | mnemonic convert --from ms1=- --to phrase
 ```
 
+For your own card, leave out the `printf` line and the `|`. The command then
+asks for the card: type it, press Enter, then Ctrl-D (on Windows, Ctrl-Z then
+Enter). A card in the command itself stays in your shell's history.
+
 Output:
 
 ```{.text include="qs-26-recover-phrase.out" lines="1-"}

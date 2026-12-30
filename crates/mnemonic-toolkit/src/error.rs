@@ -79,6 +79,12 @@ pub enum ToolkitError {
     BsmsTaprootRefused {
         script_type: crate::wallet_export::WalletScriptType,
     },
+    /// The wallet file differs from what the Round-1 records sign: a key with
+    /// another origin, or a key that no record is for. Exit 1 under
+    /// `--bsms-verify-strict`; without it a warning and exit 4.
+    BsmsWalletNotAsSigned {
+        reason: String,
+    },
     /// `build-descriptor` spec parse / input error (bad JSON, unknown field,
     /// unsupported schema_version, stdin/file read failure). Exit 2.
     BuildDescriptorSpec(String),
@@ -681,6 +687,7 @@ impl ToolkitError {
             ToolkitError::BsmsKeyNotInWallet { .. } => NO,
             ToolkitError::BsmsTaprootImportRefused => INVALID,
             ToolkitError::BsmsTaprootRefused { .. } => INVALID,
+            ToolkitError::BsmsWalletNotAsSigned { .. } => NO,
             ToolkitError::BuildDescriptorSpec(_) => INVALID,
             ToolkitError::BundleMismatch { .. } => INTERNAL,
             ToolkitError::CompareCost(e) => e.exit_code(),
@@ -784,6 +791,7 @@ impl ToolkitError {
             ToolkitError::BsmsKeyNotInWallet { .. } => "BsmsKeyNotInWallet",
             ToolkitError::BsmsTaprootImportRefused => "BsmsTaprootImportRefused",
             ToolkitError::BsmsTaprootRefused { .. } => "BsmsTaprootRefused",
+            ToolkitError::BsmsWalletNotAsSigned { .. } => "BsmsWalletNotAsSigned",
             ToolkitError::BuildDescriptorSpec(_) => "BuildDescriptorSpec",
             ToolkitError::BundleMismatch { .. } => "BundleMismatch",
             ToolkitError::CompareCost(_) => "CompareCost",
@@ -908,6 +916,9 @@ impl ToolkitError {
                  single-signature taproot only).",
                 crate::wallet_export::script_type_short_name(script_type)
             ),
+            ToolkitError::BsmsWalletNotAsSigned { reason } => {
+                format!("import-wallet: --bsms-round1: {reason}")
+            }
             ToolkitError::BuildDescriptorSpec(m) => m.clone(),
             ToolkitError::BundleMismatch { card, message } => {
                 format!("bundle mismatch on {}: {}; the cards this run wrote do not read back as written (a bug; please report it): discard them", card, message)
@@ -1338,6 +1349,10 @@ mod tests {
                 },
                 INVALID,
             ),
+            (
+                ToolkitError::BsmsWalletNotAsSigned { reason: "x".into() },
+                NO,
+            ),
             (ToolkitError::BuildDescriptorSpec("x".into()), INVALID),
             (
                 ToolkitError::BundleMismatch {
@@ -1639,6 +1654,7 @@ mod tests {
             ToolkitError::BsmsKeyNotInWallet { .. } => 65,
             ToolkitError::BsmsTaprootImportRefused => 8,
             ToolkitError::BsmsTaprootRefused { .. } => 9,
+            ToolkitError::BsmsWalletNotAsSigned { .. } => 66,
             ToolkitError::BuildDescriptorSpec(_) => 10,
             ToolkitError::BundleMismatch { .. } => 11,
             ToolkitError::CompareCost(_) => 12,
@@ -1697,7 +1713,7 @@ mod tests {
             ToolkitError::XpubSearchUnverified { .. } => 62,
         }
     }
-    const VARIANT_COUNT: usize = 66;
+    const VARIANT_COUNT: usize = 67;
 
     #[test]
     fn exit_code_every_variant_has_its_class() {

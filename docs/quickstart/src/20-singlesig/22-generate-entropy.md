@@ -54,7 +54,8 @@ We use the public test phrase deliberately: every command in the
 following chapters has a deterministic, copy-pasteable output, so
 you can follow along by typing the commands verbatim and comparing
 the results to the printed transcripts. When you build a real
-bundle, replace the `--slot @0.phrase=…` argument with your fresh
-phrase and the rest of the workflow is identical.
+bundle, never put your phrase in a command, where it stays in your
+shell's history: leave out the `printf` line, and type the phrase
+when the command asks for it. The rest of the workflow is identical.
 
 Onward: produce your first bundle.

@@ -1004,6 +1004,14 @@ pub fn run<R: Read, W: Write, E: Write>(
         match result {
             Ok(outcome) => decided.push((*kind, Decided::Repaired(outcome))),
             Err(e) if args.max_indel >= 1 && repair::is_indel_trigger(&e) => {
+                // The search takes one ms1 card: several are never a set, and the
+                // others would be left out of the output without a word.
+                if *kind == CardKind::Ms1 && chunks.len() > 1 {
+                    return Err(match e {
+                        RepairError::NotRead { .. } => e.into(),
+                        _ => ToolkitError::BadInput(repair::one_ms1_at_a_time(chunks)),
+                    });
+                }
                 match repair::recover_indel_card(
                     *kind,
                     chunks,
@@ -1282,10 +1290,36 @@ pub fn run<R: Read, W: Write, E: Write>(
                 if c.subst_count >= 1 {
                     substitution_seen = true;
                 }
+                let strings = groups.iter().find(|(k, _)| *k == kind).map(|(_, c)| c);
+                let others: Vec<OtherStringWrong> = match (kind, strings) {
+                    (CardKind::Mk1, Some(strings)) => repair::mk1_strings_also_wrong(strings)
+                        .into_iter()
+                        .map(|(string, wrong_characters)| OtherStringWrong {
+                            string,
+                            wrong_characters,
+                        })
+                        .collect(),
+                    _ => vec![],
+                };
                 if args.json {
-                    emit_indel_json("unique", &[&c], to_file, stdout)?;
+                    emit_indel_json("unique", &[&c], to_file, &others, stdout)?;
                 } else if !to_file {
                     emit_indel_text(&[&c], stdout)?;
+                }
+                for o in &others {
+                    let (s, k) = match o.wrong_characters {
+                        1 => ("", "it"),
+                        _ => ("s", "them"),
+                    };
+                    writeln!(
+                        stderr,
+                        "repair: string {} of the mk1 card also has {} wrong character{s}, and \
+                         this output does not correct {k}. Put the recovered string in the place \
+                         of the damaged one, and run the command again without --max-indel: it \
+                         prints every string of the card corrected.",
+                        o.string, o.wrong_characters
+                    )
+                    .ok();
                 }
                 total_repairs += 1;
             }
@@ -1299,7 +1333,7 @@ pub fn run<R: Read, W: Write, E: Write>(
                 }
                 let refs: Vec<&IndelCandidate> = v.iter().collect();
                 if args.json {
-                    emit_indel_json("ambiguous", &refs, to_file, stdout)?;
+                    emit_indel_json("ambiguous", &refs, to_file, &[], stdout)?;
                 } else if !to_file {
                     emit_indel_text(&refs, stdout)?;
                 }
@@ -1596,6 +1630,17 @@ struct IndelJson<'a> {
     status: &'static str,
     confident: bool,
     candidates: Vec<IndelCandidateJson<'a>>,
+    /// The other strings of an mk1 card that hold wrong characters; absent when
+    /// there is none.
+    #[serde(skip_serializing_if = "<[_]>::is_empty")]
+    other_strings_wrong: &'a [OtherStringWrong],
+}
+
+/// A string beside the recovered one, by its place from 1 among those given.
+#[derive(serde::Serialize)]
+struct OtherStringWrong {
+    string: usize,
+    wrong_characters: usize,
 }
 
 #[derive(serde::Serialize)]
@@ -1651,6 +1696,7 @@ fn emit_indel_json<W: Write>(
     status: &'static str,
     cands: &[&IndelCandidate],
     public_only: bool,
+    other_strings_wrong: &[OtherStringWrong],
     stdout: &mut W,
 ) -> Result<(), ToolkitError> {
     let confident = cands.iter().all(|c| c.subst_count == 0);
@@ -1662,6 +1708,7 @@ fn emit_indel_json<W: Write>(
             .iter()
             .map(|c| candidate_json(c, public_only))
             .collect(),
+        other_strings_wrong,
     };
     let body = serde_json::to_string(&envelope)
         .map_err(|e| ToolkitError::Internal(format!("indel JSON serialize: {e}")))?;
@@ -1712,7 +1759,7 @@ mod tests {
         assert_eq!(String::from_utf8(text).unwrap(), "ms1aaa\nms1bbb\n");
 
         let mut json = Vec::new();
-        emit_indel_json("ambiguous", &refs, false, &mut json).unwrap();
+        emit_indel_json("ambiguous", &refs, false, &[], &mut json).unwrap();
         let v: serde_json::Value = serde_json::from_slice(&json).expect("valid JSON envelope");
         assert_eq!(v["schema_version"], "1");
         assert_eq!(v["status"], "ambiguous");
