@@ -26,8 +26,9 @@ def session(shell, home, sid, lines):
                 out += b
     drain(3)
     for l in lines:
-        os.write(fd, l.encode() + b"\r")
-        drain(1.0)
+        ctrl = l and l[0] < " "
+        os.write(fd, l.encode() + (b"" if ctrl else b"\r"))
+        drain(0.8)
     drain(2)
     try:
         os.close(fd)
@@ -43,20 +44,33 @@ def show(home):
             data = open(p, "rb").read()
             print("   ", os.path.relpath(p, home), len(data), "bytes, holds the word:", WORD.encode() in data)
 
+KEEP = "echo hello"
+
 def main():
-    subprocess.run("sw_vers; ls -l /usr/bin/nano /usr/bin/pico; /bin/zsh --version; /bin/bash --version | head -1; echo x | sed '/\\bx\\b/d'", shell=True)
-    for f in ["/etc/zshrc", "/etc/zshrc_Apple_Terminal", "/etc/bashrc", "/etc/bashrc_Apple_Terminal"]:
-        print("=====", f)
-        sys.stdout.flush()
-        subprocess.run(["cat", f])
+    subprocess.run("sw_vers", shell=True)
     for shell in ["zsh", "bash"]:
-        home = tempfile.mkdtemp()
-        print("=====", shell, "first window")
-        session(shell, home, str(uuid.uuid4()).upper(), ["echo hello", f"echo {WORD}", "exit"])
-        show(home)
-        print("=====", shell, "second window")
-        print(session(shell, home, str(uuid.uuid4()).upper(),
-              ['f=$HISTFILE; unset HISTFILE; echo "[$f]"; wc -c "$f"; grep -c blue""marker "$f"', "exit"]))
-        show(home)
-        shutil.rmtree(home)
+        for steps in ["now", "new"]:
+            home = tempfile.mkdtemp()
+            for _ in range(2):
+                session(shell, home, str(uuid.uuid4()).upper(), ["echo hello", f"echo {WORD}", "echo later", "exit"])
+            print("=====", shell, steps, "before"); show(home)
+            # In the editor: find the word, cut the line, until it is not found; save.
+            find = "\x17" + WORD + "\r"
+            def edit(name, n):
+                return [f"nano {name}"] + [find, "\x0b"] * n + ["\x0f", "", "\x18"]
+            files = []
+            if steps == "new":
+                files = ["~/.%s_history" % shell]
+            d = os.path.join(home, ".%s_sessions" % shell)
+            files += ["~/.%s_sessions/%s" % (shell, f) for f in sorted(os.listdir(d)) if WORD.encode() in open(os.path.join(d, f), "rb").read()]
+            lines = ["f=$HISTFILE; unset HISTFILE; nano \"$f\"", "\x18"]
+            for f in files:
+                n = open(f.replace("~", home), "rb").read().count(WORD.encode())
+                lines += edit(f, n)
+            out = session(shell, home, str(uuid.uuid4()).upper(), lines + ["exit"])
+            session(shell, home, str(uuid.uuid4()).upper(), ["exit"])
+            print("=====", shell, steps, "after"); show(home)
+            h = os.path.join(home, ".%s_history" % shell)
+            print("other commands kept:", open(h, "rb").read().count(b"echo hello") if os.path.exists(h) else None)
+            shutil.rmtree(home)
 main()
