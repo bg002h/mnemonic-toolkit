@@ -128,15 +128,25 @@ def slips(shell, line):
     for g, ts in lost.items():
         print("       ", g, ts)
 
+OTHERS = ["echo caf\u00e9 \u2013 \u65e5\u672c\u8a9e", "echo plain"]
+
+def letters(shell):
+    """Do letters outside ASCII in the other commands outlive an edit with nano?"""
+    home = tempfile.mkdtemp()
+    p = os.path.join(home, ".%s_history" % shell)
+    open(p, "w").write("echo old\n")
+    sid = lambda: str(uuid.uuid4()).upper()
+    session(shell, home, sid(), OTHERS + ["echo " + WORD, "exit"])
+    before = open(p, "rb").read()
+    out = session(shell, home, sid(), ["unset HISTFILE", "nano ~/.%s_history" % shell] + CUT + SAVE + ["exit"])
+    after = open(p, "rb").read()
+    print("=====", shell, "letters"); print("  before:", before); print("  after: ", after)
+    print("  the end of the screen:", repr(out[-400:]))
+    shutil.rmtree(home)
+
 def main():
-    subprocess.run("sw_vers; /bin/bash --version | head -1", shell=True)
+    subprocess.run("sw_vers; ls -l /usr/bin/nano /usr/bin/pico; locale -a | grep -i en_US", shell=True)
     for shell in ["zsh", "bash"]:
-        for name, line in [("the line of before", OLD), ("the new line", LINE)]:
-            print("=====", shell, name, line % shell); sys.stdout.flush()
-            slips(shell, line)
-    for shell in ["zsh", "bash"]:
-        case(shell, "usual", "", True)
-        case(shell, "without the first line", "", False)
-        case(shell, "one shared history", "setopt SHARE_HISTORY" if shell == "zsh" else "shopt -s histappend", True)
+        letters(shell)
 if __name__ == "__main__":
     main()
