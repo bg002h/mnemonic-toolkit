@@ -2892,9 +2892,10 @@ fn bundle_run_unified_descriptor<W: Write, E: Write>(
     // before the bundle is emitted. Non-blocking (best-effort stderr).
     let adv = crate::timelock_advisory::older_advisories_tree(&descriptor);
     crate::timelock_advisory::emit_advisories(&adv, stderr);
-    crate::timelock_advisory::warn_past_dates_tree(
+    crate::timelock_advisory::emit_wallet_notes_tree(
         &descriptor,
-        args.network == CliNetwork::Mainnet,
+        args.network != CliNetwork::Mainnet,
+        crate::wallet_notes::Verb::Makes,
         stderr,
     );
 
@@ -2959,9 +2960,10 @@ fn bundle_run_concrete_descriptor<W: Write, E: Write>(
     // stderr). `descriptor` is passed by reference downstream, never moved.
     let adv = crate::timelock_advisory::older_advisories_tree(&descriptor);
     crate::timelock_advisory::emit_advisories(&adv, stderr);
-    crate::timelock_advisory::warn_past_dates_tree(
+    crate::timelock_advisory::emit_wallet_notes_tree(
         &descriptor,
-        args.network == CliNetwork::Mainnet,
+        args.network != CliNetwork::Mainnet,
+        crate::wallet_notes::Verb::Makes,
         stderr,
     );
 
@@ -3321,9 +3323,10 @@ fn bundle_run_from_import_json<W: Write, E: Write>(
     // MdDescriptor before the bundle is emitted. Non-blocking (best-effort).
     let adv = crate::timelock_advisory::older_advisories_tree(&descriptor);
     crate::timelock_advisory::emit_advisories(&adv, stderr);
-    crate::timelock_advisory::warn_past_dates_tree(
+    crate::timelock_advisory::emit_wallet_notes_tree(
         &descriptor,
-        args.network == CliNetwork::Mainnet,
+        args.network != CliNetwork::Mainnet,
+        crate::wallet_notes::Verb::Makes,
         stderr,
     );
 

@@ -30,6 +30,8 @@ Releases under the `tech-manual-vX.Y.Z` tag namespace are documented inline belo
   key on the mk1 and md1 cards it gives the private key of the whole account.
 - **The Recovery line of `bundle --md1-form=template` names the key cards (mk1) of every cosigner.** That md1 holds no
   keys, so a threshold of seeds is not enough to rebuild the wallet. The line of the default form is unchanged.
+- `bundle`, `export-wallet`, `build-descriptor`, `import-wallet`, `restore` and `verify-bundle` say what each `after(n)` of a wallet means, and that a hash path opens only with a secret of exactly 32 bytes.
+- What `mnemonic` prints about a secret typed on the command line: how to take the command out of the shell's history by hand. The old steps left a copy behind on some systems.
 - Manuals: the ms1 plate alone is the money; type your own phrase at the prompt, never in a `printf` line; `ms repair`
   fills in up to eight characters that you mark with `?`, also in a share; which losses a 2-of-3 survives; an account's
   public key and one private key below it are the whole account; `convert` from entropy to BIP-38 reads `--passphrase`.

@@ -402,6 +402,7 @@ fn out_conflict(
         text.push('\n');
         text.push_str(&crate::argv_shape::purge_block(
             &crate::argv_shape::process_purge_surface(),
+            !raw.to_ascii_lowercase().starts_with("ms1"),
         ));
     }
     Some(text)

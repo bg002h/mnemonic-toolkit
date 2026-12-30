@@ -77,7 +77,7 @@ const NOT_TX: &str =
     "It was not taken as a transaction or PSBT; the channel below names what reads it.";
 
 /// The block `stderr` must start with: the warning lines, the header, the
-/// channel lines at 8 spaces, a blank line, and the purge block.
+/// channel lines at 8 spaces, a blank line, and the history block.
 fn block(warnings: &[String], channels: &[&str]) -> String {
     let mut s = String::new();
     for w in warnings {
@@ -89,13 +89,20 @@ fn block(warnings: &[String], channels: &[&str]) -> String {
         s.push_str(&format!("        {c}\n"));
     }
     s.push_str(
-        "\n  While a command runs, every user of this machine can read its arguments (`ps`, /proc/$PID/cmdline), and `mnemonic` cannot prevent that. Your shell has ALREADY written the line to its history. If other people have accounts here, treat the secret as seen.\n  TO PURGE WHAT ALREADY LEAKED",
+        "\n  While a command runs, every user of this machine can read its arguments (`ps`, /proc/$PID/cmdline), and `mnemonic` cannot prevent that. Your shell has ALREADY written the line to its history. If other people have accounts here, treat the secret as seen.\n  YOUR SHELL MAY HAVE KEPT THIS COMMAND",
     );
     s
 }
 
-fn purge_blocks(stderr: &str) -> usize {
-    stderr.matches("TO PURGE WHAT ALREADY LEAKED").count()
+fn history_blocks(stderr: &str) -> usize {
+    stderr
+        .matches("YOUR SHELL MAY HAVE KEPT THIS COMMAND")
+        .count()
+}
+
+/// The history block for `words` on this system, one line each, at `indent`.
+fn history(words: &str, indent: &str) -> String {
+    crate::history_text::text(words, std::env::consts::OS).join(&format!("\n{indent}"))
 }
 
 /// No 16-symbol window of `material` (letters and digits, lowercased) in
@@ -129,12 +136,9 @@ fn r_tk1() {
         "{err}"
     );
     assert!(!err.contains("secret material on argv"), "{err}");
-    assert_eq!(purge_blocks(&err), 1, "{err}");
-    // The purge recipe names the verb the holder typed (s2 M-3).
-    assert!(
-        err.contains("\\bmnemonic[^[:alnum:]_./-][^[:alnum:]_./-]*inspect\\b"),
-        "{err}"
-    );
+    assert_eq!(history_blocks(&err), 1, "{err}");
+    // The history block names the verb the holder typed (s2 M-3).
+    assert!(err.contains(&history("mnemonic inspect", "  ")), "{err}");
     assert!(!leaks(S, &err) && !leaks(S, &out), "{err}");
 }
 
@@ -280,7 +284,7 @@ fn r_tk7() {
     );
     assert!(err.starts_with(&head), "{err}");
     assert!(!err.contains("argument 2 on ARGV"), "{err}");
-    assert_eq!(purge_blocks(&err), 1, "{err}");
+    assert_eq!(history_blocks(&err), 1, "{err}");
     assert!(!leaks(S, &err) && !err.contains("abandon"), "{err}");
 }
 
@@ -308,7 +312,7 @@ fn r_tk9() {
     let want: Vec<String> = (0..6).map(|i| w_b(2 + i, 87, MT1_TAKEN)).collect();
     assert!(err.starts_with(&block(&want, &[REPAIR_MT1_LINE])), "{err}");
     assert_eq!(out.lines().count(), 6, "{out}");
-    assert_eq!(purge_blocks(&err), 1, "{err}");
+    assert_eq!(history_blocks(&err), 1, "{err}");
     assert!(!leaks(&set[0], &err), "{err}");
 }
 
@@ -349,7 +353,7 @@ fn r_tk11() {
         "{err}"
     );
     assert!(!err.contains("hint:"), "{err}");
-    assert_eq!(purge_blocks(&err), 1, "{err}");
+    assert_eq!(history_blocks(&err), 1, "{err}");
     assert!(!leaks(S, &err), "{err}");
 }
 
@@ -401,7 +405,7 @@ fn r_tk14_restore_from_ms1_is_taken() {
         "{err}"
     );
     assert!(!err.contains("which takes no ms1 card"), "{err}");
-    assert_eq!(purge_blocks(&err), 1, "{err}");
+    assert_eq!(history_blocks(&err), 1, "{err}");
     assert!(!leaks(S, &err) && !leaks(S, &out), "{err}");
 }
 
@@ -463,4 +467,112 @@ fn r_tk16_restore_output_value_is_not_taken() {
         err.starts_with(&block(&[w_s(9, 50, false)], &[FROM_MS1_LINE])),
         "{err}"
     );
+}
+
+/// The history block is that of `tests/history_text`, word for word, wherever it is printed: in
+/// a warning two blanks in, in a refusal six. No step of it edits or clears a history by itself.
+#[test]
+fn the_history_text_is_word_for_word_in_warnings_and_refusals() {
+    let set = mt1_set();
+    let elided = format!("mtq{}", &set[0][3..]);
+    let phrase = format!("phrase={PHRASE}");
+    let broken = format!("{S}\n{S}");
+    for (args, words, indent) in [
+        (vec!["inspect", "--ms1", S], "mnemonic inspect", "  "),
+        (vec!["repair", "--in", S], "mnemonic repair", "  "),
+        (vec!["inspect", &elided], "mnemonic inspect", "  "),
+        (vec![S], "mnemonic", "  "),
+        (
+            vec!["convert", "--from", &phrase, "--to", "xpub"],
+            "mnemonic",
+            "      ",
+        ),
+        (vec!["inspect", &broken], "mnemonic inspect", "  "),
+    ] {
+        let (_, _, err) = run(&args, "");
+        let block = format!("\n{indent}{}\n", history(words, indent));
+        assert_eq!(err.matches(&block).count(), 1, "{words}: {err}");
+        for old in [
+            "sed -i",
+            "clear-session",
+            "history -c",
+            "history -d",
+            "fc -",
+            "TO PURGE",
+            "Then look at your history",
+        ] {
+            assert!(!err.contains(old), "{old}: {err}");
+        }
+        assert_eq!(history_blocks(&err), 1, "{err}");
+        let line = "A line break was typed inside an argument of that command, so bash and zsh \
+                    keep it on more than one line: delete every one of them.";
+        let want = usize::from(args.iter().any(|a| a.contains('\n')));
+        assert_eq!(err.matches(line).count(), want, "{err}");
+    }
+}
+
+/// A new transaction does not undo one that was typed: the history block of an
+/// mt1 string or a transaction says so, once, and that of a seed does not. So
+/// does a refusal of a call that holds one.
+#[test]
+fn a_typed_transaction_is_not_undone_by_a_new_one() {
+    const ALONE: &str = "For a transaction or an mt1 string, a new one alone does not help: \
+                         whoever has a copy can send the old one until one of its coins is spent \
+                         in another transaction.";
+    let set = mt1_set();
+    let elided = format!("mtq{}", &set[0][3..]);
+    let hex = raw_hex();
+    let mut repair = vec!["repair", "--mt1"];
+    repair.extend(set.iter().map(String::as_str));
+    for (args, words) in [
+        (repair, "mnemonic repair"),
+        (vec!["inspect", &set[0]], "mnemonic inspect"),
+        (vec!["inspect", &elided], "mnemonic inspect"),
+        (vec!["decode-address", &hex], "mnemonic decode-address"),
+    ] {
+        let (_, _, err) = run(&args, "");
+        let block = format!("\n  {}\n  {ALONE}\n", history(words, "  "));
+        assert_eq!(err.matches(&block).count(), 1, "{words}: {err}");
+        assert_eq!(err.matches(ALONE).count(), 1, "{words}: {err}");
+    }
+    for args in [["inspect", "--ms1", S], ["repair", "--ms1", S]] {
+        let (_, _, err) = run(&args, "");
+        assert_eq!(history_blocks(&err), 1, "{err}");
+        assert!(!err.contains(ALONE), "{err}");
+    }
+
+    // A `--out` that is the `--in` file and reads as an ms1 card: no line.
+    let dir = tempfile::tempdir().unwrap();
+    let file = dir.path().join("in.txt");
+    std::fs::write(&file, set.join("\n")).unwrap();
+    std::fs::hard_link(&file, dir.path().join(S)).unwrap();
+    let o = Command::cargo_bin("mnemonic")
+        .unwrap()
+        .args(["repair", "--mt1", "--in", "in.txt", "--out", S])
+        .current_dir(dir.path())
+        .output()
+        .unwrap();
+    let err = String::from_utf8_lossy(&o.stderr);
+    assert_eq!(o.status.code(), Some(8), "{err}");
+    assert!(err.contains("is the --in file"), "{err}");
+    assert!(history_blocks(&err) >= 1, "{err}");
+    assert!(!err.contains(ALONE), "{err}");
+
+    // A refused call: the refusal's own block has the line, six blanks in, when
+    // an mt1 string or a transaction stands on the same command line.
+    let phrase = format!("phrase={PHRASE}");
+    let block = format!("\n      {}\n      {ALONE}\n", history("mnemonic", "      "));
+    let convert = ["convert", "--from", &phrase, "--to"];
+    for args in [
+        [&convert[..], &["xpub", &set[0]]].concat(),
+        [&convert[..], &[&hex]].concat(),
+        vec!["verify-bundle", "--network", "mainnet", "--ms1", &set[0]],
+    ] {
+        let (code, _, err) = run(&args, "");
+        assert_eq!(code, Some(8), "{err}");
+        assert_eq!(err.matches(&block).count(), 1, "{err}");
+    }
+    let (code, _, err) = run(&[&convert[..], &["xpub"]].concat(), "");
+    assert_eq!(code, Some(8), "{err}");
+    assert!(!err.contains(ALONE), "{err}");
 }

@@ -56,10 +56,11 @@ your shell writes it into its history file. A seed pasted there survives
 long after the command finished.
 
 The refusal names the **class** of what it found and its **position** on
-the command line, never the value or its length, and prints a shell-specific purge recipe for the copy that has
-already leaked into your history. Run every step it gives you: your shell
-holds that entry in *memory*, so editing the history file alone changes
-nothing and the entry is written back when you exit.
+the command line, never the value or its length, and prints what to do about the copy in your shell's history: the
+safe way for a secret that guards real money is a new one, since copies can stay behind that nobody finds. It gives
+one line for bash and zsh and one for fish to take the command out (in fish, answer with the number of the command
+typed twice with two dots, as in `1..1`), and says that this does not prove that the secret is gone. Look for the
+command, never for the secret.
 
 ### The private channels
 
@@ -162,7 +163,7 @@ warning: argument 3 (50 characters) looks like a secret (an ms1 share); it is no
         --ms1 -   (stdin; or --ms1 @env:VAR, or --ms1 --in FILE)
 
   While a command runs, every user of this machine can read its arguments (`ps`, /proc/$PID/cmdline), and `mnemonic` cannot prevent that. Your shell has ALREADY written the line to its history. If other people have accounts here, treat the secret as seen.
-  TO PURGE WHAT ALREADY LEAKED -- ...
+  YOUR SHELL MAY HAVE KEPT THIS COMMAND, WITH THE SECRET, IN ITS HISTORY. ...
 ```
 
 A bearer string (`mt1` or a transaction) reads `looks like a bearer string
@@ -172,15 +173,15 @@ reader that reads it, and `It was not taken as ...; the channel below names
 what reads it.` when it was not (a verb that reads no such card, or a refusal
 before the read, such as a clap error). The warning names only the
 position and the length, never the value, and a call prints the channel
-lines (sorted, one per kind) and **one** purge block. Where no channel
+lines (sorted, one per kind) and **one** history block. Where no channel
 reads the value it says so: ``none on `mnemonic <verb>`; `mt encode --in
 FILE` (or `mt encode < FILE`) reads a signed raw transaction or a finalized
 PSBT``. On `restore` and `verify-nonce` an ms1 card is read only as the `--from ms1=` value: there the line ends `It was taken as ms1 input.`; in any other argument of those verbs it ends `It was not taken as ms1 input; ...`. Both name the channel `--from ms1=-   (stdin; or --from ms1=@env:VAR)`. If the flag-keyed guard then refuses the same call (`8`, for a
 phrase or passphrase on argv), its refusal follows the channel lines and
-carries the call's one purge block.
+carries the call's one history block.
 
 An argument that holds an `ms1` card but is not one (two cards, `share: ms1...`)
-gets the same warning and purge block; the verb then accepts or refuses it
+gets the same warning and history block; the verb then accepts or refuses it
 exactly as it would have without the warning. An argument that holds a BIP-39
 phrase (twelve or more words of one wordlist in a row), where the flag-keyed
 guard did not already judge it, is warned about too: `looks like a secret (a
@@ -193,23 +194,24 @@ An `ms1` card typed unquoted in groups, or a phrase typed unquoted under
 holds a secret and the call is not refused, one warning names the range:
 `warning: arguments 2 through 14 look like a secret (an ms1 share); ...`.
 
-Every warning and the refusal carry this sentence before the purge steps:
+Every warning and the refusal carry this sentence before the history block:
 
 ```text
   While a command runs, every user of this machine can read its arguments (`ps`, /proc/$PID/cmdline), and `mnemonic` cannot prevent that. Your shell has ALREADY written the line to its history. If other people have accounts here, treat the secret as seen.
 ```
 
-After the purge steps they say to look at your history and see that the entry
-is gone, without typing the secret to search for it. Where the steps name a
-verb, the text adds that `mnemonic` in place of the printed pattern removes every
-line that names `mnemonic`. The pattern reaches a command that was typed with
-several blanks, with quotes, or by its full path.
+The history block says that for a secret that guards real money the safe way is
+a new one, gives the line for bash and zsh and the line for fish that take the
+command out (on macOS, one more line names the copies that Terminal keeps), and
+says that this does not prove that the secret is gone. The line for fish names
+`mnemonic <verb>` in a warning about a known verb, and `mnemonic` alone in the
+refusal.
 
-When an argument of the call holds a line break, this line precedes the purge
+When an argument of the call holds a line break, this line precedes the history
 block, in the warning and in the refusal:
 
 ```text
-  A line break was typed inside an argument of that command: bash and zsh keep such an entry on more than one history line, and the `sed` in the purge steps removes only the line that names the command. In those steps, in place of the `sed`, open the file "$HISTFILE" in an editor, delete every line of that entry, and save.
+  A line break was typed inside an argument of that command, so bash and zsh keep it on more than one line: delete every one of them.
 ```
 
 A value with **no `=`** on `--from`, `--slot` or `seed-xor combine --share`
@@ -412,22 +414,44 @@ cosigners' seeds are in different languages, give each seed as its `ms1` card
 and leave `--language` out: `mnemonic convert --from phrase=- --to ms1
 --language japanese` makes a card that names its language.
 
-### An absolute timelock that has passed {#past-timelock}
+### What an absolute timelock means {#past-timelock}
 
-`bundle --descriptor` and `export-wallet --descriptor` warn when a spend path
-waits for a date, `after(N)`, that is already past:
+`bundle`, `export-wallet`, `build-descriptor`, `import-wallet`, `restore` and
+`verify-bundle` print one line on stderr for each different `after(N)` of a
+wallet, smallest first:
+
+- Below 500,000,000, `N` is a block height: not a date and not `N` blocks from
+  now. The line gives about the month in which Bitcoin mainnet reaches it (the
+  year, when that is more than 30 years away).
+- From 500,000,000 on, `N` is a Unix time, and the line gives its date and time
+  (UTC).
+- A lock more than 30 years away is a warning: until then nobody can use a spend
+  path that needs it.
+- A lock that is past, by this computer's clock, is a warning where the wallet
+  is made (`bundle`, `export-wallet`, `build-descriptor`) and a note where it is
+  shown, checked or restored (`import-wallet`, `restore`, `verify-bundle`):
 
 ```text
-warning: after(1700000000) is already past, by this computer's clock: it holds
-nobody back. Where a spend path has no other wait, its keys can spend from the
-first coin on. If it should wait, use a Unix time that is still ahead.
+warning: after(1700000000) is the Unix time 1700000000: 14 November 2023,
+22:13 UTC. That is already past, by this computer's clock: it holds nobody back.
+Where a spend path has no other wait, its keys can spend from the first coin on.
+If it should wait, use a Unix time that is still ahead. But a wallet that
+already holds coins keeps its number: with another number it is another wallet,
+with other addresses.
 ```
 
+- When the command was told a test network, a block height has no date and is
+  not called past: each test network counts its own blocks.
+
 The wallet is written all the same: a wallet that is in use keeps its backup.
-In a new wallet, look at the date again: without another wait, such as
-`older(N)`, that path is open today. A block
-height is judged on mainnet only, and only when the computer's clock leaves
-no doubt.
+Only `build-descriptor --scheme decaying-multisig` refuses an `--after` that is
+past. It judges a height by mainnet, on a test network too: there, use `--spec`.
+
+A wallet with a `sha256`, `hash256`, `ripemd160` or `hash160` path gets one
+more line. Such a path opens only with a secret of exactly 32 bytes, and
+`mnemonic` sees only the hash, so it cannot check what was hashed. The hash of a
+passphrase typed as text gives a path that nobody can ever spend.
+[`ms hashlock`](#ms-hashlock) makes a secret of the right length, and its hash.
 
 ### Unrestorable descriptor shapes {#unrestorable-shapes}
 
@@ -1389,7 +1413,7 @@ descriptor string itself. The toolkit handles this two ways:
 #### Example: 3-key time-locked inheritance wallet
 
 This descriptor expresses an inheritance flow: `@0` can spend
-unconditionally after Bitcoin block 12,000,000; `@1` can spend after
+unconditionally after Bitcoin block 1,200,000; `@1` can spend after
 a 4032-block relative timelock; `@2` after 32,768 blocks. Cosigners
 `@0`, `@1`, `@2` each derive at the BIP-48 default
 `m/48'/0'/0'/2'` from their respective BIP-39 phrases.
@@ -1406,7 +1430,7 @@ The miniscript body is single-line; using a shell variable keeps the
 recipe readable while preserving that constraint:
 
 ```sh
-DESC='wsh(andor(pkh(@0/<0;1>/*),after(12000000),or_i(and_v(v:pkh(@1/<0;1>/*),older(4032)),and_v(v:pkh(@2/<0;1>/*),older(32768)))))'
+DESC='wsh(andor(pkh(@0/<0;1>/*),after(1200000),or_i(and_v(v:pkh(@1/<0;1>/*),older(4032)),and_v(v:pkh(@2/<0;1>/*),older(32768)))))'
 ```
 
 ##### Default text-form output
@@ -1448,8 +1472,8 @@ here, because the cards record a path the command did not give (see
 [Exit status](#mnemonic-bundle-exit-status)); the cards on stdout are
 the same either way:
 
-```{.text include="41-bundle-inheritance-cards.err" lines="1-12"}
-PLACEHOLDER — generated from transcripts/41-bundle-inheritance-cards.err lines 1-12 at build
+```{.text include="41-bundle-inheritance-cards.err" lines="1-17"}
+PLACEHOLDER — generated from transcripts/41-bundle-inheritance-cards.err lines 1-17 at build
 ```
 
 The engraving-card block on stderr is a wallet-level summary the user
@@ -1466,7 +1490,7 @@ the only child of `wsh`, `sh` or `sh(wsh)` is `multi`, `sortedmulti`,
 `multi_a`, `sortedmulti_a`, or a `thresh` whose children are all
 `pk`/`pkh` keys with only `s:`/`a:` wrappers, or when that operator is
 the only leaf of a `tr` whose internal key is the NUMS point. A
-single-key bundle prints neither line. The `abd03` / `abd0` short tags
+single-key bundle prints neither line. The `e35c1` / `5521` short tags
 are chunk-set-id hex prefixes for the corresponding cards, useful when
 matching a recovered card-set back to its bundle.
 
@@ -1581,8 +1605,8 @@ mnemonic verify-bundle --network mainnet --account 0 \
 The preceding `bundle` and `verify-bundle` commands emit stderr
 disclosures alongside the JSON / stdout. From `bundle`:
 
-```{.text include="41-inheritance.out" lines="1-4"}
-PLACEHOLDER — generated from transcripts/41-inheritance.out lines 1-4 at build
+```{.text include="41-inheritance.out" lines="1-7"}
+PLACEHOLDER — generated from transcripts/41-inheritance.out lines 1-7 at build
 ```
 
 The first warning is the default-origin warning firing on this
@@ -1600,8 +1624,8 @@ would be REFUSED before the command line was parsed.
 
 Expected output (one block per cosigner; final `result: ok`):
 
-```{.text include="41-inheritance.out" lines="5-31"}
-PLACEHOLDER — generated from transcripts/41-inheritance.out lines 5-31 at build
+```{.text include="41-inheritance.out" lines="8-35"}
+PLACEHOLDER — generated from transcripts/41-inheritance.out lines 8-35 at build
 ```
 
 Per SPEC §5.8 emission rule (v0.21.0+), descriptor mode populates
@@ -1629,7 +1653,7 @@ tracks the next-step refactor opportunity).
 
 ```sh
 mnemonic bundle --network mainnet \
-  --descriptor 'tr(NUMS, and_v(v:pk(@0/*), after(12000000)))' \
+  --descriptor 'tr(NUMS, and_v(v:pk(@0/*), after(1200000)))' \
   --language english \
   --slot '@0.phrase=…' \
   --slot '@0.path=m/…'
@@ -5096,7 +5120,7 @@ verb reads such a value (an `ms1` as an ms1 input; an `mt1` string or prefix
 on `repair`, as a line of the one mt1 set), the verb's normal output and exit
 code stand, and stderr leads with one warning per such argument, naming only
 its position and length, then the private channel for each kind, then one
-purge block (see [Secret material on argv](#argv-refusal)). Every argument is
+history block (see [Secret material on argv](#argv-refusal)). Every argument is
 judged: a positional, a flag's value (`--from xpub=…`, `--slot @0.xpub=…` and
 the other public values included, on each `=`-separated part) and a dash-led
 argument that names no flag (`-mt1…`). On `repair`, `inspect`,
@@ -5104,8 +5128,8 @@ argument that names no flag (`-mt1…`). On `repair`, `inspect`,
 prefix of any length is warned the same way. The override
 `--allow-argv-secret` changes nothing for these. A positional with no
 recognised HRP is refused (`2`) by position and length, never echoed; when
-it could be an elided `mt1` chunk the refusal adds a hint and the purge
-recipe. If the unquoted groups of one grouped `mt1` string arrive as several
+it could be an elided `mt1` chunk the refusal adds a hint and the history
+block. If the unquoted groups of one grouped `mt1` string arrive as several
 positionals, the reader's parse error stands and one line follows it: *if
 these are groups of one string, quote them as one argument: `mnemonic repair
 '<group> <group> …'`* (the angle-bracket words and the `…` are literal).
@@ -5542,7 +5566,7 @@ consumed natively per the unchanged Mk1 branch).
 | The same, stdout a terminal | `warning: stdout carries private key material (can spend) — it is on this screen and in the terminal's scrollback: clear both when done` |
 | `--ms1 --out FILE`, file written | `repair: wrote the private file. Corrected symbols: <n>`; stdout carries no report and no `ms1`, `--json` only public fields, and no private-key advisory fires |
 | Repair fired and emitted ≥ 1 correction | `repair: applied K correction(s) across J chunk(s)` |
-| An `ms1` positional or an inline `--ms1 <value>` (used as given, never refused; see [argv refusal](#argv-refusal)) | `warning: argument N (L characters) looks like a secret (an ms1 share); it is now in your shell history. It was taken as ms1 input.`, then the channel line (`--ms1 -`) and one purge block (per occurrence, in argument order; fires for `--ms1` even under `--max-indel` relaxation, where the corrupted value no longer HRP-classifies) |
+| An `ms1` positional or an inline `--ms1 <value>` (used as given, never refused; see [argv refusal](#argv-refusal)) | `warning: argument N (L characters) looks like a secret (an ms1 share); it is now in your shell history. It was taken as ms1 input.`, then the channel line (`--ms1 -`) and one history block (per occurrence, in argument order; fires for `--ms1` even under `--max-indel` relaxation, where the corrupted value no longer HRP-classifies) |
 
 ### Recovering an incorrect-length card (`--max-indel`) {#mnemonic-repair-max-indel}
 
@@ -5785,7 +5809,7 @@ mnemonic inspect [--ms1 <MS1>] [--mk1 <MK1> [--mk1 <MK1>...]] [--md1 <MD1> [--md
 `ms1` card is read as given, with a warning; an `mt1` string, or an `mt1`
 prefix of any length, gets the bearer warning (it is not an input of this
 verb, exit 2); each warning names only the position and length. A positional with no recognised HRP is refused (exit 2)
-without being echoed, with a hint and a purge recipe when it could be an
+without being echoed, with a hint and the history block when it could be an
 elided `mt1` chunk. A `--md1`/`--mk1` value with the wrong HRP names that
 HRP only when it is a known one.
 
@@ -5867,7 +5891,7 @@ the full per-error taxonomy.
 | Trigger | Stderr advisory |
 |---|---|
 | Any `ms1` inspection (regardless of `--reveal-secret`) | `warning: stdout carries private key material (can spend) …` |
-| An `ms1` positional or an inline `--ms1 <value>` (used as given, never refused; see [argv refusal](#argv-refusal)) | `warning: argument N (L characters) looks like a secret (an ms1 share); it is now in your shell history. It was taken as ms1 input.`, then the channel line (`--ms1 -`) and one purge block (per occurrence, in argument order) |
+| An `ms1` positional or an inline `--ms1 <value>` (used as given, never refused; see [argv refusal](#argv-refusal)) | `warning: argument N (L characters) looks like a secret (an ms1 share); it is now in your shell history. It was taken as ms1 input.`, then the channel line (`--ms1 -`) and one history block (per occurrence, in argument order) |
 
 Card intake is case-tolerant (v0.53.3 routing; `ms1` end-to-end since v0.53.5):
 all-uppercase cards — the BIP-173 QR alphanumeric form — are routed to the
@@ -6018,7 +6042,7 @@ demotion](#mnemonic-repair-ms1-substitution-demotion).
 | Trigger | Stderr advisory |
 |---|---|
 | Inline `--phrase <v>` **with `--allow-argv-secret`** (without it: refused at exit 8 before parsing) | `warning: secret material on argv (--phrase) — pipe via --phrase-stdin to avoid /proc/$PID/cmdline exposure` |
-| Inline `--ms1 <v>` (used as given, never refused) | `warning: argument N (L characters) looks like a secret (an ms1 share); ...`, the channel line `--ms1-stdin`, then one purge block |
+| Inline `--ms1 <v>` (used as given, never refused) | `warning: argument N (L characters) looks like a secret (an ms1 share); ...`, the channel line `--ms1-stdin`, then one history block |
 | Literal `--passphrase <v>` (not `-`, not `@env:VAR`) **with `--allow-argv-secret`** (without it: refused at exit 8 before parsing) | `warning: secret material on argv (--passphrase) — read it privately with --passphrase - or --passphrase-stdin (stdin), or --passphrase @env:VAR (environment variable)` |
 
 #### Candidate path set
@@ -6447,7 +6471,7 @@ substitution-correction demotion](#mnemonic-repair-ms1-substitution-demotion).
 | Trigger | Stderr advisory |
 |---|---|
 | Inline `--phrase <v>` **with `--allow-argv-secret`** (without it: refused at exit 8 before parsing) | `warning: secret material on argv (--phrase) — pipe via --phrase-stdin to avoid /proc/$PID/cmdline exposure` |
-| Inline `--ms1 <v>` (used as given, never refused) | `warning: argument N (L characters) looks like a secret (an ms1 share); ...`, the channel line `--ms1-stdin`, then one purge block |
+| Inline `--ms1 <v>` (used as given, never refused) | `warning: argument N (L characters) looks like a secret (an ms1 share); ...`, the channel line `--ms1-stdin`, then one history block |
 | Literal `--passphrase <v>` (not `-`, not `@env:VAR`) **with `--allow-argv-secret`** (without it: refused at exit 8 before parsing) | `warning: secret material on argv (--passphrase) — read it privately with --passphrase - or --passphrase-stdin (stdin), or --passphrase @env:VAR (environment variable)` |
 | Every invocation (before search starts) | `note: passphrase verification searches the standard BIP-44/49/84/86, BIP-48 and BIP-87 paths over the account range plus m/45' once; if the wallet uses a non-standard path, supply --add-path or use \`xpub-search path-of-xpub\` to find the path first.` |
 
@@ -6892,8 +6916,8 @@ mnemonic build-descriptor --spec policy.json --format descriptor
 | `--final-key <FINAL_KEY>` | last-resort key (`decaying-multisig` tier 3) |
 | `--older <OLDER>` | relative timelock in blocks, `1..=65535`, gating the recovery path. In a `decaying-multisig` every path waits: also the first quorum can spend a coin only this many blocks after it came in, and before that nobody can |
 | `--recovery-older <RECOVERY_OLDER>` | `decaying-multisig` tier-2 relative timelock in blocks, `1..=65535`; must be **greater than** `--older` (tiers must unlock progressively later) |
-| `--after <AFTER>` | `decaying-multisig` tier-3 absolute locktime (block height, or unix time past the BIP-65 threshold). One that is already past by this computer's clock is refused (exit 2): the tier would be open at once. For a height the clock gives a lower bound, so a height some weeks behind the chain's tip can still pass: look the current height up |
-| `--hash <HASH>` | SHA-256 digest (64 hex chars) for `hashlock-gated` |
+| `--after <AFTER>` | `decaying-multisig` tier-3 absolute locktime (block height, or unix time past the BIP-65 threshold). It is the moment the lock opens, not a number of blocks to wait. One that is already past by this computer's clock is refused (exit 2): the tier would be open at once. For a height the clock gives a lower bound, so a height some weeks behind the chain's tip can still pass: look the current height up |
+| `--hash <HASH>` | SHA-256 digest (64 hex chars) for `hashlock-gated`: the hash of a secret of exactly 32 bytes (`ms hashlock` makes one) |
 | `--emit-spec` | print the lowered + gate-validated node-tree spec JSON instead of building — review it, edit it, feed it back via `--spec`. Conflicts with `--format` / `--json`; `--network` is accepted and checked against the keys. The gate still runs: an invalid preset emits diagnostics, never a spec |
 | `--allow <ALLOW>` | reviewed opt-out of ONE funds-safety sanity rule per occurrence (repeatable): `malleable`, `mixed-timelock`, `repeated-keys`, `resource-limit`, `sigless-branch`. Never silent — see "Reviewed sanity opt-out" below |
 | `--no-auto-repair` | (global) no-op for this subcommand (there is no card decode to repair); accepted for global-flag uniformity |

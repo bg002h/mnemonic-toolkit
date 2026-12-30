@@ -249,10 +249,16 @@ pub fn run() -> ExitCode {
     );
     if let argv_guard::Verdict::Refuse(findings) = verdict {
         argv_shape::flush_warnings(false, false);
+        let bearer = argv[1..].iter().any(|a| {
+            matches!(
+                mt_cli::argv::argv_carrier(mt_cli::argv::split_flag_value(a).1),
+                Some(mt_cli::argv::Carrier::Mt1 | mt_cli::argv::Carrier::Transaction)
+            )
+        });
         let _ = writeln!(
             io::stderr(),
             "mnemonic: {}",
-            argv_guard::refusal_message(&findings)
+            argv_guard::refusal_message(&findings, bearer)
         );
         return ExitCode::from(argv_guard::EXIT_REFUSED);
     }
@@ -703,10 +709,10 @@ fn clap_error_text(e: &clap::Error, argv: &[String]) -> Option<String> {
         // One purge block per call: the warnings' flush may have printed it.
         if !argv_shape::purge_printed() {
             text.push('\n');
-            text.push_str(&argv_shape::purge_block(&argv_shape::purge_surface(
-                argv,
-                &Cli::command(),
-            )));
+            text.push_str(&argv_shape::purge_block(
+                &argv_shape::purge_surface(argv, &Cli::command()),
+                true,
+            ));
         }
     }
     text.push_str("\nFor more information, try '--help'.\n");

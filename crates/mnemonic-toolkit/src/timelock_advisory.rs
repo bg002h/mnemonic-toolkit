@@ -64,71 +64,46 @@ pub fn older_consensus_masked(n: u32) -> Option<TimelockMaskConsequence> {
     }
 }
 
-/// A mainnet block that is certainly past, and its header's time. The height
-/// floor of [`absolute_locktime_is_past`] counts from here.
-const PAST_BLOCK: (u64, u64) = (900_000, 1_749_188_499);
+pub use crate::wallet_notes::{absolute_locktime_is_past, clock_now};
+use crate::wallet_notes::{after_line, hash_line, Verb};
 
-/// A Unix time that is certainly past (June 2025).
-const PAST_TIME: u64 = 1_750_000_000;
-
-/// Slower than blocks come (one in about 600 seconds), so that the height
-/// counted with it stays below the real one and a height still ahead is not
-/// refused.
-const SLOW_BLOCK_SECONDS: u64 = 612;
-
-/// Whether an `after(n)` value (BIP 65: a height below 500,000,000, else a Unix
-/// time) is past at `now`, the clock's Unix time. The decaying-multisig
-/// D-decay-abs check (`design/BRAINSTORM_cycle6_timelock_decay.md` §4.2) asks
-/// this. The floor moves with the clock, so it does not go stale between
-/// releases; a clock set back never brings it below the fixed values above.
-/// A height within some weeks behind the chain's tip can still pass.
-pub fn absolute_locktime_is_past(after: u32, now: u64) -> bool {
-    let after = u64::from(after);
-    if after < 500_000_000 {
-        let (height, time) = PAST_BLOCK;
-        after < height + now.saturating_sub(time) / SLOW_BLOCK_SECONDS
-    } else {
-        after < now.max(PAST_TIME)
-    }
+/// What a wallet holds that [`warn_past`] has a line for.
+#[derive(Default)]
+struct Noted {
+    /// Each `after(n)` once, smallest first.
+    after: BTreeSet<u32>,
+    /// Whether there is a hash path.
+    hash: bool,
 }
 
-/// This computer's clock, as Unix time (0 when it stands before 1970).
-pub fn clock_now() -> u64 {
-    std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map_or(0, |d| d.as_secs())
-}
-
-/// Say once for each `after(n)` of a wallet that is about to be made that it is
-/// past already ([`absolute_locktime_is_past`]). A height is judged on mainnet
-/// only: the floor is a height of that chain.
-fn warn_past<E: Write>(after: BTreeSet<u32>, mainnet: bool, stderr: &mut E) {
+/// Say what each `after(n)` of a wallet means, and then, if it has a hash path,
+/// what the secret behind it must be. `test_network` is true when the command
+/// was told a network other than mainnet.
+fn warn_past<E: Write>(noted: Noted, test_network: bool, verb: Verb, stderr: &mut E) {
     let now = clock_now();
-    for n in after {
-        let is_height = n < 500_000_000;
-        if (is_height && !mainnet) || !absolute_locktime_is_past(n, now) {
-            continue;
-        }
-        let kind = if is_height {
-            "block height"
-        } else {
-            "Unix time"
-        };
-        let _ = writeln!(
-            stderr,
-            "warning: after({n}) is already past, by this computer's clock: it holds nobody back. \
-             Where a spend path has no other wait, its keys can spend from the first coin on. If \
-             it should wait, use a {kind} that is still ahead."
-        );
+    for n in noted.after {
+        let _ = writeln!(stderr, "{}", after_line(n, test_network, verb, now));
+    }
+    if noted.hash {
+        let _ = writeln!(stderr, "{}", hash_line("mnemonic", verb));
     }
 }
 
 /// [`warn_past`] for a policy as an md1 tree.
-pub fn warn_past_dates_tree<E: Write>(d: &md_codec::Descriptor, mainnet: bool, stderr: &mut E) {
-    fn walk(node: &Node, out: &mut BTreeSet<u32>) {
+pub fn emit_wallet_notes_tree<E: Write>(
+    d: &md_codec::Descriptor,
+    test_network: bool,
+    verb: Verb,
+    stderr: &mut E,
+) {
+    fn walk(node: &Node, out: &mut Noted) {
+        out.hash |= matches!(
+            node.tag,
+            Tag::Sha256 | Tag::Hash256 | Tag::Hash160 | Tag::Ripemd160
+        );
         match &node.body {
             Body::Timelock(n) if node.tag == Tag::After => {
-                out.insert(*n);
+                out.after.insert(*n);
             }
             Body::Children(c) | Body::Variable { children: c, .. } => {
                 c.iter().for_each(|c| walk(c, out));
@@ -137,37 +112,46 @@ pub fn warn_past_dates_tree<E: Write>(d: &md_codec::Descriptor, mainnet: bool, s
             _ => {}
         }
     }
-    let mut after = BTreeSet::new();
-    walk(&d.tree, &mut after);
-    warn_past(after, mainnet, stderr);
+    let mut noted = Noted::default();
+    walk(&d.tree, &mut noted);
+    warn_past(noted, test_network, verb, stderr);
 }
 
 /// [`warn_past`] for a parsed descriptor.
-pub fn warn_past_dates_descriptor<Pk: MiniscriptKey, E: Write>(
+pub fn emit_wallet_notes_descriptor<Pk: MiniscriptKey, E: Write>(
     d: &Descriptor<Pk>,
-    mainnet: bool,
+    test_network: bool,
+    verb: Verb,
     stderr: &mut E,
 ) {
-    fn walk<Pk: MiniscriptKey, C: ScriptContext>(ms: &Miniscript<Pk, C>, out: &mut BTreeSet<u32>) {
-        out.extend(ms.iter().filter_map(|node| match &node.node {
-            Terminal::After(lock) => Some(lock.to_consensus_u32()),
-            _ => None,
-        }));
+    fn walk<Pk: MiniscriptKey, C: ScriptContext>(ms: &Miniscript<Pk, C>, out: &mut Noted) {
+        for node in ms.iter() {
+            match &node.node {
+                Terminal::After(lock) => {
+                    out.after.insert(lock.to_consensus_u32());
+                }
+                Terminal::Sha256(_)
+                | Terminal::Hash256(_)
+                | Terminal::Hash160(_)
+                | Terminal::Ripemd160(_) => out.hash = true,
+                _ => {}
+            }
+        }
     }
-    let mut after = BTreeSet::new();
+    let mut noted = Noted::default();
     match d {
-        Descriptor::Wsh(wsh) => walk(wsh.as_inner(), &mut after),
+        Descriptor::Wsh(wsh) => walk(wsh.as_inner(), &mut noted),
         Descriptor::Sh(sh) => match sh.as_inner() {
-            ShInner::Wsh(wsh) => walk(wsh.as_inner(), &mut after),
-            ShInner::Ms(ms) => walk(ms, &mut after),
+            ShInner::Wsh(wsh) => walk(wsh.as_inner(), &mut noted),
+            ShInner::Ms(ms) => walk(ms, &mut noted),
             ShInner::Wpkh(_) => {}
         },
         Descriptor::Tr(tr) => tr
             .leaves()
-            .for_each(|leaf| walk(leaf.miniscript(), &mut after)),
+            .for_each(|leaf| walk(leaf.miniscript(), &mut noted)),
         _ => {}
     }
-    warn_past(after, mainnet, stderr);
+    warn_past(noted, test_network, verb, stderr);
 }
 
 /// The words of the SeedHammer and of `md`.

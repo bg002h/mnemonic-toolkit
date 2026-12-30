@@ -1,6 +1,6 @@
 //! `mnemonic-argv-two-ms1-no-purge`, `mnemonic-argv-ms1-inside-text-silent`: an argument that
 //! holds an ms1 string, or a BIP-39 phrase, anywhere in it is warned about and gets the history
-//! purge block, on every verb, whatever else the argument holds. Published test words only.
+//! block, on every verb, whatever else the argument holds. Published test words only.
 
 use std::process::{Command, Output, Stdio};
 
@@ -11,22 +11,21 @@ const CARD: &str = "ms10entrsqqqqqqqqqqqqqqqqqqqqqqqqqqqqcj9sxraq34v7f";
 const PHRASE: &str = "abandon abandon abandon abandon abandon abandon abandon abandon abandon \
                       abandon abandon about";
 
-/// The words that open the extra purge line of an argument with a line break.
+/// The words that open the extra line of an argument with a line break.
 const BROKEN: &str = "A line break was typed inside an argument of that command";
 
-/// What every warning says before the purge steps (the sentence approved for ms, with this
-/// tool's name), and after them.
+/// What every warning says before the history block (the sentence approved for ms, with this
+/// tool's name), and the words that open the block.
 const SEEN: &str = "While a command runs, every user of this machine can read its arguments \
                     (`ps`, /proc/$PID/cmdline), and `mnemonic` cannot prevent that. Your shell has \
                     ALREADY written the line to its history. If other people have accounts here, \
                     treat the secret as seen.";
-const LOOK: &str = "Then look at your history and see that the entry is gone; do not type the \
-                    secret to search for it. If it is still there, run the steps again with \
-                    `mnemonic` in place of `";
+const HISTORY: &str = "YOUR SHELL MAY HAVE KEPT THIS COMMAND";
 
-/// What the printed pattern takes between `mnemonic` and the verb: no letter, digit, `_`, `.`, `/`
-/// or `-`, so `mnemonic-inspect` is another command. One form for `sed` and for `sed -E`.
-const BETWEEN: &str = "[^[:alnum:]_./-][^[:alnum:]_./-]*";
+/// The line of the block that names the command for fish.
+fn fish(surface: &str) -> String {
+    format!("history delete --contains \"{surface}\"\n")
+}
 
 const MS1_WARNING: &str = "looks like a secret (an ms1 share); it is now in your shell history.";
 const PHRASE_WARNING: &str =
@@ -63,7 +62,7 @@ fn assert_no_piece(o: &Output, what: &str) {
 }
 
 /// `args` is warned with `warning` about the argument at `position` (`mnemonic` is 0), gets one
-/// purge block naming `surface`, keeps `exit`, and prints nothing on stdout.
+/// history block naming `surface`, keeps `exit`, and prints nothing on stdout.
 fn warned(
     args: &[&str],
     position: usize,
@@ -80,13 +79,9 @@ fn warned(
         token.chars().count()
     );
     assert!(e.contains(&head), "{what}: {e}");
-    let pattern = surface.replace(' ', BETWEEN);
-    let purge = format!("sed -i '/\\b{pattern}\\b/d' \"$HISTFILE\"");
-    assert!(e.contains(&purge), "{what}: {e}");
-    assert_eq!(e.matches("TO PURGE").count(), 1, "{what}: {e}");
+    assert!(e.contains(&fish(surface)), "{what}: {e}");
+    assert_eq!(e.matches(HISTORY).count(), 1, "{what}: {e}");
     assert_eq!(e.matches(SEEN).count(), 1, "{what}: {e}");
-    let look = format!("{LOOK}{pattern}`: that removes every line that names `mnemonic`.\n");
-    assert_eq!(e.matches(&look).count(), 1, "{what}: {e}");
     assert_eq!(
         e.matches(BROKEN).count(),
         usize::from(token.contains('\n')),
@@ -101,7 +96,7 @@ fn warned(
 const JOINERS: [&str; 8] = [" ", ",", "\n", "", ";", " and ", "|", "/"];
 
 #[test]
-fn two_strings_in_one_positional_are_warned_and_purged() {
+fn two_strings_in_one_positional_are_warned_with_the_history_block() {
     for join in JOINERS {
         for (a, b) in [(S1, S2), (CARD, CARD), (S1, CARD)] {
             let t = format!("{a}{join}{b}");
@@ -180,7 +175,7 @@ fn every_verb_warns_a_positional_or_an_inline_value() {
             let o = run(&[verb, t]);
             let e = err(&o);
             assert!(e.contains(warning), "{verb} {:?}: {e}", shape(t));
-            assert_eq!(e.matches("TO PURGE").count(), 1, "{verb}: {e}");
+            assert_eq!(e.matches(HISTORY).count(), 1, "{verb}: {e}");
             assert!(o.status.code() != Some(0), "{verb}");
             assert_no_piece(&o, verb);
         }
@@ -188,14 +183,14 @@ fn every_verb_warns_a_positional_or_an_inline_value() {
         let o = run(&["bundle", &inline]);
         let e = err(&o);
         assert!(e.contains(warning), "{:?}: {e}", shape(&inline));
-        assert_eq!(e.matches("TO PURGE").count(), 1, "{e}");
+        assert_eq!(e.matches(HISTORY).count(), 1, "{e}");
         assert_no_piece(&o, "inline");
     }
     // A public table value that holds one.
     let t = format!("xpub={two}");
     let o = run(&["restore", "--from", &t]);
     assert!(err(&o).contains(MS1_WARNING), "{}", err(&o));
-    assert!(err(&o).contains("TO PURGE"), "{}", err(&o));
+    assert!(err(&o).contains(HISTORY), "{}", err(&o));
     assert_eq!(o.status.code(), Some(2), "{}", err(&o));
 }
 
@@ -215,7 +210,7 @@ fn the_override_is_warned_as_for_a_single_string() {
 
 /// A refusal stays a refusal (exit 8), with the line-break sentence only when a line was broken.
 #[test]
-fn a_refusal_with_a_line_break_says_what_the_sed_cannot_reach() {
+fn a_refusal_with_a_line_break_says_to_delete_every_line() {
     for (join, broken) in [("\n", 1), (" ", 0)] {
         let t = format!("{CARD}{join}{CARD}");
         let phrase = PHRASE.replacen(' ', join, 1);
@@ -227,7 +222,7 @@ fn a_refusal_with_a_line_break_says_what_the_sed_cannot_reach() {
             let o = run(&args);
             let e = err(&o);
             assert_eq!(o.status.code(), Some(8), "{e}");
-            assert_eq!(e.matches("TO PURGE").count(), 1, "{e}");
+            assert_eq!(e.matches(HISTORY).count(), 1, "{e}");
             assert_eq!(e.matches(BROKEN).count(), broken, "{e}");
             assert_no_piece(&o, args[1]);
         }
@@ -326,24 +321,21 @@ fn a_secret_typed_unquoted_is_warned_by_its_range() {
         );
         assert!(e.contains(&want), "{head:?} {range}: {e}");
         assert_eq!(e.matches(SEEN).count(), 1, "{e}");
-        assert_eq!(e.matches("TO PURGE").count(), 1, "{e}");
-        assert!(
-            e.contains(&format!("sed -i '/\\bmnemonic{BETWEEN}{}\\b/d'", head[0])),
-            "{e}"
-        );
+        assert_eq!(e.matches(HISTORY).count(), 1, "{e}");
+        assert!(e.contains(&fish(&format!("mnemonic {}", head[0]))), "{e}");
         assert_eq!(o.status.code(), Some(exit), "{e}");
         assert!(o.stdout.is_empty());
         for piece in ["abandon abandon", "sqqq", "SQQQ", "v34v", "V34V"] {
             assert!(!e.contains(piece), "{e}");
         }
     }
-    // Without the override the unquoted phrase is refused, as before, with one purge block.
+    // Without the override the unquoted phrase is refused, as before, with one history block.
     let mut args = vec!["inspect"];
     args.extend(&phrase);
     let o = run(&args);
     let e = err(&o);
     assert_eq!(o.status.code(), Some(8), "{e}");
-    assert_eq!(e.matches("TO PURGE").count(), 1, "{e}");
+    assert_eq!(e.matches(HISTORY).count(), 1, "{e}");
     assert!(!e.contains("warning: arguments"), "{e}");
     assert_eq!(e.matches(SEEN).count(), 1, "{e}");
 }
@@ -412,39 +404,6 @@ fn a_joined_or_numbered_phrase_is_warned() {
     }
 }
 
-/// The printed pattern, run by `sed` over the ways the command can stand in a history file.
-#[cfg(unix)]
-#[test]
-fn the_pattern_reaches_other_spellings() {
-    let e = err(&run(&["inspect", &format!("{S1} {S2}")]));
-    let from = e.find("sed -i '").unwrap() + "sed -i '".len();
-    let pattern = &e[from..from + e[from..].find('\'').unwrap()];
-    let gone = "mnemonic inspect X\nmnemonic  inspect X\nmnemonic\tinspect X\n\
-                \"mnemonic\" 'inspect' X\n/usr/bin/mnemonic   inspect X\n";
-    let kept = format!(
-        "mnemonic decode X\nmnemonic-inspect X\nmnemonic_inspect X\ncat mnemonic/inspect.txt\n\
-         grep inspect notes.txt\nsed -i '{pattern}' \"$HISTFILE\"\n"
-    );
-    // The recipes of mnemonic-io-lib 0.1.7 call `sed`, those of 0.1.9 `sed -E`.
-    for dialect in [&[][..], &["-E"][..]] {
-        let mut sed = Command::new("sed")
-            .args(dialect)
-            .arg(pattern)
-            .stdin(Stdio::piped())
-            .stdout(Stdio::piped())
-            .spawn()
-            .unwrap();
-        let input = format!("{gone}{kept}");
-        std::io::Write::write_all(&mut sed.stdin.take().unwrap(), input.as_bytes()).unwrap();
-        let out = sed.wait_with_output().unwrap();
-        assert_eq!(
-            String::from_utf8(out.stdout).unwrap(),
-            kept,
-            "{dialect:?} {pattern}"
-        );
-    }
-}
-
 /// A string cut where it suits the person, not in groups of one size.
 #[test]
 fn uneven_pieces_of_a_string_are_warned() {
@@ -453,7 +412,7 @@ fn uneven_pieces_of_a_string_are_warned() {
         e.contains("warning: arguments 2 through 4 look like a secret (an ms1 share)"),
         "{e}"
     );
-    assert_eq!(e.matches("TO PURGE").count(), 1, "{e}");
+    assert_eq!(e.matches(HISTORY).count(), 1, "{e}");
 }
 
 /// One wrong character does not make a card public.
@@ -472,7 +431,7 @@ fn a_damaged_string_is_warned() {
             let e = err(&o);
             let head = format!("({} characters) {MS1_WARNING}", t.chars().count());
             assert!(e.contains(&head), "{e}");
-            assert_eq!(e.matches("TO PURGE").count(), 1, "{e}");
+            assert_eq!(e.matches(HISTORY).count(), 1, "{e}");
             assert_no_piece(&o, "damaged");
         }
         let mut args = vec!["inspect"];
@@ -482,7 +441,7 @@ fn a_damaged_string_is_warned() {
             e.contains("warning: arguments 2 through 14 look like a secret (an ms1 share)"),
             "{e}"
         );
-        assert_eq!(e.matches("TO PURGE").count(), 1, "{e}");
+        assert_eq!(e.matches(HISTORY).count(), 1, "{e}");
     }
     let long_name = format!("ms1-{}", "notes-about-the-old-wallet-".repeat(3));
     let five_wrong = CARD.replace("qqqqq", "bqqqq");

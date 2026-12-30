@@ -244,7 +244,7 @@ fn secmn_tk_unquoted_phrase_window_refused() {
         "stderr: {}",
         r.stderr
     );
-    assert!(r.stderr.contains("TO PURGE WHAT ALREADY LEAKED"));
+    assert!(r.stderr.contains("YOUR SHELL MAY HAVE KEPT THIS COMMAND"));
     assert!(!r.stderr.contains("abandon") && !r.stderr.contains(" about\n"));
 }
 

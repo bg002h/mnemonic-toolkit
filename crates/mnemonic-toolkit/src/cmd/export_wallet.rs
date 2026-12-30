@@ -787,8 +787,12 @@ pub fn run<W: Write, E: Write>(
         check_descriptor_paths(&d, args.path_exact)?;
         let adv = crate::timelock_advisory::older_advisories_descriptor(&d);
         crate::timelock_advisory::emit_advisories(&adv, stderr);
-        let mainnet = args.network == CliNetwork::Mainnet;
-        crate::timelock_advisory::warn_past_dates_descriptor(&d, mainnet, stderr);
+        crate::timelock_advisory::emit_wallet_notes_descriptor(
+            &d,
+            args.network != CliNetwork::Mainnet,
+            crate::wallet_notes::Verb::Makes,
+            stderr,
+        );
         // `--format coldcard-edge` has its own line for it.
         if args.format != CliExportFormat::ColdcardEdge {
             crate::descriptor_builder::allow::warn_internal_key_alone(&d, stderr);
@@ -1243,8 +1247,12 @@ fn run_from_import_json<W: Write, E: Write>(
     // subsequently refuse a taproot envelope.
     let adv = crate::timelock_advisory::older_advisories_descriptor(&parsed_ms);
     crate::timelock_advisory::emit_advisories(&adv, stderr);
-    let mainnet = args.network == CliNetwork::Mainnet;
-    crate::timelock_advisory::warn_past_dates_descriptor(&parsed_ms, mainnet, stderr);
+    crate::timelock_advisory::emit_wallet_notes_descriptor(
+        &parsed_ms,
+        args.network != CliNetwork::Mainnet,
+        crate::wallet_notes::Verb::Makes,
+        stderr,
+    );
 
     // v0.28.7 — Slug 4 Fix-α: refuse taproot envelopes at the single
     // EmitInputs gate. The wallet_import path doesn't surface taproot
