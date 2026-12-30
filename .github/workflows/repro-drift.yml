@@ -79,7 +79,7 @@ jobs:
       git_source_rev: ${{ steps.p.outputs.git_source_rev }}
       git_sources: ${{ steps.p.outputs.git_sources }}
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
       - id: p
         run: |
           set -euo pipefail
@@ -116,7 +116,6 @@ jobs:
       # `docker pull` it by digest. Same permission set as the release `repro`
       # caller in man-pages.yml.
       packages: write
-    secrets: inherit
     with:
       target: x86_64-unknown-linux-musl
       arch: x86_64
