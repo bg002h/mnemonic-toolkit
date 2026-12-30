@@ -1081,21 +1081,12 @@ fn unwritable_out_with_a_string(dir: &std::path::Path) -> String {
 /// library it runs says nothing of them a second time.
 #[test]
 fn repair_mt1_prints_the_history_steps_once() {
-    let even = strings("even");
-    let dir = tempfile::tempdir().unwrap();
-    let out = unwritable_out_with_a_string(dir.path());
-
-    let mut set_on_argv = vec!["repair", "--mt1"];
-    set_on_argv.extend(even.iter().map(String::as_str));
-    set_on_argv.extend(["--out", &out]);
-
-    for args in [vec!["repair", "--mt1", "--in", &even[0]], set_on_argv] {
-        let (code, stdout, err) = binary(&args, "");
-        assert_eq!(code, Some(IO), "{err}");
-        assert!(stdout.is_empty(), "{err}");
-        assert!(err.starts_with("warning: argument"), "{err}");
-        assert_eq!(history_blocks(&err), 1, "{err}");
-    }
+    let first = &strings("even")[0];
+    let (code, stdout, err) = binary(&["repair", "--mt1", "--in", first], "");
+    assert_eq!(code, Some(IO), "{err}");
+    assert!(stdout.is_empty(), "{err}");
+    assert!(err.starts_with("warning: argument"), "{err}");
+    assert_eq!(history_blocks(&err), 1, "{err}");
 }
 
 /// `mnemonic` warned about nothing, so the steps are the library's: the

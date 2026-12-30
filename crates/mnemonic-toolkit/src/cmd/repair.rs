@@ -653,6 +653,10 @@ fn mt1_read_and_repair(
         read_only: crate::out_sink::fd1_not_writable(),
     };
     let mut io = mt_cli::repair::RepairIo::new(&mut stdin, &mut stdout, &mut stderr, facts);
+    // One set of history steps per run: the library prints none after ours.
+    if crate::argv_shape::purge_printed() {
+        mt_cli::repair::set_argv_warned();
+    }
     let outcome = mt_cli::repair::run(req, &mut io);
     if let Some(e) = &outcome.write_error {
         let _ = writeln!(std::io::stderr(), "mnemonic: cannot write the output: {e}");

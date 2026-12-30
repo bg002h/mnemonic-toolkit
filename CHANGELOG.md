@@ -8,6 +8,10 @@ Releases under the `tech-manual-vX.Y.Z` tag namespace are documented inline belo
 
 ## [Unreleased]
 
+- **`mnemonic repair --mt1` checks the signatures against the set number** (mt-codec 0.6.0): the number is taken from the
+  wtxid, not the txid. A set in which a signature was put right into a wrong one is refused, all but 1 time in a million, and so
+  is a mixture of two signings of one payment. Strings that `mt` 0.6.0 and earlier made are refused: make them again with a
+  newer `mt`.
 - **An `md1` card with keys holds the parent fingerprint of each key**, so `restore --md1` gives back the xpubs of the
   signers character for character. Make such cards again: this release does not read those of an earlier one, and an
   earlier release refuses the new ones.
