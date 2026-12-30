@@ -465,12 +465,15 @@ fn run_inner<R: Read, W: Write, E: Write>(
     if args
         .ms1
         .iter()
-        .any(|v| !v.is_empty() && !v.starts_with("@env:"))
+        .any(|v| !v.is_empty() && !crate::env_sentinel::is_private_ref(v))
     {
         secret_in_argv_warning(stderr, "--ms1", "@env:VAR");
     }
     for s in &args.slot {
-        if s.subkey == SlotSubkey::Phrase && !s.value.is_empty() && !s.value.starts_with("@env:") {
+        if s.subkey == SlotSubkey::Phrase
+            && !s.value.is_empty()
+            && !crate::env_sentinel::is_private_ref(&s.value)
+        {
             secret_in_argv_warning(stderr, &format!("--slot @{}.phrase=", s.index), "@env:VAR");
         }
     }
@@ -1785,11 +1788,14 @@ fn parse_select(s: &str) -> Result<SelectDescriptor, ToolkitError> {
 /// v0.26.0 §3 — cheap pre-check for `@env:` sentinels on `import-wallet`'s
 /// secret-bearing flag surfaces (`--ms1`, secret-bearing `--slot`).
 fn needs_env_sentinel_resolution(args: &ImportWalletArgs) -> bool {
-    let ms1 = args.ms1.iter().any(|v| v.starts_with("@env:"));
+    let ms1 = args
+        .ms1
+        .iter()
+        .any(|v| crate::env_sentinel::is_private_ref(v));
     let slot = args
         .slot
         .iter()
-        .any(|s| s.subkey.is_secret_bearing() && s.value.starts_with("@env:"));
+        .any(|s| s.subkey.is_secret_bearing() && crate::env_sentinel::is_private_ref(&s.value));
     ms1 || slot
 }
 

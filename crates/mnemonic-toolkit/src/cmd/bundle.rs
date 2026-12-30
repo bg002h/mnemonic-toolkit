@@ -4167,9 +4167,10 @@ pub(crate) fn rerun_command_with(
 const PUBLIC_SLOT_SUBKEYS: &[&str] = &["xpub", "master_xpub", "fingerprint", "path"];
 
 /// A value that names where a secret comes from instead of holding it: stdin
-/// (`-`) or an environment variable (`@env:VAR`). Repeated as typed.
+/// (`-`), an environment variable (`@env:VAR`) or a descriptor (`@fd:N`).
+/// Repeated as typed.
 fn is_secret_reference(value: &str) -> bool {
-    value == "-" || value.starts_with("@env:")
+    value == "-" || crate::env_sentinel::is_private_ref(value)
 }
 
 fn redact_slot_value(v: &str, redacted: &mut bool) -> String {
@@ -4202,8 +4203,8 @@ fn redact_from_value(v: &str, redacted: &mut bool) -> String {
 /// `argv` (argv[0] printed as `mnemonic`) with `extra` appended, quoted for a
 /// POSIX shell. Secret values typed inline (`--slot @N.<phrase|seedqr|entropy|
 /// ms1|wif|xprv>=<value>`, `--from <node>=<value>` and `--passphrase <value>`)
-/// are replaced by a `<...>` placeholder and never echoed; `-` and `@env:VAR`
-/// are kept. `descriptor` rewrites the `--descriptor` value. The hidden alias
+/// are replaced by a `<...>` placeholder and never echoed; `-`, `@env:VAR` and
+/// `@fd:N` are kept. `descriptor` rewrites the `--descriptor` value. The hidden alias
 /// `--template` (bundle and restore) is printed as `--scheme`, its name since
 /// 2026-11-26, so both spellings print the same command.
 pub(crate) fn redact_and_quote(
@@ -4575,7 +4576,10 @@ fn check_mk1_xpub_binding(
 fn emit_secret_in_argv_advisories<E: std::io::Write>(args: &BundleArgs, stderr: &mut E) {
     use crate::secret_advisory::secret_in_argv_warning;
     for s in &args.slot {
-        if s.subkey.is_secret_bearing() && !s.is_stdin_sentinel() && !s.value.starts_with("@env:") {
+        if s.subkey.is_secret_bearing()
+            && !s.is_stdin_sentinel()
+            && !crate::env_sentinel::is_private_ref(&s.value)
+        {
             let flag = format!("--slot @{}.{}=", s.index, s.subkey.as_str());
             let alt = format!("--slot @{}.{}=-", s.index, s.subkey.as_str());
             secret_in_argv_warning(stderr, &flag, &alt);
@@ -4603,12 +4607,12 @@ fn needs_env_sentinel_resolution(args: &BundleArgs) -> bool {
     let pp = args
         .passphrase
         .as_deref()
-        .map(|v| v.starts_with("@env:"))
+        .map(crate::env_sentinel::is_private_ref)
         .unwrap_or(false);
     let slot = args
         .slot
         .iter()
-        .any(|s| s.subkey.is_secret_bearing() && s.value.starts_with("@env:"));
+        .any(|s| s.subkey.is_secret_bearing() && crate::env_sentinel::is_private_ref(&s.value));
     pp || slot
 }
 
@@ -4620,7 +4624,7 @@ fn resolve_env_sentinels(args: &BundleArgs) -> Result<BundleArgs, ToolkitError> 
     let mut owned = args.clone();
     if let Some(pp) = owned.passphrase.as_ref() {
         // F-687: only `@env:` resolves here; `-` is stdin (substituted later).
-        if pp.starts_with("@env:") {
+        if crate::env_sentinel::is_private_ref(pp) {
             owned.passphrase = Some(crate::passphrase_input::resolve_env(pp)?);
         }
     }

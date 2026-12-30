@@ -84,14 +84,47 @@ command, never for the secret.
 
 Only **one** input per invocation can come from stdin. When a command
 needs two or more secrets at once — a multi-cosigner `bundle`, or
-`ms-shares combine` with K ≥ 2 shares — use the `@env:VAR` sentinel where
-the flag supports it, or `--allow-argv-secret`. When another argument on
+`ms-shares combine` with K ≥ 2 shares — use the `@env:VAR` sentinel or
+[`@fd:N`](#fd-values) where the flag supports it, or `--allow-argv-secret`. When another argument on
 the same command line already reads stdin, or another refused argument's
 channel needs it, the refusal names only the `@env:VAR` form for
 `--passphrase`, `--bip38-passphrase` and `--decrypt-password`.
 
 `@env:VAR`, on every flag that accepts it, means the value of `VAR`: a variable whose value is
 `-` is that one-character value, never a request to read stdin.
+
+#### A second secret on a descriptor of its own: `@fd:N` {#fd-values}
+
+Every flag that accepts `@env:VAR` accepts `@fd:N` in the same place (Linux,
+macOS and other Unix systems). The secret is read from the open file descriptor
+`N` of `mnemonic`, to its end. It never stands in a variable. It is meant for a
+program that runs `mnemonic`. In Bash or Zsh it can be used by hand too, here
+with a password manager:
+
+```sh
+mnemonic bundle --network mainnet --scheme bip84 \
+  --slot @0.phrase=- --passphrase @fd:3 3< <(pass show wallet-passphrase)
+```
+
+- `N` is a plain number, 3 or higher. The descriptor must be open when
+  `mnemonic` starts, and it must be a pipe, a socket or a file, not a terminal.
+  It must be a blocking one, or be written and closed before `mnemonic` starts.
+- Each secret needs a descriptor of its own (`@fd:3`, `@fd:4`).
+- One trailing newline (`\n` or `\r\n`) is removed, then the text is used like
+  the value of a variable. It must be UTF-8, 1 MiB at most.
+- An empty descriptor is refused, also for a passphrase: if the program that was
+  to give the passphrase failed, the wallet without a passphrase must not come
+  out in its place.
+
+| what is wrong | exit code |
+|---|---|
+| descriptor `N` was not open, or could not be read | 32 |
+| it held nothing, more than 1 MiB, or no valid UTF-8 | 2 |
+| a descriptor named twice, a terminal, or Windows | 64 |
+| no plain number of 3 or higher after `@fd:`: it is taken for a secret typed on the command line | 8, with `--allow-argv-secret` 64 |
+
+A command that `mnemonic` prints for another run names the same descriptors.
+Give them again. `xpub-search address-of-seed` names stdin or a variable instead.
 
 #### A file or a variable that holds a secret {#secret-files}
 
@@ -237,6 +270,7 @@ and for `import-wallet` / `electrum-decrypt --decrypt-password` /
 | `--passphrase-stdin` | stdin, with exactly **one** trailing newline (`\n` or `\r\n`) removed; every other byte kept |
 | `--passphrase -` | the same as `--passphrase-stdin`, byte for byte |
 | `--passphrase @env:VAR` | the value of `VAR`, resolved once, with the same one-newline rule. `VAR` unset, not valid UTF-8, or not a valid name (`[A-Z_][A-Z0-9_]*`) is an error naming it (unset: exit 32; not a valid name: exit 64; not UTF-8: exit 2); set but empty is the empty passphrase (warned, see below) |
+| `--passphrase @fd:N` | what the open descriptor `N` holds, with the same one-newline rule; an empty one is an error (see [`@fd:N`](#fd-values)) |
 | `--passphrase <anything else>` | refused as argv material (exit 8) unless `--allow-argv-secret` is given; with it, that string, verbatim, plus one stderr line: `warning: secret material on argv (--passphrase) — read it privately with --passphrase - or --passphrase-stdin (stdin), or --passphrase @env:VAR (environment variable)` |
 
 A passphrase that differs by one byte is a different wallet, so leading and
@@ -250,7 +284,7 @@ another wallet than the text without it. Only the exact value `-` is stdin: a da
 stdin per invocation) — including a file path that is stdin, such as
 `--secret-file -`, `--secret-file /dev/stdin` or `--import-json -` — as is `--passphrase -`
 together with `--passphrase-stdin`. Since F-687 there is no way to pass the one-character
-passphrase `-`, or one beginning `@env:`, on the command line; pipe it on
+passphrase `-`, or one beginning `@env:` or `@fd:`, on the command line; pipe it on
 stdin instead. As a separate argument, a value that begins with `-` (other
 than `-` itself) is a usage error (exit 64); write `--passphrase=<value>`.
 
@@ -3075,7 +3109,7 @@ auto-rewriting).
 | `2` | `ImportWalletAmbiguousFormat`, `ImportWalletFormatMismatch`, `ImportWalletParse`, `ImportWalletXprvForbidden`, a future format (e.g. `BSMS 2.0`, `FutureFormat`), or a BCH-correctable BSMS descriptor `mk1` chunk (the repair is printed as advice; see [auto-fire on decode failure](#auto-fire-on-decode-failure-v0221)) |
 | `4` | (v0.85.0) `--bsms-round1` lenient-default mode with any record's `signature_verified: false` (standalone OR combined with `--blob`), or with a Round-1 key that is not in the `--blob` wallet, or a key of that wallet with another origin than the signed one or without a record — report/envelope still printed |
 | `8` | network mismatch: a source of one network contradicts the run's network or another source (SPEC_network_rule); nothing was written |
-| `32` | `EnvVarMissing` (an `@env:VAR` that is unset), or a file that cannot be read |
+| `32` | `EnvVarMissing` (an `@env:VAR` that is unset), an `@fd:N` that is not open, or a file that cannot be read |
 | `64` | an `@env:` reference with an invalid variable name, or another command-line error |
 | `101` | `ImportWalletWatchOnlyViolation` — an internal invariant failed (a watch-only path carried private material); report it |
 
@@ -3217,6 +3251,7 @@ on stdout + the round-trip status on stderr.
 | Supplied `--ms1` derives a different xpub than declared at cosigner's path | exit 1 `ImportWalletSeedMismatch` (see template above) |
 | `@env:VAR` sentinel references unset env-var | exit 32 `EnvVarMissing` (see template above) |
 | Invalid env-var name (e.g., `@env:1FOO`, `@env:`) | exit 64 `EnvVarMissing` with stderr `invalid env-var name '<VARNAME>'` |
+| `@fd:N` names a descriptor that was not open | exit 32 (see [`@fd:N`](#fd-values)) |
 | Descriptor's key placeholder use-site path ends in a fixed step (`/0/*`, `/0h/*`) | exit 2 `ImportWalletParse` — message names the offending residue and the multipath remedy; see [Non-representable use-site steps](#non-representable-use-site-steps). The BIP-388 `/**` shorthand is **accepted** (expanded to `/<0;1>/*`), not refused. Bitcoin Core's separate receive/change entries are **auto-recombined** into one `/<0;1>/*` bundle before this check, so a standard split export imports cleanly; a lone fixed-step entry with no receive/change partner still rejects — see [foreign wallet formats](#foreign-wallet-formats) |
 | Descriptor's key placeholder multipath repeats a value (`<0;0>`, `<0;1;0>`) | exit 2 `ImportWalletParse` — the `bundle` text after the format's parse-error prefix (``import-wallet: descriptor: parse error: @0 multipath `<0;0>` repeats the value 0; …``); see [Non-representable use-site steps](#non-representable-use-site-steps) |
 | Bitcoin Core receive/change-shaped pair whose keys/origins differ | exit 2 `ImportWalletParse` — not merged (distinct keys are different wallets); see [foreign wallet formats](#foreign-wallet-formats) |
@@ -6632,7 +6667,7 @@ decide from your own records (or rerun with one of them as a second
 `--target-address`).
 
 The printed command is built from references, never from a secret: a seed
-given as `-` or `@env:VAR` is repeated that way; one typed inline becomes `-`
+given as `-` or `@env:VAR` is repeated that way; one typed inline or given as `@fd:N` becomes `-`
 (if nothing else reads stdin) or `@env:MNEMONIC_SEED_<i>`, and an inline
 passphrase `@env:MNEMONIC_PASSPHRASE`. A match at a path step of 2^29 or more
 (md1 cannot record it), or at the master `m` itself (`--add-path m`; a card

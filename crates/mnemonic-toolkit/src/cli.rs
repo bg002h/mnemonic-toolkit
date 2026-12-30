@@ -235,6 +235,7 @@ pub fn run() -> ExitCode {
             return ExitCode::from(crate::exit_code::USAGE);
         }
     };
+    crate::fd_ref::note_open(&argv);
     // The value-shape layer (design/SPEC_repair_move.md §2.1, §3.2): mt1, ms1
     // and transaction VALUES anywhere in argv are accepted with a warning,
     // held until the call's reader is known. It runs before the guard speaks,

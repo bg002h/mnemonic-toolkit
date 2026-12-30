@@ -134,7 +134,7 @@ pub(crate) fn source(value: Option<&str>, stdin_flag: bool) -> PassphraseSource 
     match value {
         None => PassphraseSource::Absent,
         Some("-") => PassphraseSource::Stdin,
-        Some(v) if v.starts_with("@env:") => PassphraseSource::Env,
+        Some(v) if crate::env_sentinel::is_private_ref(v) => PassphraseSource::Env,
         Some(_) => PassphraseSource::Argv,
     }
 }
@@ -386,10 +386,7 @@ pub(crate) fn origin(value: Option<&str>, stdin_flag: bool) -> Option<Passphrase
             ("the prompt".to_owned(), "answer with an empty line")
         }
         PassphraseSource::Stdin => ("stdin".to_owned(), flag),
-        PassphraseSource::Env => {
-            let var = value.unwrap_or("").trim_start_matches("@env:");
-            (format!("environment variable {var}"), flag)
-        }
+        PassphraseSource::Env => (ref_origin(value.unwrap_or("")), flag),
         PassphraseSource::Argv => ("the command line".to_owned(), flag),
     };
     Some(PassphraseOrigin { from, none })
@@ -552,12 +549,25 @@ pub(crate) fn resolve_env(value: &str) -> Result<String, ToolkitError> {
 /// [`resolve_env`] for any [`SecretFlag`]; warns once if the value is empty.
 pub(crate) fn resolve_env_for(f: &SecretFlag, value: &str) -> Result<String, ToolkitError> {
     let mut v = crate::env_sentinel::resolve_env_var_sentinel(value, f.flag)?;
-    strip_one_newline(&mut v);
-    let var = value.strip_prefix("@env:").unwrap_or(value);
-    let origin = format!("environment variable {var}");
+    if !crate::fd_ref::is_fd_ref(value) {
+        // `@fd:N` has lost its one line end already.
+        strip_one_newline(&mut v);
+    }
+    let origin = ref_origin(value);
     warn_if_empty(f, &origin, &v);
     warn_if_unseen(f, &origin, &v);
     Ok(v)
+}
+
+/// Where an `@env:VAR` or `@fd:N` value comes from, for the lines that name it.
+fn ref_origin(value: &str) -> String {
+    match value.strip_prefix("@fd:") {
+        Some(n) => format!("descriptor {n}"),
+        None => format!(
+            "environment variable {}",
+            value.strip_prefix("@env:").unwrap_or(value)
+        ),
+    }
 }
 
 /// Is the PROCESS stdin a terminal? Never in unit tests (`cfg(test)`), whose

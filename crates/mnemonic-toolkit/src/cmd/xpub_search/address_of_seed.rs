@@ -774,6 +774,11 @@ fn intake_seeds<R: Read, W: Write, E: Write>(
                     &f.value, "--from",
                 )?),
             )
+        } else if crate::fd_ref::is_fd_ref(&f.value) {
+            // A descriptor is gone after this run: the printed command names
+            // stdin or a variable, as for a value on the command line.
+            let v = crate::fd_ref::read(&f.value, "--from")?;
+            (SecretRef::Inline, Zeroizing::new(v))
         } else {
             crate::secret_advisory::secret_in_argv_warning(
                 stderr,

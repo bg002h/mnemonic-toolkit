@@ -153,6 +153,13 @@ pub enum ToolkitError {
         var: String,
         reason: EnvVarMissingReason,
     },
+    /// The value `@fd:N` of a secret flag could not be taken (`crate::fd_ref`).
+    FdValue {
+        flag: String,
+        /// 0 when the text after `@fd:` is no descriptor number.
+        fd: i32,
+        reason: FdValueReason,
+    },
     /// SPEC_export_wallet_v0_8.md §4 — missing-info refusal. Each per-format
     /// emitter's `collect_missing` returns the set of `MissingField` entries
     /// it cannot synthesize from the supplied slots/descriptor; this variant
@@ -496,6 +503,23 @@ pub enum EnvVarMissingReason {
     InvalidName,
 }
 
+/// Why an `@fd:N` was refused ([`ToolkitError::FdValue`]).
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[cfg_attr(not(unix), allow(dead_code))]
+pub enum FdValueReason {
+    NotANumber,
+    /// Only Unix hands descriptors on by number.
+    #[cfg_attr(unix, allow(dead_code))]
+    NotOnThisSystem,
+    NotOpen,
+    ReadAlready,
+    Terminal,
+    Unreadable(String),
+    TooLong,
+    NotUnicode,
+    Empty,
+}
+
 impl From<crate::repair::RepairError> for ToolkitError {
     fn from(e: crate::repair::RepairError) -> Self {
         ToolkitError::Repair(e)
@@ -714,6 +738,16 @@ impl ToolkitError {
             // §7f: export is watch-only by definition, so no flag clears it.
             ToolkitError::ExportWalletSecretInput => INVALID,
             ToolkitError::ExportWalletUnsortedMultisigUnsupported { .. } => INVALID,
+            ToolkitError::FdValue { reason, .. } => match reason {
+                FdValueReason::NotOpen | FdValueReason::Unreadable(_) => IO,
+                FdValueReason::Empty | FdValueReason::NotUnicode | FdValueReason::TooLong => {
+                    INVALID
+                }
+                FdValueReason::NotANumber
+                | FdValueReason::NotOnThisSystem
+                | FdValueReason::ReadAlready
+                | FdValueReason::Terminal => USAGE,
+            },
             // §7f: a newer wire version is an invalid input (was 3).
             ToolkitError::FutureFormat { .. } => INVALID,
             ToolkitError::HrpMismatch { .. } => INVALID,
@@ -808,6 +842,7 @@ impl ToolkitError {
             ToolkitError::ExportWalletUnsortedMultisigUnsupported { .. } => {
                 "ExportWalletUnsortedMultisigUnsupported"
             }
+            ToolkitError::FdValue { .. } => "FdValue",
             ToolkitError::FutureFormat { .. } => "FutureFormat",
             ToolkitError::HrpMismatch { .. } => "HrpMismatch",
             ToolkitError::ImportWalletAmbiguousFormat(_) => "ImportWalletAmbiguousFormat",
@@ -977,6 +1012,40 @@ impl ToolkitError {
             ToolkitError::ExportWalletUnsortedMultisigUnsupported { format } => format!(
                 "--format {format} cannot faithfully export an UNSORTED multisig: the {format} multisig file format is BIP-67 sortedmulti-only and would silently reorder the keys, changing the witnessScript and every address. Use --format descriptor or --format bitcoin-core (which preserve literal multi(...) key order) with a wallet that keeps that order, such as Bitcoin Core; Sparrow sorts multisig keys on every import, a descriptor too. Do not change the script to sortedmulti when restoring an existing wallet."
             ),
+            ToolkitError::FdValue { flag, fd, reason } => match reason {
+                FdValueReason::NotANumber => format!(
+                    "{flag}: after @fd: comes the number of an open descriptor, 3 or higher \
+                     (what was given is not shown). A secret that itself begins with @fd: can \
+                     be given on stdin or in a variable (@env:VAR)"
+                ),
+                FdValueReason::NotOnThisSystem => format!(
+                    "{flag}: @fd:{fd} works on Linux, macOS and other Unix systems only; use stdin \
+                     or @env:VAR here"
+                ),
+                FdValueReason::NotOpen => {
+                    format!("{flag}: descriptor {fd} was not open when mnemonic started")
+                }
+                FdValueReason::ReadAlready => format!(
+                    "{flag}: descriptor {fd} is named twice; it can be read only once. Give every \
+                     secret a descriptor of its own"
+                ),
+                FdValueReason::Terminal => format!(
+                    "{flag}: descriptor {fd} is a terminal; @fd: takes a pipe, a socket or a file"
+                ),
+                FdValueReason::Unreadable(e) => {
+                    format!("{flag}: descriptor {fd} could not be read: {e}")
+                }
+                FdValueReason::TooLong => {
+                    format!("{flag}: descriptor {fd} holds more than 1 MiB")
+                }
+                FdValueReason::NotUnicode => {
+                    format!("{flag}: what descriptor {fd} holds is not valid UTF-8")
+                }
+                FdValueReason::Empty => format!(
+                    "{flag}: descriptor {fd} held nothing, so nothing was done: what was to give \
+                     the secret gave none"
+                ),
+            },
             // SPEC_versioning R22: a codec's version refusal is its own
             // sentence, with nothing added.
             ToolkitError::FutureFormat {
@@ -1434,6 +1503,78 @@ mod tests {
                 INVALID,
             ),
             (
+                ToolkitError::FdValue {
+                    flag: "--from".into(),
+                    fd: 3,
+                    reason: FdValueReason::NotOpen,
+                },
+                IO,
+            ),
+            (
+                ToolkitError::FdValue {
+                    flag: "--from".into(),
+                    fd: 3,
+                    reason: FdValueReason::Unreadable("x".into()),
+                },
+                IO,
+            ),
+            (
+                ToolkitError::FdValue {
+                    flag: "--from".into(),
+                    fd: 3,
+                    reason: FdValueReason::Empty,
+                },
+                INVALID,
+            ),
+            (
+                ToolkitError::FdValue {
+                    flag: "--from".into(),
+                    fd: 3,
+                    reason: FdValueReason::NotUnicode,
+                },
+                INVALID,
+            ),
+            (
+                ToolkitError::FdValue {
+                    flag: "--from".into(),
+                    fd: 3,
+                    reason: FdValueReason::TooLong,
+                },
+                INVALID,
+            ),
+            (
+                ToolkitError::FdValue {
+                    flag: "--from".into(),
+                    fd: 3,
+                    reason: FdValueReason::NotANumber,
+                },
+                USAGE,
+            ),
+            (
+                ToolkitError::FdValue {
+                    flag: "--from".into(),
+                    fd: 3,
+                    reason: FdValueReason::NotOnThisSystem,
+                },
+                USAGE,
+            ),
+            (
+                ToolkitError::FdValue {
+                    flag: "--from".into(),
+                    fd: 3,
+                    reason: FdValueReason::ReadAlready,
+                },
+                USAGE,
+            ),
+            (
+                ToolkitError::FdValue {
+                    flag: "--from".into(),
+                    fd: 3,
+                    reason: FdValueReason::Terminal,
+                },
+                USAGE,
+            ),
+            (
                 ToolkitError::FutureFormat {
                     source: "ms_codec",
                     detail: "x".into(),
@@ -1663,6 +1804,7 @@ mod tests {
             ToolkitError::BsmsTaprootImportRefused => 8,
             ToolkitError::BsmsTaprootRefused { .. } => 9,
             ToolkitError::BsmsWalletNotAsSigned { .. } => 66,
+            ToolkitError::FdValue { .. } => 67,
             ToolkitError::BuildDescriptorSpec(_) => 10,
             ToolkitError::BundleMismatch { .. } => 11,
             ToolkitError::CompareCost(_) => 12,
@@ -1721,7 +1863,7 @@ mod tests {
             ToolkitError::XpubSearchUnverified { .. } => 62,
         }
     }
-    const VARIANT_COUNT: usize = 67;
+    const VARIANT_COUNT: usize = 68;
 
     #[test]
     fn exit_code_every_variant_has_its_class() {

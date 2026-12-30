@@ -145,7 +145,10 @@ pub fn run<R: Read, W: Write, E: Write>(
     }
 
     // argv-leak advisories for inline secret-bearing values (mirror convert scope).
-    if from.node.is_argv_secret_bearing() && !from_uses_stdin && !from.value.starts_with("@env:") {
+    if from.node.is_argv_secret_bearing()
+        && !from_uses_stdin
+        && !crate::env_sentinel::is_private_ref(&from.value)
+    {
         let node = args.from.split('=').next().unwrap_or("");
         crate::secret_advisory::secret_in_argv_warning(
             stderr,

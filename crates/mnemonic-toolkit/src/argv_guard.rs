@@ -457,7 +457,10 @@ fn share_channel_seed_xor(t: Option<&str>) -> String {
 /// Is this value one of the tool's EXISTING private channels? Those are exempt
 /// — refusing them would remove the very remedy the refusal points at.
 fn is_private_channel_value(value: &str, sentinel_ok: bool) -> bool {
-    value.is_empty() || value.starts_with("@env:") || (sentinel_ok && value == "-")
+    value.is_empty()
+        || value.starts_with("@env:")
+        || crate::fd_ref::names_a_descriptor(value)
+        || (sentinel_ok && value == "-")
 }
 
 /// Split `--flag=value` into its halves, or `None` for a bare `--flag`.

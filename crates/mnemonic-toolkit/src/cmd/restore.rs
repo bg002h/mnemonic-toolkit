@@ -1009,7 +1009,7 @@ pub fn run<R: Read, W: Write, E: Write>(
     }
 
     // argv-leak advisories for inline secret-bearing values (mirror addresses scope).
-    if !from_uses_stdin && !from.value.starts_with("@env:") {
+    if !from_uses_stdin && !crate::env_sentinel::is_private_ref(&from.value) {
         let node = from_raw.split('=').next().unwrap_or("");
         crate::secret_advisory::secret_in_argv_warning(
             stderr,
@@ -1710,7 +1710,7 @@ fn run_singlesig_template_completion<R: Read, W: Write, E: Write>(
     }
 
     // argv-leak advisory.
-    if !from_uses_stdin && !from.value.starts_with("@env:") {
+    if !from_uses_stdin && !crate::env_sentinel::is_private_ref(&from.value) {
         let node = from_raw.split('=').next().unwrap_or("");
         crate::secret_advisory::secret_in_argv_warning(
             stderr,
@@ -2560,7 +2560,7 @@ pub(crate) fn resolve_template_completion_seed<E: Write>(
     }
 
     // argv-leak advisories (mirror the single-sig template path).
-    if !from_uses_stdin && !from.value.starts_with("@env:") {
+    if !from_uses_stdin && !crate::env_sentinel::is_private_ref(&from.value) {
         let node = from_raw.split('=').next().unwrap_or("");
         crate::secret_advisory::secret_in_argv_warning(
             stderr,
@@ -7287,7 +7287,7 @@ fn run_multisig<R: Read, W: Write, E: Write>(
                 crate::passphrase_input::stdin_spelling(args.passphrase_stdin)
             )));
         }
-        if !from_uses_stdin && !from.value.starts_with("@env:") {
+        if !from_uses_stdin && !crate::env_sentinel::is_private_ref(&from.value) {
             let node = from_raw.split('=').next().unwrap_or("");
             crate::secret_advisory::secret_in_argv_warning(
                 stderr,

@@ -209,7 +209,7 @@ pub fn run<R: Read, W: Write, E: Write>(
             from.node.as_str()
         )));
     }
-    if !from_stdin && !from.value.starts_with("@env:") {
+    if !from_stdin && !crate::env_sentinel::is_private_ref(&from.value) {
         let node = args.from.split('=').next().unwrap_or("");
         crate::secret_advisory::secret_in_argv_warning(
             stderr,

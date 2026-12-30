@@ -8,6 +8,10 @@ Releases under the `tech-manual-vX.Y.Z` tag namespace are documented inline belo
 
 ## [Unreleased]
 
+- **Every flag that takes `@env:VAR` takes `@fd:N` too** (Linux, macOS and other Unix systems): the secret is read from
+  the open file descriptor `N` of `mnemonic`. A program that runs `mnemonic` with two secrets can give the second one
+  without a variable. An empty descriptor, one that is not open and one that is named twice are refused. A value that
+  begins with `@fd:` was read as the secret itself before; give such a secret on stdin.
 - **Fix (funds): `verify-bundle` compares a multisig template that is completed with `--cosigner @N=` with the wallet
   that its key cards name.** If they name another wallet, it is a mismatch (exit 1): the `--passphrase` was left out,
   for example, or a card is from another wallet. If nothing given names the wallet, the verdict is

@@ -413,6 +413,11 @@ const ZEROIZE_ROWS: &[ZeroizeRow] = &[
         evidence: &["Result<Option<Zeroizing<String>>, ToolkitError>", "Zeroizing::new"],
     },
     ZeroizeRow {
+        label: "fd_ref reads a descriptor into a Zeroizing buffer",
+        source_file: "src/fd_ref.rs",
+        evidence: &["let mut bytes = Zeroizing::new(Vec::new());"],
+    },
+    ZeroizeRow {
         label: "electrum-decrypt resolves the decrypt-password into Zeroizing<String>",
         source_file: "src/cmd/electrum_decrypt.rs",
         evidence: &["zeroize::Zeroizing<String>", "Zeroizing::new"],

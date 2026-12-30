@@ -757,7 +757,7 @@ fn gather<R: Read>(args: &RepairArgs, stdin: &mut R) -> Result<Inputs, ToolkitEr
                 ));
             }
         }
-        Some(Some(v)) if v.starts_with("@env:") => {
+        Some(Some(v)) if crate::env_sentinel::is_private_ref(v) => {
             ms1_strings.push(crate::env_sentinel::resolve_env_var_sentinel(v, "--ms1")?);
         }
         Some(Some(v)) => inputs.ms1 = Some(v.trim().to_owned()),

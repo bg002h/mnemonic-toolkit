@@ -164,9 +164,9 @@ pub fn run<R: Read, W: Write, E: Write>(
             // bh-tk-I5 (R-1, R-3): stdin and the argv advisory are judged on
             // the value as written, before resolution.
             let from_dash = a.from.value == "-";
-            let from_inline = !from_dash && !a.from.value.starts_with("@env:");
+            let from_inline = !from_dash && !crate::env_sentinel::is_private_ref(&a.from.value);
             let owned_a;
-            let a = if a.from.value.starts_with("@env:") {
+            let a = if crate::env_sentinel::is_private_ref(&a.from.value) {
                 owned_a = resolve_split_env_sentinels(a)?;
                 &owned_a
             } else {
@@ -179,14 +179,21 @@ pub fn run<R: Read, W: Write, E: Write>(
             // `--allow-argv-secret`), judged on the value AS TYPED: `-` and
             // `@env:VAR` are private channels and must not warn.
             for sh in &a.share {
-                if sh != "-" && !sh.starts_with("@env:") && !crate::argv_shape::secret_warned() {
+                if sh != "-"
+                    && !crate::env_sentinel::is_private_ref(sh)
+                    && !crate::argv_shape::secret_warned()
+                {
                     secret_in_argv_warning(stderr, "--share", "--share -");
                 }
             }
             // bh-tk-I5 (R-1, R-2): stdin shares are those written as `-`.
             let share_dash: Vec<bool> = a.share.iter().map(|s| s == "-").collect();
             let owned_a;
-            let a = if a.share.iter().any(|v| v.starts_with("@env:")) {
+            let a = if a
+                .share
+                .iter()
+                .any(|v| crate::env_sentinel::is_private_ref(v))
+            {
                 owned_a = resolve_combine_env_sentinels(a)?;
                 &owned_a
             } else {
