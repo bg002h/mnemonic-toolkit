@@ -4,13 +4,28 @@ This chapter documents ms1's current wire format at bit-level depth. The format 
 
 ms1\index{ms1} encodes **secret material** for Bitcoin self-custody backups — specifically, the BIP-39 entropy\index{BIP-39 entropy} that re-derives a wallet's master seed via PBKDF2\index{PBKDF2-HMAC-SHA512}. ms1 is designed to engrave alongside mk1 (xpub) and md1 (descriptor / wallet template) cards as a coherent restoration bundle.
 
-Unlike md1 and mk1 — which fork BIP-93 BCH plumbing locally with HRP-mixed per-format target residues — **ms1 is BIP-93 codex32 used directly** via Andrew Poelstra's `rust-codex32`\index{rust-codex32} `= "=0.1.0"` crate (CC0). The "spec" is therefore mostly: which BIP-93 wire fields carry which payload semantics, what the v0.1 → v0.2 migration contract is, and what an implementer must do to avoid drifting from BIP-93 itself.
+Unlike md1 and mk1 — which fork BIP-93 BCH plumbing locally with HRP-mixed per-format target residues — **ms1 is BIP-93 codex32 used directly** via Andrew Poelstra's `rust-codex32`\index{rust-codex32} 0.1.0 (CC0), which `ms-codec` carries in `src/codex32/`. The "spec" is therefore mostly: which BIP-93 wire fields carry which payload semantics, what the v0.1 → v0.2 migration contract is, and what an implementer must do to avoid drifting from BIP-93 itself.
+
+## What today's ms1 cards add to v0.1 {#ms1-today}
+
+This chapter was written for v0.1, which knew one payload. Everything below holds for an `entr` card. A decoder must read these cards too (`crates/ms-codec/src/consts.rs`, `payload.rs`, `shares.rs`); one that follows v0.1 alone refuses every card of a seed whose words are not English:
+
+| Card | `id` | First payload byte | Then | Total length |
+|---|---|---|---|---|
+| `entr`: entropy, no language | `entr` | `0x00` | entropy (16/20/24/28/32 B) | 50, 56, 62, 69, 75 |
+| `mnem`: entropy and language | `entr` | `0x02` | 1 language byte, then entropy (16/20/24/28/32 B) | 51, 58, 64, 70, 77 |
+| hashlock preimage | `hash` | `0x03` | 32 B | 75 |
+| one share of a K-of-N set | 4 random characters | not readable from one share | the share's symbols | as the card it was split from |
+
+The language byte is `0` English, `1` Japanese, `2` Korean, `3` Spanish, `4` Chinese (simplified), `5` Chinese (traditional), `6` French, `7` Italian, `8` Czech, `9` Portuguese. The words, and so the master seed, come from the entropy **and** this wordlist.
+
+A share has the digit `2` to `9` (that is K) in the threshold place, and an index other than `s`. The shares of one set have the same `id`. K of them give, by BIP-93's interpolation at index `s`, a string with the card's payload. It keeps the set's threshold digit and random `id`, so read the kind from its first payload byte, not from the `id`. See §IV.3.
 
 ## Layer model
 
 ms1 has two layers, with a sharper boundary than md1/mk1:
 
-- **Encoding layer.** BIP-93 codex32 verbatim. HRP `ms` + separator `1` + threshold + id + share-index + payload + BCH checksum. The encoding layer is responsible for character-level error correction (up to 8 substitutions detected, 4 correctable per BIP-93 §"Error Correction"), HRP-mixed BCH polymod, and the strict short-code framing. **`ms-codec` does not implement, fork, or vendor any BCH polynomial** — all encoding-layer work is delegated to `rust-codex32`.
+- **Encoding layer.** BIP-93 codex32 verbatim. HRP `ms` + separator `1` + threshold + id + share-index + payload + BCH checksum. The encoding layer is responsible for character-level error correction (up to 8 substitutions detected, 4 correctable per BIP-93 §"Error Correction"), the BCH polymod, and the strict short-code framing. **`ms-codec` does not change the BCH code of BIP-93**: the encoding layer is `rust-codex32`, which `ms-codec` carries in `src/codex32/`.
 - **Payload layer.** A byte-aligned record carrying — in fixed order — a single reserved-prefix byte (`0x00` in v0.1) followed by the raw BIP-39 entropy bytes. Payload semantics are layered atop BIP-93's `id` field (used as the type tag in v0.1) and the codex32 `payload` field (used for the prefix byte + entropy).
 
 The two layers compose at one module boundary: `crates/ms-codec/src/envelope.rs` is the only file that contacts `rust-codex32`. This isolation is intentional — when K-of-N share encoding ships in v0.2, only this module changes.
@@ -27,7 +42,7 @@ flowchart TB
   engrave["engrave on steel"]:::physical
   recovered_entropy["entropy bytes<br/>(decoded)"]:::entropy
   mnemonic["BIP-39 mnemonic<br/>(wordlist lookup + cksum recompute)"]:::input
-  seed["BIP-32 master seed (64 B)<br/>via PBKDF2-HMAC-SHA512<br/>(mnemonic + passphrase, 2048 iters)"]:::seed
+  seed["BIP-32 master seed (64 B)<br/>via PBKDF2-HMAC-SHA512<br/>(password = mnemonic,<br/>salt = 'mnemonic' + passphrase,<br/>2048 iters)"]:::seed
 
   phrase --> entropy --> payload --> envelope --> card --> engrave
   engrave -. recovery .-> card
@@ -78,7 +93,7 @@ The `threshold = 0` + `share-index = 's'` choice is the BIP-93 "Unshared Secret"
 
 ### NUMS-derived target constants
 
-ms1 inherits BIP-93's target residue constants directly — there is no per-format NUMS string and no HRP-mixed fork. The polynomial is BIP-93's `MS32_CONST` (regular code) and `MS32_LONG_CONST` (long code, unused in v0.1) verbatim. Cross-format domain separation against md1 and mk1 is by HRP alone: a damaged md1 / mk1 string transcribed with the wrong HRP into `ms`-shape would still fail BIP-93 checksum verification with overwhelming probability, because BIP-93's polymod folds the HRP into the residue.
+ms1 inherits BIP-93's target residue constants directly — there is no per-format NUMS string and no HRP-mixed fork. The polynomial is BIP-93's `MS32_CONST` (regular code) and `MS32_LONG_CONST` (long code, unused in v0.1) verbatim. Cross-format domain separation against md1 and mk1 is by the HRP and the target residue: an md1 or mk1 string whose prefix is changed to `ms` fails the BIP-93 checksum, because its check symbols were made for another start value and another residue (§I.3).
 
 See §I.3 for the codex32 polynomial details and the HRP-mixing algorithm.
 
@@ -100,9 +115,9 @@ v0.1 decoders MUST reject any total length outside `{50, 56, 62, 69, 75}` with `
 
 ### Pad bits in the final payload symbol
 
-When the payload's total bit-length is not a multiple of 5, the final 5-bit codex32 symbol carries `5 − (data_bits mod 5)` padding bits at the low end. Per BIP-93 §"Unshared Secret" (line 155, quoted verbatim from `bip-0093.mediawiki`):
+When the payload's total bit-length is not a multiple of 5, the final 5-bit codex32 symbol carries `5 − (data_bits mod 5)` padding bits at the low end. Per BIP-93, on decoding the master seed:
 
-> we do NOT require that the incomplete group be all zeros.
+> Unlike the decoding process in BIP-0173, master-seed decoding does not require that the discarded incomplete group contain only zero bits.
 
 Encoders MAY emit any pad-bit value and decoders MUST ignore them. The pad-bit counts per entropy length are `{4, 2, 0, 3, 1}` for 16/20/24/28/32-B entropy respectively (the table column above). Unlike md1 / mk1 — which reject non-zero pad bits at the bytecode-layer boundary with `Error::MalformedPayloadPadding` — ms1 follows BIP-93's permissive rule. The upstream `rust-codex32 v0.1.0`'s `Parts::data()` discards them silently.
 
@@ -142,7 +157,7 @@ The full 5-entry table is curated to ms1's actual purpose (secret material, not 
 | `entr`\index{Tag::ENTR} | BIP-39 entropy (128/160/192/224/256 b = 16/20/24/28/32 B) | yes | yes |
 | `seed` | BIP-32 master seed (64 B) | no — overflows BIP-93 long bracket with prefix byte | reject (`Error::ReservedTagNotEmittedInV01`\index{Error::ReservedTagNotEmittedInV01}) |
 | `xprv` | serialized BIP-32 xpriv (78 B stripped of Base58Check) | no — outside BIP-93 brackets at any length | reject (`Error::ReservedTagNotEmittedInV01`) |
-| `mnem` | reserved for future "entropy + wordlist-language hint" payload | no | reject (`Error::ReservedTagNotEmittedInV01`) |
+| `mnem` | never written as an `id`: a card with a language has the `id` `entr` and the first payload byte `0x02` ([above](#ms1-today)) | no | reject |
 | `prvk` | reserved for future raw secp256k1 32-B private key | no | reject (`Error::ReservedTagNotEmittedInV01`) |
 
 Tags structurally valid (alphabet-conforming) but not in the table cause `Error::UnknownTag` (`crates/ms-codec/src/decode.rs::decode`). The reservation policy applies at **both** sides: SPEC §3.5.1 mandates that the encoder also rejects reserved-not-emitted tags with the same `Error::ReservedTagNotEmittedInV01` variant, preventing an asymmetry where a v0.1 ms-codec could emit a string the v0.1 ms-codec itself cannot decode.
@@ -174,7 +189,7 @@ BIP-39 seed phrase  →  entropy bytes (16/20/24/28/32 B; BIP-39 wordlist lookup
 
 ms1 string  →  ms1 decode entr  →  entropy bytes
             →  BIP-39 mnemonic (wordlist lookup + 4-bit checksum recompute)
-            →  PBKDF2-HMAC-SHA512(mnemonic + passphrase, "mnemonic" + passphrase, 2048)
+            →  PBKDF2-HMAC-SHA512(password = mnemonic, salt = "mnemonic" + passphrase, 2048)
             →  64-B BIP-32 master seed
             →  BIP-32 derivation
 ```
@@ -185,13 +200,13 @@ The recovery chain re-derives the BIP-32 master seed from the entropy + (optiona
 
 ### BIP-39 wordlist\index{BIP-39 wordlist} language — recovery hazard
 
-BIP-39 entropy → mnemonic\index{BIP-39 mnemonic} conversion depends on the wordlist language (English, Japanese, Korean, Spanish, Chinese Simplified, Chinese Traditional, French, Italian, Czech, Portuguese — 10 BIP-39-defined languages, fitting in 4 bits). The wordlist is **not carried on the v0.1 ms1 wire**. A user whose original wallet used a non-English wordlist who recovers via English-defaulted wallet software will silently derive a different 64-B BIP-32 master seed → different addresses → empty wallet. This is exactly the concern raised in BIP-93 §"Not BIP-0039 Entropy" (SPEC §6.3).
+BIP-39 entropy → mnemonic\index{BIP-39 mnemonic} conversion depends on the wordlist language (English, Japanese, Korean, Spanish, Chinese Simplified, Chinese Traditional, French, Italian, Czech, Portuguese — 10 BIP-39-defined languages, fitting in 4 bits). The wordlist is **not carried by an `entr` card**; a `mnem` card carries it ([above](#ms1-today)), and today's tools write one whenever the words are not English. For an `entr` card: a user whose original wallet used a non-English wordlist who recovers via English-defaulted wallet software will silently derive a different 64-B BIP-32 master seed → different addresses → empty wallet. This is exactly the concern raised in BIP-93 §"Not BIP-0039 Entropy" (SPEC §6.3).
 
 Informational recommendations (not enforced by the format):
 
 - Users MUST record their BIP-39 wordlist language alongside the engraved `ms1 entr` card. Plain text on the back of the steel plate is sufficient.
 - Wallet software decoding `ms1 entr` SHOULD expose a wordlist-language selector and SHOULD warn when defaulting to English. The reference `ms decode` does this — its stderr and the `language` line on stdout both carry an explicit "DEFAULT" annotation when `--language` is not supplied.
-- A future v0.2+ payload kind `mnem` (reserved tag, currently rejected in v0.1) is allocated for an "entropy + 4-bit-encoded wordlist-language hint" payload that addresses this on the wire.
+- The payload kind `mnem` addresses this on the wire: one byte names the wordlist.
 
 ## Validity rules
 
@@ -234,7 +249,7 @@ Encoder steps (`crates/ms-codec/src/encode.rs` → `envelope::package` → `Code
 1. **Validate payload length.** `Payload::Entr(data)` with `data.len() == 16` ∈ `{16, 20, 24, 28, 32}`. Pass.
 2. **Construct codex32 data bytes.** Prefix `0x00` ‖ entropy (16 zero bytes) → 17 zero bytes. Bits: `17 × 8 = 136`. Symbols: `⌈136 / 5⌉ = 28`. Pad bits: `28 × 5 − 136 = 4` (low bits of the final symbol; SPEC permits any value; encoder emits zero).
 3. **Build BIP-93 fields.** HRP `ms`, threshold `0`, id `entr`, share-index `s`. Delegate to `Codex32String::from_seed(HRP, 0, "entr", Fe::S, &data)`.
-4. **BCH polymod.** `rust-codex32` runs the short-code polymod over `hrp_expand("ms") || data_5bit || [0; 13]` and produces 13 checksum symbols. The fixed-prefix data part (threshold+id+share = `0entrs`) is folded into the polymod input by `Codex32String::from_seed` before the payload symbols (BIP-93 §"Specification").
+4. **BCH polymod.** `rust-codex32` runs the short-code polymod over `data_5bit || [0; 13]`, from the start value `0x23181b3` (§I.3), and produces 13 checksum symbols. The fixed-prefix data part (threshold+id+share = `0entrs`) is folded into the polymod input by `Codex32String::from_seed` before the payload symbols (BIP-93 §"Specification").
 5. **Compose total string length.** `3 (HRP+sep) + 1 (threshold) + 4 (id) + 1 (share-index) + 28 (payload) + 13 (cksum) = 50` characters.
 
 Resulting card (matches SHA-pinned vector 1 in `ms vectors`):

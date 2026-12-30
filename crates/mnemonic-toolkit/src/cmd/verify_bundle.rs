@@ -1420,11 +1420,7 @@ fn verify_singlesig_template<W: Write, E: Write>(
             checks.extend(rows);
         }
     } else {
-        writeln!(
-            stderr,
-            "note: no seed card was checked. Supply --ms1 to verify the seed backup."
-        )
-        .map_err(ToolkitError::Io)?;
+        writeln!(stderr, "{NO_SEED_CARD_CHECKED}").map_err(ToolkitError::Io)?;
     }
     checks.push(VerifyCheck {
         name: "md1_template_match".into(),
@@ -2127,6 +2123,21 @@ fn verify_multisig_template<W: Write, E: Write>(
         }
     }
 
+    let seed_cards = args.ms1.iter().filter(|s| !s.is_empty()).count();
+    if seed_cards == 0 {
+        writeln!(stderr, "{NO_SEED_CARD_CHECKED}").map_err(ToolkitError::Io)?;
+    } else if seed_cards < usize::from(d.n) {
+        writeln!(
+            stderr,
+            "note: {seed_cards} seed card(s) checked, for {} keys. A seed card that you did not \
+             give is not checked.",
+            d.n
+        )
+        .map_err(ToolkitError::Io)?;
+    }
+    if groups.is_empty() {
+        writeln!(stderr, "{NO_KEY_CARD_CHECKED}").map_err(ToolkitError::Io)?;
+    }
     emit_tx_v(tx_v, args, stderr);
     let options = ctx.own_key_options(crate::cmd::restore::declared_paths(d)?.as_deref());
     let note = causes_note(&checks, args, &options, cause::CARD_OR_KEY).or_else(|| {
@@ -2160,6 +2171,13 @@ fn verify_multisig_template<W: Write, E: Write>(
     }
     Ok(verdict_exit_code(&checks, unverified))
 }
+
+const NO_SEED_CARD_CHECKED: &str =
+    "note: no seed card was checked. Supply --ms1 to verify the seed backup.";
+
+const NO_KEY_CARD_CHECKED: &str =
+    "note: no key card was checked as a plate. Supply every string of every key card with --mk1 \
+     to verify them.";
 
 const NOTHING_NAMES_THIS_WALLET: &str = "warning: nothing given here names this wallet, so the \
      cards are not verified. A forgotten --passphrase, a key card of another wallet or a wrong \
@@ -2751,7 +2769,12 @@ fn descriptor_mode_verify_run<W: Write, E: Write>(
                     )));
                 }
             }
-            let fp = slot_fp.or(anno_fp).unwrap_or_default();
+            let master =
+                crate::master_fingerprint::of_master_slot(idx, slot_inputs, slot_fp, anno_fp)?;
+            let fp = slot_fp
+                .or(anno_fp.filter(|f| *f != bitcoin::bip32::Fingerprint::default()))
+                .or(master)
+                .unwrap_or_default();
             let path = match slot_inputs
                 .iter()
                 .find(|s| s.subkey == crate::slot_input::SlotSubkey::Path)
@@ -2776,6 +2799,7 @@ fn descriptor_mode_verify_run<W: Write, E: Write>(
                 input_variant,
                 crate::key_claims::descriptor_script(&descriptor_str),
                 &path,
+                crate::key_claims::PREFIX_REMEDY,
             )?;
             (xpub, fp, path, None, None)
         } else if subkeys.contains(&crate::slot_input::SlotSubkey::Entropy) {

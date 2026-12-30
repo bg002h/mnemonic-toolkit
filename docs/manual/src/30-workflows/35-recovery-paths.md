@@ -99,7 +99,8 @@ Add `--from phrase=-` to prove which cosigner is yours, and/or
 `--cosigner @N=<mk1|xpub>` to cross-check another cosigner's key; only the
 positions you supply are marked verified (the verdict stays `PARTIAL`
 otherwise). `wsh` / `sh(wsh)` and taproot NUMS multisig (`tr-multi-a` /
-`tr-sortedmulti-a`) reconstruct; a non-NUMS cosigner-internal taproot `md1` is refused.
+`tr-sortedmulti-a`) reconstruct, and so does a taproot `md1` whose internal key
+is a cosigner's (as a policy restore, with a note that this cosigner can spend alone).
 See [Multisig-cosigner restore](../40-cli-reference/41-mnemonic.md#multisig-cosigner-restore)
 for the full reference.
 
@@ -139,12 +140,25 @@ with both values from `mnemonic convert --from phrase=- --to xpub --to
 fingerprint --scheme bip84` on the seed-holding machine. Without the
 fingerprint the cards record `00000000` and do not match the originals.
 
+If the wallet has a BIP-39 passphrase, neither the ms1 card nor the phrase
+holds it. The new mk1 and md1 come out right only with
+`--passphrase @env:PASSPHRASE` added to `mnemonic bundle` with the phrase, or to
+`mnemonic convert --to xpub --to fingerprint`. Fill the variable first, so that the passphrase does not enter the history:
+`IFS= read -rs PASSPHRASE; export PASSPHRASE` (in fish,
+`read -s -x --delimiter \n PASSPHRASE`), then type it and press Enter: nothing is
+shown. At the end type `unset PASSPHRASE`
+(in fish, `set -e PASSPHRASE`).
+
 ## Single-sig wallet — seed is the only thing left
 
 If you have *only* the seed phrase (no cards), import the phrase
-into a wallet that supports BIP-39 directly. Standard wallet apps
-(Bitcoin Core, Sparrow, Electrum, hardware wallets) recover from
-phrase; the m-format constellation bundle is a *backup*, not a *requirement*.
+into a wallet that supports BIP-39 directly. Sparrow, Electrum (choose
+its option for a BIP-39 seed) and hardware wallets recover from the
+phrase; Bitcoin Core takes no seed phrase. The m-format constellation
+bundle is a *backup*, not a *requirement*.
+
+If the wallet had a BIP-39 passphrase, you need that too: the phrase
+without it opens another wallet, which is empty, and nothing tells you so.
 
 If you previously used a non-default template (BIP-86 taproot, for
 example), specify it on import; the seed alone does not record the
@@ -166,7 +180,9 @@ md1 are intact. Recovery:
 
 ## Multisig wallet — md1 is lost or unreadable
 
-Re-derive from any cosigner's xpub set:
+The mk1 cards hold every key, but not the threshold and not the kind of
+script (`--scheme`). You must know both, from your records or from a wallet
+program that still has the wallet. Then rebuild from the cosigners' xpubs:
 
 ```sh
 mnemonic export-wallet \
@@ -250,7 +266,7 @@ multisig).
 | Scenario | Recoverable? |
 |---|---|
 | Single-sig, all cards intact | yes (trivially) |
-| Single-sig, ms1 only | yes — import phrase into BIP-39 wallet |
+| Single-sig, ms1 only | yes: import the phrase into a BIP-39 wallet. If the wallet had a passphrase, only with that passphrase |
 | Single-sig, mk1 + md1 only | yes (watch-only); spending requires the seed |
 | Single-sig, no ms1 + no seed | no |
 | 2-of-3 multisig, 2 cosigners' ms1s + md1 | yes |

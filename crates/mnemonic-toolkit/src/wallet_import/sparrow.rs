@@ -707,6 +707,7 @@ impl WalletFormatParser for SparrowParser {
             }
             substituted
         };
+        let substituted = neutral_keys(substituted, &keystores)?;
         // Sanity: no leftover `@N/**` placeholders. (If the script_template
         // refers to an `@i` beyond `keystores.len()`, the substitution would
         // leave it intact — surface as a parse error rather than feeding
@@ -810,6 +811,32 @@ impl WalletFormatParser for SparrowParser {
             provenance: ImportProvenance::Sparrow(source_metadata),
         }])
     }
+}
+
+/// The descriptor with every keystore's key in its neutral `xpub`/`tpub` form. A SLIP-0132
+/// prefix must name the script and the path that the file states. A key that cannot be read
+/// stays as written: the parser below reports it.
+fn neutral_keys(descriptor: String, keystores: &[KeystoreParts]) -> Result<String, ToolkitError> {
+    let script = crate::key_claims::descriptor_script(&descriptor);
+    let mut out = descriptor;
+    for (i, ks) in keystores.iter().enumerate() {
+        let Ok((neutral, variant)) = crate::slip0132::normalize_xpub_prefix(&ks.xpub) else {
+            continue;
+        };
+        let Ok(path) = ks.derivation.parse() else {
+            continue;
+        };
+        crate::key_claims::check_prefix(
+            i as u8,
+            variant,
+            script,
+            &path,
+            "Compare the script type of the wallet and the path of this key with the signer, \
+             correct them in Sparrow, and export the file again.",
+        )?;
+        out = out.replace(&ks.xpub, &neutral);
+    }
+    Ok(out)
 }
 
 /// Per-keystore raw fields extracted from `keystores[i]`.

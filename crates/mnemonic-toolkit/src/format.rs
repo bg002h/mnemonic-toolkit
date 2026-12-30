@@ -110,6 +110,11 @@ pub struct BundleJson {
     pub md1: Vec<String>,
     pub multisig: Option<MultisigInfo>,
     pub privacy_preserving: bool,
+    /// Whether a BIP-39 passphrase was used, which is on none of the cards.
+    /// `None` leaves it out: without a seed (keys alone, or an imported wallet) nobody
+    /// here can know it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub passphrase_used: Option<bool>,
 }
 
 /// Additive partial-decode descriptor (pathless/dead-card partial-decode,

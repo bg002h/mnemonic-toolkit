@@ -40,6 +40,16 @@ on stderr is a reminder that the phrase is on your terminal and
 should not stay there — redirect to a file or pipe through `age -e`
 if you need to persist it.
 
+**If the wallet had a BIP-39 passphrase, you need that too.** No card holds it.
+The phrase without it, or with a wrong one, opens another wallet, which is empty,
+and a wallet program gives no error. The other two cards do show it:
+`mnemonic verify-bundle` with the phrase and all cards says `result: mismatch`
+while the passphrase is missing or wrong, and `result: ok` with the right one.
+Give it with `--passphrase @env:PASSPHRASE`, after
+`IFS= read -rs PASSPHRASE; export PASSPHRASE` (in fish,
+`read -s -x --delimiter \n PASSPHRASE`). If the wallet you open is empty, look for a
+passphrase before you conclude that the coins are gone.
+
 ## Step 2 — recover xpub, fingerprint, and path from mk1
 
 The two mk1 strings are passed positionally to `mk decode`:
@@ -89,7 +99,7 @@ with `<0;1>` covering the external-and-change descriptor pair.
 
 You now have everything a watch-only wallet needs (xpub, path,
 fingerprint, template) and everything a signer needs (the
-phrase). Re-running [`mnemonic verify-bundle`](24-verify.md)
+phrase, and the passphrase if the wallet has one). Re-running [`mnemonic verify-bundle`](24-verify.md)
 with the recovered values is a useful final sanity check — it
 makes the same checks as the original verification, the wallet that
 the key card names included, and confirms that the three plates still

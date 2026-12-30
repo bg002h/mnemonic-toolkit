@@ -52,8 +52,7 @@ type Aes256CbcEnc = cbc::Encryptor<Aes256>;
 type Aes128CbcDec = cbc::Decryptor<Aes128>;
 
 // ── ECIES BIE1 (whole-file storage decrypt) imports ───────────────────────
-use bitcoin::secp256k1::{PublicKey, Scalar, Secp256k1};
-use crypto_bigint::{Encoding, NonZero, U512};
+use bitcoin::secp256k1::{PublicKey, Scalar, Secp256k1, SecretKey};
 use flate2::read::ZlibDecoder;
 use hmac::{Hmac, Mac};
 use pbkdf2::pbkdf2;
@@ -213,12 +212,6 @@ pub fn encrypt_field(plaintext: &str, password: &[u8], iv: &[u8; 16]) -> String 
 //   blob[:-32]; AES-128-CBC.
 // ════════════════════════════════════════════════════════════════════════
 
-/// secp256k1 group order `n`, zero-LEFT-padded to 64 bytes for `U512`
-/// reduction (128 hex chars: 64 zeros || 64 chars of n).
-const SECP256K1_ORDER_U512_BE_HEX: &str =
-    "0000000000000000000000000000000000000000000000000000000000000000\
-     FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFEBAAEDCE6AF48A03BBFD25E8CD0364141";
-
 /// Library-local error for the ECIES BIE1 storage-decrypt path. Distinct from
 /// [`ElectrumDecryptError`] (Format A): the failure modes and the
 /// AES-128/ECDH vs AES-256/sha256d semantics are disjoint. Variants are
@@ -300,16 +293,34 @@ pub fn derive_storage_eckey(password: &[u8]) -> Result<Zeroizing<[u8; 32]>, Ecie
     pbkdf2::<Hmac<Sha512>>(password, b"", 1024, secret.as_mut_slice())
         .expect("pbkdf2 fill must succeed (dkLen + iters in supported range)");
     // scalar = int.from_bytes(secret, 'big') mod n.
-    let n = Option::from(NonZero::new(U512::from_be_hex(SECP256K1_ORDER_U512_BE_HEX)))
-        .expect("secp256k1 group order is nonzero");
-    let reduced = U512::from_be_slice(secret.as_slice()).rem(&n);
-    let reduced_bytes = Zeroizing::new(reduced.to_be_bytes()); // [u8; 64]
-    let mut scalar = Zeroizing::new([0u8; 32]);
-    scalar.copy_from_slice(&reduced_bytes[32..64]);
-    if scalar.iter().all(|&b| b == 0) {
-        return Err(EciesDecryptError::InvalidScalar);
+    mod_group_order(&secret)
+        .map(|k| Zeroizing::new(k.secret_bytes()))
+        .ok_or(EciesDecryptError::InvalidScalar)
+}
+
+/// The big-endian number modulo the group order of secp256k1, `None` for zero.
+/// libsecp256k1 does the arithmetic, in constant time: the number is read in
+/// parts of 128 bits, each below the order, `sum = sum * 2^128 + part`.
+fn mod_group_order(number: &[u8; 64]) -> Option<SecretKey> {
+    let mut shift = [0u8; 32];
+    shift[15] = 1;
+    let shift = Scalar::from_be_bytes(shift).expect("2^128 is below the group order");
+    let mut sum: Option<SecretKey> = None;
+    for part in number.chunks_exact(16) {
+        let mut wide = Zeroizing::new([0u8; 32]);
+        wide[16..].copy_from_slice(part);
+        let shifted = sum.map(|k| k.mul_tweak(&shift).expect("neither factor is zero"));
+        sum = match shifted {
+            // An error here is the sum zero.
+            Some(k) => {
+                let part = Scalar::from_be_bytes(*wide).expect("a part is below the group order");
+                k.add_tweak(&part).ok()
+            }
+            // An error here is the part zero.
+            None => SecretKey::from_slice(wide.as_slice()).ok(),
+        };
     }
-    Ok(scalar)
+    sum
 }
 
 /// Decrypt an Electrum BIE1 ECIES message given the recipient private scalar.
@@ -407,6 +418,11 @@ pub fn ecies_decrypt_storage(
     Ok(out)
 }
 
+/// The base64 of a wallet file without its line breaks.
+pub fn without_whitespace(text: &str) -> String {
+    text.split_whitespace().collect()
+}
+
 /// Magic-byte discriminator for an Electrum storage-encrypted wallet file.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ElectrumStorageMagic {
@@ -424,12 +440,14 @@ pub enum ElectrumStorageMagic {
 /// `{...}` contains `{`, which is not in the base64 alphabet, so the decode
 /// fails — no false-positive against the JSON / text-prefix sniff paths.
 ///
-/// Trims ASCII whitespace (files commonly carry a trailing newline) and uses
-/// the same `base64::STANDARD` engine as [`ecies_decrypt_message`], so a
-/// positive detection guarantees the same trimmed input feeds the decrypt.
+/// Leaves out whitespace (a file commonly has a newline at its end, and a mail
+/// program breaks the line) and uses the same `base64::STANDARD` engine as
+/// [`ecies_decrypt_message`], so a positive detection guarantees the same input
+/// feeds the decrypt.
 pub fn detect_storage_magic(blob: &[u8]) -> Option<ElectrumStorageMagic> {
-    let trimmed = std::str::from_utf8(blob).ok()?.trim();
-    let raw = BASE64.decode(trimmed).ok()?;
+    let raw = BASE64
+        .decode(without_whitespace(std::str::from_utf8(blob).ok()?))
+        .ok()?;
     if raw.len() < 85 {
         return None;
     }
@@ -689,6 +707,36 @@ mod tests {
     }
 
     // ── derive_storage_eckey ──────────────────────────────────────────────
+
+    /// Expected values from Python: `int(number, 16) % n`.
+    #[test]
+    fn mod_group_order_at_the_edges() {
+        const N: &str = "fffffffffffffffffffffffffffffffebaaedce6af48a03bbfd25e8cd0364141";
+        const N_AND_1: &str = "fffffffffffffffffffffffffffffffebaaedce6af48a03bbfd25e8cd0364142";
+        let zero = "0".repeat(64);
+        let one = format!("{:0>64}", 1);
+        let max = "f".repeat(128);
+        for (number, want) in [
+            (format!("{zero}{zero}"), None),
+            (format!("{zero}{one}"), Some(one.as_str())),
+            (format!("{zero}{N}"), None),
+            (format!("{zero}{N_AND_1}"), Some(one.as_str())),
+            (format!("{N}{zero}"), None),
+            (format!("{N}{one}"), Some(one.as_str())),
+            (
+                format!("{one}{zero}"),
+                Some("000000000000000000000000000000014551231950b75fc4402da1732fc9bebf"),
+            ),
+            (
+                max,
+                Some("9d671cd581c69bc5e697f5e45bcd07c6741496c20e7cf878896cf21467d7d13f"),
+            ),
+        ] {
+            let bytes: [u8; 64] = hex::decode(&number).unwrap().try_into().unwrap();
+            let got = mod_group_order(&bytes).map(|k| hex::encode(k.secret_bytes()));
+            assert_eq!(got.as_deref(), want, "{number}");
+        }
+    }
 
     #[test]
     fn derive_storage_eckey_pw123_known_scalar() {

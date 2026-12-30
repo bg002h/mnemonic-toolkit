@@ -21,11 +21,10 @@ The `q = 32` choice in codex32 is what makes the alphabet a 32-character bech32 
 BIP-93 inherits the bech32\index{bech32} alphabet (introduced for BIP-173\index{BIP-173} SegWit addresses) with deliberate visual-disambiguation properties:
 
 ```text
-0123456789  → q p z r y 9 x 8 g f      (no '0' / 'O' confusion)
-acdefghjklmnpqrstuvwxyz → 2 t v d w 0 s 3 4 5 h 7 e 6 m u a c l    (no '1' / 'l' confusion)
+values 0 to 31, in this order:  qpzry9x8gf2tvdw0s3jn54khce6mua7l
 ```
 
-(The actual table is in BIP-93 and bech32. The non-trivial property: every pair of characters that could plausibly be confused on a worn engraving — `0`/`O`, `1`/`l`/`I`, `b`/`6`/`8`, `5`/`S`, `2`/`Z` — maps to characters with *different* GF(32) values, so a misread is detected by the BCH check.)
+(`q` is 0, `p` is 1, `z` is 2, and so on to `7`, which is 30, and `l`, which is 31. The characters `1`, `b`, `i` and `o` are not in it. Two characters of the alphabet that look alike on a worn engraving have *different* GF(32) values, so a misread is detected by the BCH check.)
 
 Each character carries 5 bits, so an `n`-character card holds `5n` bits of (data + check) capacity. The HRP and separator are not in the BCH-protected space; they are read literally and used as cofactors in the polynomial computation (see "HRP mixing" below).
 
@@ -37,7 +36,7 @@ The implication for cross-implementation work: an ms1 implementation in any othe
 
 ## md1 and mk1: forked BCH plumbing
 
-md1 and mk1 use BCH codes over GF(32) with the *same algebraic machinery* as codex32 — same alphabet, same field, same encoding/decoding algorithms, **same generator polynomial coefficients**. The fork is not in the polynomial; it is in the **target residue** and the **HRP-mixing convention** layered on top of the shared generator.
+md1 and mk1 use BCH codes over GF(32) with the *same algebraic machinery* as codex32 — same alphabet, same field, same encoding/decoding algorithms, **same generator polynomial coefficients** (regular and long code alike). The fork is not in the polynomial; it is in the **target residue** and the **HRP-mixing convention** layered on top of the shared generator.
 
 md1's reference implementation pins one BCH code (the v0.11+ regular code\index{regular code}; the historical long code\index{long code} was retired together with the v0.x wire format). The generator coefficients (`GEN_REGULAR` in `crates/md-codec/src/bch.rs`) are the standard BCH(93,80,8) polynomial used across the bech32/codex32 family. The per-format differentiation appears in `MD_REGULAR_CONST`\index{MD\_REGULAR\_CONST} — a non-zero 65-bit constant derived from the top 65 bits of `SHA-256("shibbolethnums")` — that the verifier compares the polymod\index{polymod} output against. The format-specific constant is the **target residue**\index{target residue}. mk1's `bch.rs` follows the same shape with its own format-specific constant.
 
@@ -47,16 +46,25 @@ The BIP-93 design distance\index{BIP-93 design distance} properties — guarante
 
 The HRP is mixed in via the standard **BIP-173 HRP expansion**\index{HRP-mixing}: each character of the HRP contributes two values to the polymod input, namely `c >> 5` (the high-3-bit half) and `c & 31` (the low-5-bit half), with a zero separator between the two halves. The expanded HRP is *prepended* to the data + checksum stream before the polymod runs; the generator itself is unchanged. The reference implementation is at `crates/md-codec/src/bch.rs::hrp_expand`.
 
-The verify path is therefore:
+The verify path for md1 and mk1 is therefore:
 
 1. Take `hrp_expand(hrp) || data_symbols || check_symbols` as a flat GF(32)-symbol stream.
-2. Compute the polymod from a fixed initial state (`POLYMOD_INIT`).
-3. Compare the result against the format-specific target residue (`MD_REGULAR_CONST` for md1; a different constant for mk1; `0` for ms1 via BIP-93 codex32).
+2. Compute the polymod from the fixed initial state `POLYMOD_INIT = 0x23181b3`.
+3. Compare the result against the target residue of the format and the code.
+
+**ms1 is computed as BIP-93 writes it, without the HRP expansion:** the stream is `data_symbols || check_symbols` alone, and the initial state is `0x23181b3`. (That number is the state after the expanded HRP `ms`, counted from `1`; md1 and mk1 start from it and then add their own HRP.)
+
+| Format | Code | HRP expanded into the stream | Target residue |
+|---|---|---|---|
+| ms1 | regular | no | `0x10ce0795c2fd1e62a` (BIP-93 `MS32_CONST`) |
+| md1 | regular | yes | `0x0815c07747a3392e7` |
+| mk1 | regular | yes | `0x1062435f91072fa5c` |
+| mk1 | long | yes | `0x41890d7e441cbe97273` |
 
 Consequences:
 
 1. **No cross-format confusion.** A decoder applying mk1's target-residue check to an md1 string fails the comparison, regardless of payload content. The forked encoding prevents an md1 card from being mistakenly decoded as an mk1 card or vice versa, even when the character set overlaps.
-2. **Format identification by prefix alone.** The HRP (`ms` / `mk` / `md`) is structurally inseparable from the polymod input. Stripping the HRP before BCH verification produces a different polymod path that matches no format's target residue. Format identification is therefore: read the HRP, dispatch to the correct codec, run its polymod with HRP-expanded prefix, compare against the format's target residue.
+2. **Format identification by prefix alone.** The HRP (`ms` / `mk` / `md`) is structurally inseparable from the polymod input. Stripping the HRP before BCH verification produces a different polymod path that matches no format's target residue. Format identification is therefore: read the HRP, dispatch to the correct codec, run its polymod (for md1 and mk1 with the HRP-expanded prefix, for ms1 from its start value), compare against the format's target residue.
 3. **md1 and mk1 are distinct in the residue, not the polynomial.** Same generator polynomial, different target constants. There is no possibility of an mk1 codeword's polymod output accidentally matching `MD_REGULAR_CONST` (or vice versa) for any non-trivial payload.
 
 ### Why fork at all?
@@ -71,19 +79,19 @@ A previously-planned `mc-codex32` shared-crate extraction (sharing the forked-BC
 
 ## Worked decode example (no errors)
 
-The cleanest way to convince yourself the BCH math is concrete: walk through a short md1 card by hand. Take the corpus vector for `wpkh_basic`:
+The cleanest way to convince yourself the BCH math is concrete: walk through a short md1 card by hand. Take the corpus vector for `wpkh_basic`, the template `wpkh(@0/<0;1>/*)`:
 
 | Part | Value |
 |---|---|
 | HRP | `md` |
 | Separator | `1` |
-| Data symbols | `yqpqqxqq` |
-| Check symbols | `8xtwhw4xwn4qh` |
+| Data symbols | `pqqgqpsq` |
+| Check symbols | `w3qj3kpgceney` |
 | Full card | `md1pqqgqpsqw3qj3kpgceney` |
 
 Each character (data + check) is one GF(32) symbol. The decoder:
 
-1. Strips `md1` (HRP + separator); retains `yqpqqxqq8xtwhw4xwn4qh` as the GF(32)-symbol stream.
+1. Strips `md1` (HRP + separator); retains `pqqgqpsqw3qj3kpgceney` as the GF(32)-symbol stream.
 2. Computes the BCH syndrome by polynomial division: feed the stream + HRP-mixed initial state into the polynomial computation; read off the residue.
 3. For a conforming md1 card, the residue equals the target residue `R_md1` (the format-specific constant pinned in `md-codec`'s `bch.rs`).
 4. Decoder proceeds to parse the data symbols into the v0.30 wire format payload (§II.1).
@@ -92,9 +100,9 @@ For an actual bit-by-bit trace of the polynomial computation, see the reference 
 
 ## Error-detection guarantees
 
-md1 and mk1 ship with one BCH code each (the regular code; the historical long code was retired in md-codec v0.12 along with the rest of the v0.x wire format). ms1 inherits both regular and long codes from BIP-93 codex32. The guaranteed-correction counts follow from the BIP-93 BCH design distance:
+md1 uses the regular code only (its historical long code was retired in md-codec v0.12 along with the rest of the v0.x wire format). mk1 uses both: a string whose data part has 14 to 93 symbols is in the regular code, one of 96 to 108 symbols in the long code, and 94 and 95 do not occur. The first string of every mk1 card is a long one, with a checksum of 15 characters. ms1 uses the regular code; BIP-93 defines a long one that no ms1 needs. The guaranteed-correction counts follow from the BIP-93 BCH design distance:
 
-| Error pattern | md1 / mk1 (regular only) | ms1 regular (BIP-93) | ms1 long (BIP-93) |
+| Error pattern | md1, and mk1's short strings (regular) | ms1 (regular) | mk1's long strings |
 |---|---|---|---|
 | Corrected (random-position substitutions) | Up to 4 | Up to 4 | Up to 4 |
 | Corrected (known-position erasures) | Up to 8 | Up to 8 | Up to 8 |
@@ -111,13 +119,13 @@ What the BCH does *not* protect against:
 
 md1 carried a long code in v0.x — used for payloads exceeding the regular envelope. v0.12 introduced bit-aligned chunking (multiple regular-code cards carrying a chunked payload), which subsumed the long code's role; the long-code path was dropped at the same time. The `md` CLI refuses `--force-long-code` with exit 64.
 
-ms1 inherits BIP-93's regular + long codes unchanged. mk1's situation mirrors md1's (regular only).
+mk1 kept its long code: a decoder for mk1 needs both (§II.2).
 
 ## Summary
 
 - All three formats use BCH codes over GF(32) with the BIP-93 design distance.
 - ms1 uses BIP-93 codex32 directly via `rust-codex32`.
-- md1 and mk1 share the BIP-93 generator polynomial and the standard BIP-173 HRP-expansion scheme; they differ from codex32 (and from each other) only in the **target residue** the verifier compares the polymod output against.
+- md1 and mk1 share the BIP-93 generator polynomials. They differ from codex32 in the HRP, which they mix in with the BIP-173 expansion, and from codex32 and each other in the **target residue** the verifier compares the polymod output against.
 - The forked-vs-direct split is deliberate; the `mc-codex32` shared-crate extraction was retired on 2026-05-03.
 - Cross-card binding (the wallet tie and the invariants of §IV.2) is enforced at the toolkit layer, not the BCH layer.
 

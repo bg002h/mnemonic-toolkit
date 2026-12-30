@@ -1,1 +1,2 @@
 error: ms1 string length 49 not in allowed set [50, 51, 56, 58, 62, 64, 69, 70, 75, 77]
+note: a card has a wrong, missing or added character. `mnemonic repair --ms1 -` corrects up to 4 wrong ones in each string, and with --max-indel 1 also one that is missing or added.

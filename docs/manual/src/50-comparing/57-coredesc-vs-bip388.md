@@ -15,7 +15,7 @@ shallow.
 |---|---|---|
 | Shape | flat string | JSON object |
 | Inline keys | full xpubs in the string | placeholders `@0`, `@1`; xpubs in `keys_info` |
-| Multipath | inline `<0;1>/*` | template-side `@N/**` (per-key path elided into the placeholder) |
+| Multipath | inline `<0;1>/*` | template-side `@N/**`, which is short for `@N/<0;1>/*` |
 | Master fingerprint | inline `[fp/path]` prefix | in `keys_info` strings |
 | Origin paths | inline | in `keys_info` strings |
 | Hardware-wallet display | full string | template-only (privacy) |
@@ -28,7 +28,7 @@ Both, via `mnemonic export-wallet --format <bitcoin-core | bip388>`:
 
 - **`bitcoin-core` (default)** — JSON array of single-string
   descriptors, suitable for `bitcoin-cli importdescriptors`. Both
-  receive (`<0;1>/0/*`) and change (`<0;1>/1/*`) descriptors are
+  receive (`/0/*`) and change (`/1/*`) descriptors are
   emitted.
 - **`bip388`** — single JSON object with `description_template`
   (the template string; written a second time as `desc_template`, the name

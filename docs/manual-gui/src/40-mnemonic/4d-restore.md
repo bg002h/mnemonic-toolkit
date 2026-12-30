@@ -220,10 +220,12 @@ A bare BIP-380 descriptor. See
 Restrict single-sig restore to a single wallet type; omit to emit all
 four (`bip44` / `bip49` / `bip84` / `bip86`). In single-sig mode a
 multisig template is refused (single-sig restore reconstructs multisig
-from `--md1`, not `--scheme`). The same 10 values as
+from `--md1`, not `--scheme`). Beside `--md1` the value must be the type
+of the card (exit 2 otherwise); a single-sig value beside a card that holds
+its keys is refused, the type of the card too (exit 64). The same 10 values as
 [`bundle --scheme`](#mnemonic-bundle-scheme), **plus** the GUI-only
-`(none)` unset sentinel below; for restore only the four single-sig
-values are meaningful (a multisig value refuses in single-sig mode). On
+`(none)` unset sentinel below; without `--md1` only the four single-sig
+values are taken. On
 a fresh form no scheme is chosen; `(none)` undoes a choice.
 `bundle`'s `--scheme` has no such sentinel — export-wallet
 and restore carry it; bundle / verify-bundle / convert stay at 10. The
@@ -416,7 +418,8 @@ OWN seed is used at — one own key per account (e.g. `0,1,2,3` for a
 4-own-slot policy); the search places each own-derived key. Mutually
 exclusive with [`--own-account-max`](#mnemonic-restore-own-account-max).
 The GUI renders this as a Number widget (or a text field for the
-comma-list multisig form); no `?` help-icon.
+comma-list multisig form); no `?` help-icon. Beside an `md1` card that
+holds its keys it is refused (exit 64): the card states the paths.
 
 ## `--count` {#mnemonic-restore-count}
 
@@ -496,6 +499,10 @@ derived-vs-expected under a `✗ MISMATCH` banner and no descriptors are
 emitted (unless `--allow-mismatch`). The GUI renders this as a Text
 widget.
 
+Beside an `md1` card that holds its keys, the value must be the master
+fingerprint of the seed in `--from` or of one of the card's keys. A `note:`
+says which: a match with what the card states checks no key.
+
 ## `--expect-xpub` {#mnemonic-restore-expect-xpub}
 
 Reference account xpub. Requires `--scheme` (single-sig only).
@@ -558,6 +565,9 @@ The GUI renders this as a Path widget; `stdio_sentinel: true`.
 
 For a seed restore, `verification.checks` records each supplied reference
 as true or false. A null entry means that reference was not checked.
+For a template card it records the address, the wallet id, the key cards and,
+for one key, the references of the seed; `"key_cards": false` means that a
+key card names another wallet.
 
 Boolean. Emit a single structured JSON object on stdout instead of the
 text document. Seed material is NEVER echoed (redacted by
@@ -673,7 +683,8 @@ Scan both chains (doubles the per-index search cost).
 ## `--allow-search-time` {#mnemonic-restore-allow-search-time}
 
 Text field. You never need it: leave it empty. It is deprecated and ignored
-since v0.99.0, and kept so that old scripts do not fail. There is no time
+since v0.99.0; with a card that holds its keys, a card of one key or no card
+it is refused (exit 64). There is no time
 limit on the search to raise: the search runs until it finishes, filled or
 not. The limit on the size of the search still applies. The field was
 called `--accept-search-time` before.
@@ -684,7 +695,8 @@ Boolean. Ignore any recorded search-thread count, **measure** this
 machine, and overwrite the `[search]` section of `~/.mnemonic/mt.conf`.
 The optimal thread count is a property of the machine, so it is
 measured once and reused; use this after a hardware change, or when
-the recorded value looks wrong.
+the recorded value looks wrong. A search of fewer than 10,000 orders of
+the keys measures nothing, and says so.
 
 ## Worked example — single-sig BIP-84 restore from the canonical phrase
 
@@ -724,6 +736,8 @@ you know the reference itself is wrong.
 | `--scheme <multisig value>` (single-sig restore) | refused — reconstruct multisig via `--md1` |
 | `--expect-fingerprint` / `--expect-xpub` mismatch | exit 1 (`RestoreMismatch`) unless `--allow-mismatch` |
 | `--expect-fingerprint` not 8 hex digits, or `--expect-xpub` not an extended public key | exit 2, even with `--allow-mismatch` |
+| `--md1` card that holds its keys, with `--account`, `--own-account-max`, `--search-cosigner-subset`, `--search-addr-min`/`-max`, `--search-chain`, `--recalibrate-threads` or `--allow-search-time`, or with a `--language` other than `english` and no `--from` | exit 64, `... does not apply to an md1 card that holds its keys: ...` |
+| `--scheme` that is not the type of the `--md1` card | exit 2 (a single-sig value beside a card that holds its keys: exit 64) |
 | `--cosigner @N=` mismatch against the md1 slot | exit 1 unless `--allow-mismatch` |
 | `--md1` `@-in-both` taproot shape | exit 2 (faithful card preserved) |
 | `--language` conflicting with a `mnem`-kind ms1's wire language | refused |

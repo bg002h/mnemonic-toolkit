@@ -87,28 +87,41 @@ The origin-path declaration encodes the BIP-32 derivation prefix shared by all p
 In **shared mode** (`divergent_paths = 0`):
 
 ```text
-| 4:depth | depth × component |
+| 5:n−1 | 4:depth | depth × component |
 ```
 
 In **divergent mode** (`divergent_paths = 1`):
 
 ```text
-| 4:depth_0 | depth_0 × component | 4:depth_1 | depth_1 × component | … |
+| 5:n−1 | 4:depth_0 | depth_0 × component | 4:depth_1 | depth_1 × component | … |
 ```
 
-One path per `@N` placeholder, in placeholder-index order. The total number of paths is determined by `n` (the placeholder count, derived from the tree).
+Both begin with `n − 1` in 5 bits, where `n` (1 to 32) is the number of placeholders. It is read here, before the tree. Divergent mode then has `n` paths, one per `@N` placeholder, in placeholder-index order.
 
 Each component is encoded as:
 
 ```text
-| 1:hardened | 7-or-more bits varint:index |
+| 1:hardened | 4-or-more bits varint:index |
 ```
 
-The variable-width integer encoding is a length-prefixed varint (LP4-ext varint\index{LP4-ext varint} per BIP draft §"LP4-ext varint"): the first 4 bits are the length minus 1 (giving 1–16 four-bit groups), followed by the actual index in MSB-first bit order.
+The variable-width integer encoding is a length-prefixed varint (LP4-ext varint\index{LP4-ext varint} per BIP draft §"LP4-ext varint"; `crates/md-codec/src/varint.rs`):
+
+```text
+L < 15:   | 4:L | L:value |
+L = 15:   | 4:15 | 4:L_high | 14:low | L_high:high |      value = (high << 14) | low
+```
+
+`L` is the number of value bits, so `0` is `0000` alone and `84` is `0111 1010100`. `L = 15` does not mean 15 bits: it marks the longer form, for values that need 15 to 29 bits. An encoder uses the shortest form.
 
 ### Use-site-path declaration\index{use-site-path declaration}
 
 Documents the *suffix* path applied at the descriptor's wildcard position (e.g., `/0/*`, `/<0;1>/*`). Always present (even for descriptors without an explicit suffix; the empty suffix encodes as `multipath = null + wildcard_hardened = 0`).
+
+```text
+| 1:has_multipath | [3:count−2 | count × (1:hardened | varint:value)] iff has_multipath | 1:wildcard_hardened |
+```
+
+`/<0;1>/*` is therefore 16 bits: `1 000 0 0000 0 0001 1 0`.
 
 ### Tree
 
@@ -122,7 +135,20 @@ Tags are drawn from a 6-bit primary code space (`0x00`–`0x3F`); primary `0x3F`
 
 ### TLV section\index{TLV section}
 
-A bit-aligned sequence of optional metadata blocks (Fingerprints, Pubkeys, OriginPathOverrides, Unknown). Each TLV is identified by a 5-bit tag from a **separate** namespace from the bytecode 6-bit space (BIP draft §"TLV tag allocations"). The TLV section terminates by end-of-bytecode rather than a length prefix — see BIP draft §"End-of-section detection (rollback-as-padding)" for the trailing-padding tolerance at the section boundary.
+A bit-aligned sequence of optional metadata blocks. Each TLV is identified by a 5-bit tag from a **separate** namespace from the bytecode 6-bit space (BIP draft §"TLV tag allocations"):
+
+```text
+| 5:tag | varint:length in bits | length bits of (kiw:index | value) records |
+```
+
+| Tag | Block | Value of each record |
+|---|---|---|
+| `0x00` | `UseSitePathOverrides` | a use-site path (as above) for this `@N`, in place of the shared one |
+| `0x01` | `Fingerprints` | 32 bits: the master fingerprint of this `@N` |
+| `0x02` | `Pubkeys` | 520 bits: chain code (32 bytes), then the compressed public key (33 bytes) |
+| `0x03` | `OriginPathOverrides` | an origin path (`4:depth`, then the components) for this `@N` |
+
+Tags stand in ascending order, each at most once, and the records of a block in ascending index order. **A decoder MUST refuse a card with any other tag** (`Error::UnknownTlv`), and must not skip block `0x00`: without it the addresses are those of another wallet. The TLV section terminates by end-of-bytecode rather than a length prefix — see BIP draft §"End-of-section detection (rollback-as-padding)" for the trailing-padding tolerance at the section boundary.
 
 The reference implementation pins TLV handling in `crates/md-codec/src/tlv.rs`.
 
@@ -133,10 +159,10 @@ The 36 allocated primary tags. Authoritative source: `crates/md-codec/src/tag.rs
 | Primary | Operator | Operator data | Children | Notes |
 |---|---|---|---|---|
 | `0x00` | `wpkh()`\index{Tag::Wpkh} | `key_index`\index{key\_index} (kiw bits) | 0 | Top-level: ACTIVE. As `sh(wpkh)` inner: ACTIVE. |
-| `0x01` | `tr()`\index{Tag::Tr} | 1-bit `is_nums`\index{is\_nums} + (`key_index` if `!is_nums`) + 1-bit `has_tree` + optional tree | 0 or 1 | See "NUMS encoding" below. |
+| `0x01` | `tr()`\index{Tag::Tr} | 1-bit `is_nums`\index{is\_nums} + (1-bit `kind` if `is_nums`, `key_index` if not) + 1-bit `has_tree` + optional tree | 0 or 1 | See "NUMS encoding" below. |
 | `0x02` | `wsh()`\index{Tag::Wsh} | — | 1 | Top-level: ACTIVE. As `sh(wsh)` inner: ACTIVE. |
 | `0x03` | `sh()`\index{Tag::Sh} | — | 1 | Top-level only (per Sh wrapper restriction matrix). |
-| `0x04` | `pkh()`\index{Tag::Pkh} | `key_index` (kiw bits) | 0 | Top-level: REJECTED. |
+| `0x04` | `pkh()`\index{Tag::Pkh} | `key_index` (kiw bits) | 0 | Top-level: ACTIVE (BIP-44). |
 | `0x05` | TapTree inner-node | — | 2 (left / right subtree) | Multi-leaf TapTree branching; recursive. |
 | `0x06` | `multi()`\index{Tag::Multi} | 5-bit `k−1` + 5-bit `n−1` + n × `key_index` (kiw bits) | 0 (raw indices) | Multi-family raw-index packing. |
 | `0x07` | `sortedmulti()` | as `multi()` | 0 | |
@@ -188,10 +214,10 @@ The reference implementation pins these as `Body::KeyArg`\index{Body::KeyArg}, `
 The `tr()` operator (`0x01`) has the special body shape:
 
 ```text
-| 6:Tag::Tr | 1:is_nums | [kiw:key_index iff !is_nums] | 1:has_tree | [tree iff has_tree] |
+| 6:Tag::Tr | 1:is_nums | [1:kind iff is_nums] | [kiw:key_index iff !is_nums] | 1:has_tree | [tree iff has_tree] |
 ```
 
-When `is_nums = 1`, the Taproot internal key\index{taproot internal key} is the BIP-341\index{BIP-341} NUMS\index{NUMS} H-point:
+When `is_nums = 1`, nobody holds the Taproot internal key\index{taproot internal key}, and the `kind` bit that follows says which such key it is. `kind = 1` is Liana's unspendable key: an extended key with the public key `02` followed by the H-point below, and as chain code the SHA-256 of the 33-byte public keys of all key places in the leaves, as they stand in the xpubs (not derived), from left to right, repeats included; depth, parent fingerprint and child number are 0. Its addresses use `/0/i` for receiving and `/1/i` for change, whatever the use-site path of the wallet is (`nums.rs`, `to_miniscript.rs`). `kind = 0` is the BIP-341\index{BIP-341} NUMS\index{NUMS} H-point:
 
 ```text
 50929b74c1a04954b78b4b6035e97a5e078a5a0f28ec96d547bfee9ace803ac0
@@ -199,7 +225,7 @@ When `is_nums = 1`, the Taproot internal key\index{taproot internal key} is the 
 
 and the `key_index` field is **suppressed entirely on the wire** (no kiw-bit field follows). When `is_nums = 0`, a `kiw`-bit `key_index` field follows. Values `≥ n` are rejected with `Error::NUMSSentinelConflict`\index{Error::NUMSSentinelConflict} (the field name is historical; the rejection fires for `is_nums = 0 ∧ key_index ≥ n`).
 
-**Canonicalisation invariant.** Encoders MUST emit `is_nums = 1` iff the descriptor's `tr()` internal key is exactly the BIP-341 NUMS H-point. Encoders MUST emit `is_nums = 0` with `key_index = i` (`0 ≤ i < n`) for any `@i` placeholder internal key.
+**Canonicalisation invariant.** Encoders MUST emit `is_nums = 1` iff the descriptor's `tr()` internal key is exactly the BIP-341 NUMS H-point (`kind = 0`) or Liana's unspendable key for the same tree (`kind = 1`). Encoders MUST emit `is_nums = 0` with `key_index = i` (`0 ≤ i < n`) for any `@i` placeholder internal key.
 
 **History.** The encoding evolved across three versions:
 
@@ -221,7 +247,7 @@ The bytecode has a small set of rules that an encoder MUST follow and a decoder 
 2. **Top-level wrapper.** The root tag MUST be one of `{Sh, Wsh, Wpkh, Pkh, Tr}`. Other top-level tags surface as `Error::OperatorContextViolation { tag, context: ContextKind::TopLevel }` (added in v0.31).
 3. **Multi-family raw-index body.** Multi-family bodies are exactly `5 + 5 + n × kiw` bits. Any tag byte appearing in this region is `Error::OperatorContextViolation { tag, context: MultiBody }`.
 4. **Tap-leaf admissible operators.** Inside a TapTree leaf, only BIP-342 admissible operators (per the leaf-allow-list) are permitted; others surface as `Error::ForbiddenTapTreeLeaf`\index{Error::ForbiddenTapTreeLeaf}.
-5. **Mid-stream padding.** Trailing non-zero pad bits cannot have been produced by a conforming encoder. md-codec's decoder does not carry a dedicated pad-bit-rejection error variant; instead, non-zero pad bits either decode into a malformed TLV header (surfacing as `Error::MalformedHeader { detail }`) or run the bitstream short (`Error::BitStreamTruncated`). Trailing **zero** pad bits at the TLV-section boundary are tolerated by the rollback-as-padding mechanism (BIP draft §"TLV section / End-of-section detection"; reference impl at `crates/md-codec/src/tlv.rs::TlvSection::read`).
+5. **Padding.** At most 7 bits stand after the last block, and all are zero: they fill the last symbol of a single string, or the last byte of a chunked card. A decoder refuses non-zero ones (`Error::MalformedPayloadPadding`\index{Error::MalformedPayloadPadding}; `crates/md-codec/src/tlv.rs`), and reads more than 7 bits as a further block.
 
 ## Worked encode: `wpkh(@0/<0;1>/*)` (corpus vector `wpkh_basic`)
 

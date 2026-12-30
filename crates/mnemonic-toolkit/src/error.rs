@@ -951,17 +951,25 @@ impl ToolkitError {
             ToolkitError::DescriptorReparseFailed { detail } => {
                 format!("descriptor re-parse failed during verify-bundle: {detail}")
             }
-            ToolkitError::EnvVarMissing { flag, var, reason } => match reason {
-                EnvVarMissingReason::Unset => format!(
-                    "{flag}: env-var {var} referenced by sentinel is not set"
-                ),
-                EnvVarMissingReason::NotUnicode => format!(
-                    "{flag}: env-var {var} referenced by sentinel is set but not valid UTF-8"
-                ),
-                EnvVarMissingReason::InvalidName => {
-                    format!("{flag}: invalid env-var name `{var}`")
+            ToolkitError::EnvVarMissing { flag, var, reason } => {
+                // A secret typed in the place of the name is named by its length.
+                let secret = !var.contains('_') && crate::argv_shape::not_to_be_shown(var);
+                let var = match secret {
+                    true => format!("({} characters)", var.chars().count()),
+                    false => var.clone(),
+                };
+                match reason {
+                    EnvVarMissingReason::Unset => format!(
+                        "{flag}: env-var {var} referenced by sentinel is not set"
+                    ),
+                    EnvVarMissingReason::NotUnicode => format!(
+                        "{flag}: env-var {var} referenced by sentinel is set but not valid UTF-8"
+                    ),
+                    EnvVarMissingReason::InvalidName => {
+                        format!("{flag}: invalid env-var name `{var}`")
+                    }
                 }
-            },
+            }
             ToolkitError::ExportWalletMissingFields { format, missing } => {
                 crate::wallet_export::build_missing_fields_refusal(format, missing)
             }

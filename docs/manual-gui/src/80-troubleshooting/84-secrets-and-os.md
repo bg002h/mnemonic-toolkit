@@ -49,8 +49,9 @@ residual exposure surface.
   - **macOS / Windows**: the GUI window is already excluded
     from `Cmd+Shift+3`, PrintScreen, and the system screenshot
     APIs. The exclusion fails open (logs a warning) if the
-    platform call fails; verify by attempting a screenshot —
-    the GUI window should render as a black rectangle.
+    platform call fails, and macOS 15.4 and later are reported to
+    ignore it. Try a screenshot before you enter a secret: if the
+    GUI window is not blank in it, your system does not protect it.
   - **Linux**: there is no equivalent occlusion. Disable
     `gnome-screenshot` / `kwin_wayland`'s capture features
     before filling secret-bearing fields, or move the GUI to a

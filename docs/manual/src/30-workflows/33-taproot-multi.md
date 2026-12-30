@@ -121,6 +121,10 @@ command that states it, and `bundle` exits 4 (see
 `--slot @N.path=m/87'/0'/0'` for each key, or the path your cosigners
 really use, and it exits 0.
 
+`/*` gives the wallet one chain of addresses, and change goes to that chain
+too. Write `/<0;1>/*` for each key to get a separate change chain, as most
+wallet programs do.
+
 Cosigner 0's xpub becomes the key-path. The script-path leaf is
 `sortedmulti_a(2, @1, @2)` — only cosigners 1 and 2 in the leaf,
 because cosigner 0 has been promoted out. Any cosigner can hold the

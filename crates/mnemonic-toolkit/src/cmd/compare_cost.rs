@@ -97,6 +97,7 @@ pub fn run<R: Read, W: Write, E: Write>(
             classify_stdin_input(stdin)?
         }
     };
+    refuse_private_key_words(&input)?;
     let engine_args = EngineArgs {
         input,
         feerate_sat_per_vb: args.feerate,
@@ -117,6 +118,22 @@ pub fn run<R: Read, W: Write, E: Write>(
         }
         (e, _) => e,
     })
+}
+
+/// The key names of the policy are printed as they were typed, and any word is a name.
+fn refuse_private_key_words(input: &InputForm) -> Result<(), ToolkitError> {
+    let (InputForm::Miniscript(text) | InputForm::Descriptor(text)) = input;
+    let found = text
+        .split(|c: char| !c.is_ascii_alphanumeric())
+        .find_map(crate::argv_shape::private_key_word);
+    match found {
+        Some(what) => Err(ToolkitError::BadInput(format!(
+            "compare-cost: a key in the policy looks like {what}. It is not printed here. This \
+             command needs no real key: write a short name in its place, such as A. If you typed \
+             the key on the command line, your shell has kept it in its history: treat it as seen."
+        ))),
+        None => Ok(()),
+    }
 }
 
 /// Read the first non-blank line from stdin and classify it as either a

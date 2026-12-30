@@ -914,7 +914,7 @@ impl std::fmt::Display for RepairError {
                 f,
                 "repair: input could not be recovered within --max-indel {max_indel} (HRP '{hrp}'); \
                 check the transcription for other errors or more than {max_indel} inserted/dropped characters{}",
-                if matches!(*hrp, "md" | "mk") { ". This search handles only one damaged string in a set" } else { "" }
+                if matches!(*hrp, "md" | "mk") { ". This search handles only one damaged string, and the strings of one card" } else { "" }
             ),
             RepairError::TooManyErrors { chunk_index, bound } => write!(
                 f,
@@ -1714,6 +1714,34 @@ pub(crate) fn md1_version_note(message: &str) -> Option<&'static str> {
         4 | 8 | 9 | 17 | 20 | 24 => "md1 cards made by earlier releases show this version. That does not make the card bad: mnemonic 0.112.0 and md 0.24.0 read them. Keep the card, and one of those programs, until you have made a new card and checked it.",
         _ => "this does not mean that the card is bad: another release may read it. Keep the card.",
     })
+}
+
+/// Where to go with a damaged card, for a verb that reads it and does not repair it.
+pub(crate) fn damaged_card_note(message: &str) -> Option<String> {
+    let says = |part: &str| message.contains(part);
+    let ms1 = says("ms1 codex32: invalid short checksum")
+        || says("ms1 codex32: invalid long checksum")
+        || says("ms1 string length ");
+    let md1 = says("codex32 decode error: BCH checksum verification failed")
+        || says("md1 codex32 decode: BCH checksum verification failed");
+    if says("mk1 BCH uncorrectable") || says("mk1 data-part length ") {
+        // Reading an mk1 card corrects up to 4 wrong characters by itself.
+        return Some(
+            "more than 4 characters of one mk1 string are wrong, or some are missing or added. \
+             Compare the string with the plate. For one that is missing or added: `mnemonic repair \
+             --max-indel 1` with all strings of the card (2 for two, up to 4)."
+                .to_string(),
+        );
+    }
+    let how = match (ms1, md1) {
+        (true, _) => "`mnemonic repair --ms1 -`",
+        (_, true) => "`mnemonic repair` with all strings of the card",
+        _ => return None,
+    };
+    Some(format!(
+        "a card has a wrong, missing or added character. {how} corrects up to 4 wrong ones in \
+         each string, and with --max-indel 1 also one that is missing or added."
+    ))
 }
 
 /// SPEC_versioning: whether `e` is a refusal of the version rule.
@@ -2598,6 +2626,41 @@ pub(crate) fn mk1_strings_also_wrong(chunks: &[String]) -> Vec<(usize, usize)> {
         .collect()
 }
 
+/// The strings without those of every other key card that is whole, and the new
+/// place of the string at `failing`: the search checks one card.
+fn without_whole_mk1_cards(chunks: &[String], failing: usize) -> (Vec<String>, usize) {
+    let key = |i: usize| parse_mk1_group_key(&chunks[i], i).ok().map(|p| p.key);
+    let keys: Vec<Option<GroupKey>> = (0..chunks.len())
+        .map(|i| if i == failing { None } else { key(i) })
+        .collect();
+    let whole = |k: GroupKey| {
+        let card: Vec<&str> = (0..chunks.len())
+            .filter(|&i| keys[i] == Some(k))
+            .map(|i| chunks[i].as_str())
+            .collect();
+        mk_codec::decode(&card).is_ok()
+    };
+    let kept: Vec<usize> = (0..chunks.len())
+        .filter(|&i| !keys[i].is_some_and(whole))
+        .collect();
+    let at = kept
+        .iter()
+        .position(|&i| i == failing)
+        .expect("the damaged string has no key, so it is kept");
+    (kept.iter().map(|&i| chunks[i].clone()).collect(), at)
+}
+
+/// How many key cards the strings belong to, by the set id in each.
+pub(crate) fn mk1_cards_among(chunks: &[SecretString]) -> usize {
+    let mut keys = std::collections::HashSet::new();
+    for (i, c) in chunks.iter().enumerate() {
+        if let Ok(parsed) = parse_mk1_group_key(c, i) {
+            keys.insert(parsed.key);
+        }
+    }
+    keys.len()
+}
+
 /// Per-card-kind entry point for indel recovery. Dispatches to the per-kind
 /// oracle; returns the `IndelOutcome` or a toolkit error. ms1 = single chunk;
 /// mk1 = locate-the-single-failing-chunk + `mk_codec::decode` reassembly
@@ -2654,10 +2717,11 @@ pub(crate) fn recover_indel_card(
                 // 0 or >1 failing: out of single-region v1 scope.
                 return Ok(crate::indel::IndelOutcome::Unrecoverable);
             }
+            let (rest, at) = without_whole_mk1_cards(chunks, failing[0]);
             let f = failing[0];
             let oracle = Mk1IndelOracle {
-                all_chunks: chunks.to_vec(),
-                failing_index: f,
+                all_chunks: rest,
+                failing_index: at,
             };
             Ok(crate::indel::recover_indel(
                 &chunks[f], "mk", max_indel, e_subst, &oracle,

@@ -702,7 +702,7 @@ pub(crate) fn argv_position(value: &str) -> Option<usize> {
 /// `mt_cli::argv::dense_value` is true for it, then `the <flag> value
 /// (argument N, L characters)`.
 pub(crate) fn shown(flag: &str, value: &str) -> String {
-    if mt_cli::argv::dense_value(value) {
+    if not_to_be_shown(value) {
         let n = value.chars().count();
         match argv_position(value) {
             Some(i) => format!("the {flag} value (argument {i}, {n} characters)"),
@@ -713,11 +713,69 @@ pub(crate) fn shown(flag: &str, value: &str) -> String {
     }
 }
 
+/// Whether a message names `value` by its length only.
+pub(crate) fn not_to_be_shown(value: &str) -> bool {
+    mt_cli::argv::dense_value(value) || is_mini_key(value)
+}
+
+/// The shape of a Casascius mini private key: `S`, then 21, 25 or 29 letters and digits. The
+/// `0`, `O`, `I` and `l` that base58 does not have are what a person types for others.
+fn is_mini_key(value: &str) -> bool {
+    matches!(value.len(), 22 | 26 | 30)
+        && value.starts_with('S')
+        && value.bytes().all(|b| b.is_ascii_alphanumeric())
+}
+
+/// What private key a word of a policy looks like, by its shape alone: a key with a wrong
+/// character is still nearly the whole key.
+pub(crate) fn private_key_word(word: &str) -> Option<&'static str> {
+    let lower = word.to_ascii_lowercase();
+    if is_mini_key(word) {
+        Some("a Casascius mini private key")
+    } else if matches!(word.len(), 50..=53)
+        && word.bytes().all(|b| b.is_ascii_alphanumeric())
+        && word.starts_with(['5', 'K', 'L', '9', 'c'])
+    {
+        Some("a WIF private key")
+    } else if word.len() > 50 && word.get(1..4) == Some("prv") {
+        Some("an extended private key")
+    } else if lower.starts_with("nsec1") && word.len() > 50 {
+        Some("a Nostr private key")
+    } else if looks_like_ms1(word)
+        // With a character that codex32 does not have, or cut short, it is still the card.
+        || lower.starts_with("ms1")
+            && word.len() >= 40
+            && word.bytes().all(|b| b.is_ascii_alphanumeric())
+    {
+        Some("an ms1 card")
+    } else {
+        None
+    }
+}
+
+/// `text` without the private keys and ms1 cards that stand in the program's
+/// arguments, whole or after an `=`: an error names each by its place and length.
+/// The last guard before an error is printed, for a key typed where a file name or
+/// a path belongs.
+pub(crate) fn without_typed_private_keys(text: &str) -> String {
+    let argv = std::env::args_os().map(|a| Zeroizing::new(a.to_string_lossy().into_owned()));
+    let mut out = text.to_string();
+    for (i, arg) in argv.enumerate().skip(1) {
+        for word in arg.split(|c: char| !c.is_ascii_alphanumeric()) {
+            if private_key_word(word).is_some() && out.contains(word) {
+                let n = word.chars().count();
+                out = out.replace(word, &format!("(argument {i}, {n} characters)"));
+            }
+        }
+    }
+    out
+}
+
 /// [`shown`] with the argument number the scan found (rather than the first
 /// argv token equal to the value, which may be another flag's value: `--in P
 /// --out P`; T1 review r1 M1).
 pub(crate) fn shown_at(flag: &str, value: &str, position: Option<usize>) -> String {
-    if mt_cli::argv::dense_value(value) {
+    if not_to_be_shown(value) {
         let n = value.chars().count();
         match position.or_else(|| argv_position(value)) {
             Some(i) => format!("the {flag} value (argument {i}, {n} characters)"),
@@ -735,7 +793,7 @@ pub(crate) fn shown_at(flag: &str, value: &str, position: Option<usize>) -> Stri
 /// digits in a row). Material the classifier does not name (hex with a
 /// typo, a PSBT missing its first character) is never printed back.
 pub(crate) fn parse_detail(flag: &str, value: &str, detail: &str) -> String {
-    if !mt_cli::argv::dense_value(value) {
+    if !not_to_be_shown(value) {
         return detail.to_string();
     }
     let norm = |s: &str| -> Zeroizing<Vec<u8>> {

@@ -40,7 +40,7 @@ m-format constellation bundle, ordered by frequency.
 |---|---|---|
 | Verifier passes on digital bundle but fails on engraved cards | Stamping error (e.g., `0` vs `o`) | Re-decode the engraved card; run `mnemonic repair` on it: its report names the offending character. |
 | Plate has a single ambiguous character | Glance bias (e.g., `s` could be `5`) | Use a magnifier; the codex32 / m-format alphabets exclude visually-similar characters but stamping artefacts can still confuse. |
-| Plate damaged beyond the BCH correction radius | Physical destruction beyond the codec's repair limit | For an `ms1` plate, first type `?` for each character that you cannot read and run `ms repair --ms1 -`: it fills in up to 8, if every other character is right. Else re-derive the card from the seed and re-stamp a fresh plate. |
+| Plate damaged beyond the BCH correction radius | Physical destruction beyond the codec's repair limit | For an `ms1` plate, first type `?` for each character that you cannot read and run `ms repair --ms1 -`: it fills in up to 8, if every other character is right. An `mk1` or `md1` card can be made again from the seed (and the template, account and passphrase). An `ms1` card is the seed: beyond repair, only the seed words, a second copy or K shares of it bring it back, so make a second copy in time. |
 
 ## Wallet-export
 

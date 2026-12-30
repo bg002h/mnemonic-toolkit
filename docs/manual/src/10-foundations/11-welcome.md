@@ -56,7 +56,8 @@ taproot internal key — the seed alone is insufficient. You need:
 Engraving all three on independent steel cards lets each card be
 stored separately and hardened against different threats. The
 redundancy is **asymmetric**: a surviving `ms1` plus knowledge of
-the wallet template suffices to re-derive `mk1` and `md1`, but
+the wallet template (and of the BIP-39 passphrase, if there is one: no
+card holds it) suffices to re-derive `mk1` and `md1`, but
 losing all copies of `ms1` means losing spending capability
 permanently — the public cards alone reconstruct only a watch-only
 setup. Each card also carries its own BCH error-correction\index{BCH}

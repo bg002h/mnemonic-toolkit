@@ -1,5 +1,7 @@
 # Future Shares
 
+**Status.** ms1 shares exist: `ms split` and `ms combine`, and `mnemonic ms-shares split` and `combine`, make and read them (`crates/ms-codec/src/shares.rs`). They differ from the plan below in one point: a share is told from a whole card by codex32's own threshold character (`2` to `9` instead of `0`), not by a prefix byte `0x01`. The prefix byte keeps naming the kind of the secret (`0x00` entropy, `0x02` entropy with language, `0x03` hashlock preimage) and is readable only after K shares are combined. mk1 and md1 have no shares. The rest of this chapter is the plan as it was written, kept for its reasons.
+
 The bundle envelope at v0.5 ships a **single-string** card per logical record per format: one md1 record, N mk1 records, 0..N ms1 records. None of the three formats currently supports **K-of-N share encoding** — Shamir-style splitting where any K of N shares reconstructs the secret. This chapter documents the invariants locked at v0.1 across all three formats so that v0.2-shares can be added *additively* without re-engraving v0.1 cards, and explains why ms1 will ship the share path first.
 
 The migration contract is normative for ms-codec (SPEC `mnemonic-secret/design/SPEC_ms_v0_1.md` §5); the parallel mk1 and md1 contracts are tracked as forward-look annotations in their respective SPECs and are not yet wire-frozen.
@@ -62,7 +64,7 @@ The v0.1 chunked-header bit layout already reserves bits for future header-versi
 
 ## md1 v0.2-shares outlook
 
-md1's sharing problem is **less acute** than ms1's: the md1 card carries no secret material, only wallet policy. A reader who recovers the md1 card alone learns the descriptor but not any cosigner's xpub or secret; a defender who loses the md1 card can reconstruct it from any cosigner who has retained their copy of the descriptor (since every cosigner who is to spend needs the descriptor anyway).
+md1's sharing problem is **less acute** than ms1's: the md1 card carries no secret material, only wallet policy. The ordinary md1 card does carry every cosigner's xpub: whoever reads it sees all addresses and all payments of the wallet, and cannot spend. Only a keyless template (`--md1-form=template`) shows no key. A defender who loses the md1 card can reconstruct it from any cosigner who has retained their copy of the descriptor (since every cosigner who is to spend needs the descriptor anyway).
 
 Nevertheless, v0.2-shares for md1 has a defined niche: distributing a single canonical md1 across N geographic locations so that a multisig spend after a partial loss still has the descriptor available. The engineering looks similar to mk1's — chunked-header threshold + share-index bits, GF(32)-based interpolation on the bytecode payload — and shares the same primitive shortfall (HRP-`md` forked-BCH, not codex32). md1 v0.2-shares specification is **not yet drafted** and is gated on toolkit-level demand (specifically, the user-facing question of whether "share the descriptor card itself" is a common-enough operational request to justify the format complexity).
 

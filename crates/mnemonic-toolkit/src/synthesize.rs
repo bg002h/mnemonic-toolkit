@@ -2714,6 +2714,7 @@ mod tests {
             md1: vec![],
             multisig: None,
             privacy_preserving: false,
+            passphrase_used: None,
         };
         assert_eq!(json.schema_version, "4");
     }

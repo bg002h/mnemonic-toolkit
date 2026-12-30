@@ -31,6 +31,63 @@ Releases under the `tech-manual-vX.Y.Z` tag namespace are documented inline belo
 - **The Recovery line of `bundle --md1-form=template` names the key cards (mk1) of every cosigner.** That md1 holds no
   keys, so a threshold of seeds is not enough to rebuild the wallet. The line of the default form is unchanged.
 - `bundle`, `export-wallet`, `build-descriptor`, `import-wallet`, `restore` and `verify-bundle` say what each `after(n)` of a wallet means, and that a hash path opens only with a secret of exactly 32 bytes.
+- **Fix: `restore` and `verify-bundle` do not choose between two orders of the keys that share an address.** In a sorted
+  wallet whose keys differ in their last steps (`@0/<0;1>/*` beside `@1/<0;2>/*`) two orders can have the same receive
+  addresses and other change addresses. With `--own-account-max` or `--search-cosigner-subset` the first one found was
+  taken; now the answer is `AMBIGUOUS` (exit 2), as without those flags. In `restore`, leave
+  `--search-address` and `--search-cosigner-subset` out if you have the whole key cards, or search with a change
+  address (`--search-chain change`).
+- **`restore --search-address` tries one order of the keys of a sorted wallet**, because every order is the same wallet.
+  With 12 keys it took half an hour, now less than a second.
+- **`restore --md1` with a card that holds its keys refuses what it does not use** (exit 64): the search flags, an
+  `--account`, a `--language` other than `english` without `--from`. `--scheme` must be the card's type (exit 2; a
+  single-key scheme beside such a card stays refused, exit 64), and
+  `--expect-fingerprint` must be the master fingerprint of the seed that you give or of one of its keys (exit 1); a
+  card that states no fingerprint gets a `note:`. Before, all these were accepted and ignored,
+  except that `--account` went into the name in a wallet file (`--format`): that name now has the account of the
+  card's paths (0 if the keys have different ones).
+- **`restore --json` from a template card has `verification.status`** (`verified`, `unverified` or `overridden`), like
+  every other restore, and `verification.checks`, which names what was compared. `"key_cards": false` there means that
+  a key card names another wallet.
+- A template search of fewer than 10,000 orders of the keys does not measure the thread count, which such a search got
+  wrong and recorded for every later one. If an earlier release recorded one, delete the `threads` line in
+  `~/.mnemonic/mt.conf`, or give `--recalibrate-threads` at the next large search.
+- **`verify-bundle` of a template set says when no seed card, no key card or only some of the seed cards were checked.**
+- **`bundle` says whether a passphrase was used**: `passphrase_used` in `--json` (left out when no seed was given), and
+  a `note:` where no engraving card is printed. A passphrase beside keys alone gets a `note:` that it was not used and
+  that the wallet may still need it; a `--language` gets a `note:` too.
+- **`bundle --descriptor` and `verify-bundle --descriptor` use `--slot @N.master_xpub=`**: it gives the master
+  fingerprint, and one that contradicts the descriptor is refused (exit 2). Before, it was ignored.
+- **`ms-shares split --from entropy=` keeps `--language` in the shares**, as `convert --to ms1` does. Before, it was
+  dropped and `combine` gave the English phrase, which is another wallet. `convert --from ms1= --to entropy` warns
+  of the language that the card names, without `--language` too.
+- **`import-wallet` prints the `sigless-branch`, `repeated-keys` and `mixed-timelock` warnings of `bundle`**, and
+  `restore` the first of them.
+- `import-wallet` notes a Bitcoin Core or Specter file whose descriptor has no `#checksum`; reads a Sparrow file with
+  `Zpub`-style keys into a plain descriptor and refuses a prefix of another script; reads an encrypted Electrum file
+  whose line was broken; and says for a Taproot wallet whose internal key is one that nobody holds,
+  written as an extended key, whether a card can hold it.
+- `build-descriptor` knows two copies of one key also where they state another depth or parent. A BIP 388 policy takes
+  `@N/<M;N>/*` beside `@N/**`.
+- `verify-nonce` reports a signature by the only key of an input (P2PKH, P2WPKH, P2SH-P2WPKH) as
+  `unexpected-signature` (exit 2) when that key is not known to be the seed's and the operator's PSBT did not hold it.
+  Before, it was a note.
+- `compare-cost` refuses a word that looks like a private key. No error prints a private key (WIF or Casascius mini key)
+  or an `ms1` card that was typed in the place of a file name, a path or another value.
+- `seed-xor split` says to mark each share with its number and the count: when one is missing, the others still make a
+  valid phrase, of another wallet.
+- A refusal of a damaged card names `mnemonic repair`; for an `mk1` string it says that more than 4 characters are
+  wrong, or some are missing or added. A phrase with a wrong checksum is no longer said to have a wrong
+  last word. `repair --max-indel` reads a damaged `mk1` string beside the whole cards of other keys, and `repair` says
+  when the strings are from several key cards.
+- `convert`, `bundle` and `export-wallet` refuse a path under 352 or 270028 that lost a hardening mark (exit 2;
+  `--path-exact` takes it), as they do under 84.
+- The dependency `crypto-bigint` is gone (RUSTSEC-2026-0387); libsecp256k1 does its one calculation.
+- `scripts/install.sh` names the version of `mnemonic-gui` that it installs and the page of newer ones.
+- Manuals: what an heir needs beside the words (a passphrase, the account, the network, the script type and the
+  threshold); marked Seed XOR shares; which programs read what. The technical manual's facts on
+  `ms1`, `md1` and `mk1` are those of the present formats, and the GUI manual gives the words and the exit code of a
+  `verify-bundle` mismatch.
 - What `mnemonic` prints about a secret typed on the command line: how to take the command out of the shell's history by hand. The old steps left a copy behind on some systems.
 - Manuals: the ms1 plate alone is the money; type your own phrase at the prompt, never in a `printf` line; `ms repair`
   fills in up to eight characters that you mark with `?`, also in a share; which losses a 2-of-3 survives; an account's

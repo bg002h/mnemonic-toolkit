@@ -240,7 +240,7 @@ fn read_in(path: &std::path::Path) -> Result<zeroize::Zeroizing<String>, Toolkit
     std::fs::read(path)
         .map_err(|e| {
             let p = crate::argv_shape::shown("--in", &shown_path);
-            if mt_cli::argv::dense_value(&shown_path) {
+            if crate::argv_shape::not_to_be_shown(&shown_path) {
                 // §2.1, the `--in` row: a value the call's warning already
                 // named prints alone; the warning's channel lines and purge
                 // block have run.
@@ -398,7 +398,7 @@ fn out_conflict(
         "{} {why}. Nothing was read and nothing was written.",
         crate::argv_shape::shown_at("--out", &raw, scan.value_position("out"))
     );
-    if mt_cli::argv::dense_value(&raw) {
+    if crate::argv_shape::not_to_be_shown(&raw) {
         text.push('\n');
         text.push_str(&crate::argv_shape::purge_block(
             &crate::argv_shape::process_purge_surface(),
@@ -1240,7 +1240,11 @@ pub fn run<R: Read, W: Write, E: Write>(
                     && outcome.incomplete
                     && !matches!(outcome.set_verify, repair::SetVerify::IncompleteSet { .. })
                 {
-                    writeln!(stderr,"repair: INCOMPLETE mk1 chunk set. Supply the remaining strings to check the whole card.").ok();
+                    let from = match repair::mk1_cards_among(&outcome.corrected_chunks) {
+                        0 | 1 => String::new(),
+                        n => format!(" These strings are from {n} different key cards."),
+                    };
+                    writeln!(stderr,"repair: INCOMPLETE mk1 chunk set.{from} Supply the remaining strings to check the whole card.").ok();
                 }
                 // Final-review ruling (b): a distributed share is named.
                 if let Some((threshold, index)) = outcome.share {

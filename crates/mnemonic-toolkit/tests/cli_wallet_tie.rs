@@ -613,9 +613,19 @@ fn restore_accept_flag() {
     }
 }
 
-/// A known address or a recorded id decides: V2 is then a warning.
+/// A known address or a recorded id decides: V2 is then a warning, and the JSON says so too.
 #[test]
 fn restore_target_decides_over_ties() {
+    let r = restore(
+        "template",
+        &["C", "D"],
+        &["--json", "--search-address", FIRST_MIX],
+    );
+    let v: serde_json::Value = serde_json::from_str(&r.out).unwrap();
+    assert_eq!(
+        v["verification"]["checks"],
+        serde_json::json!({"search_address": true, "wallet_id": null, "key_cards": false})
+    );
     let facts = "warning: the keys make wallet 4ecb83de, and no key card names it: 1c2f4 names 4bb3aabd; bddd0 names 7cb27ebf.";
     let r = restore("template", &["C", "D"], &["--search-address", FIRST_MIX]);
     assert_eq!(r.code, 0, "{}", r.err);
@@ -925,6 +935,14 @@ fn restore_one_card_one_place() {
     let r = restore("template_wpkh", &["A84_other"], &[]);
     assert_eq!((r.code, r.out.as_str()), (1, ""), "{}", r.err);
     assert!(r.says(&format!("error: the keys make wallet cdd1a3e4, and no key card names it: 0e7e0 names 072d124e. {V2_END_ONE_KEY}")), "{}", r.err);
+    let r = restore(
+        "template_wpkh",
+        &["A84_other"],
+        &["--accept-tie-mismatch", "--json"],
+    );
+    let v: serde_json::Value = serde_json::from_str(&r.out).unwrap();
+    assert_eq!(v["verification"]["status"], "unverified", "{}", r.err);
+    assert_eq!(v["verification"]["checks"]["key_card"], false);
     let r = restore("template_wpkh", &["A84_other"], &["--accept-tie-mismatch"]);
     assert_eq!(r.code, 0, "{}", r.err);
 }

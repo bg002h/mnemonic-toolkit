@@ -5,8 +5,9 @@ sorted set of wordlist entries that, when appended as the Nth word,
 yield a phrase with a valid BIP-39 checksum. Output set size is a
 function of N alone: 128 candidates for N=12, 64 for N=15, 32 for
 N=18, 16 for N=21, 8 for N=24. Use cases include paper-backup
-recovery (a smudged last word), manual seed generation (compute
-the only-valid checksum-fixing word for a hand-rolled partial), and
+recovery (a smudged last word), manual seed generation (list
+the words that complete a hand-rolled partial, and draw one of them at
+random), and
 phrase-typo verification (look up whether a written-down last word
 appears in the candidate set for the first N-1 words).
 

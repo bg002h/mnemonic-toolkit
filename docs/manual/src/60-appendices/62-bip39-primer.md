@@ -45,11 +45,12 @@ The 2048-word wordlist is *sorted* and curated to:
   any word in the list unambiguously.
 - Avoid pairs that are easily confused (no `won` / `one`, no
   `their` / `there`).
-- Be ASCII-only (with non-English wordlists similarly curated for
-  their respective alphabets).
+- Be ASCII-only.
 
-This makes recovery from partial readability practical: typically
-the first four letters of each word disambiguate.
+This makes recovery from partial readability practical: the first four
+letters of each word are enough. All of this holds for the English list.
+Other lists have other letters and other rules (the words of the two
+Chinese lists are one character each), so do not shorten their words.
 
 ## Multi-language wordlists
 

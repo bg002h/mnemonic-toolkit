@@ -251,8 +251,9 @@ pub struct ConvertArgs {
     pub path: Option<String>,
 
     /// Take --path as it stands, also when it begins with 44, 45, 48, 49, 84,
-    /// 86 or 87 and the purpose, coin type, account or (for 48) script type has
-    /// no hardening mark (`h` or `'`); under 45 only the purpose counts. Without
+    /// 86, 87, 352 or 270028 and the purpose, coin type, account (for 270028 the
+    /// seat), (for 48) script type or (for 352) the step after the account has no
+    /// hardening mark (`h` or `'`); under 45 only the purpose counts. Without
     /// this flag such a path is refused (exit 2): a shell takes a `'` away when
     /// the path is not in quotes.
     #[arg(long = "path-exact")]
@@ -1394,10 +1395,12 @@ pub fn run<R: Read, W: Write, E: Write>(
     // derived-key targets (xpub/xprv/wif/fingerprint) bake the language in and
     // do not fire. Two distinct forms → at most one advisory per form present.
     if targets.contains(&NodeType::Entropy) {
-        if let Some(msg) = crate::language::non_english_seed_advisory(
-            args.language.unwrap_or_default(),
-            "raw entropy",
-        ) {
+        // An ms1 card names its own language, which wins over the flag.
+        let language = phrase_language
+            .and_then(|l| crate::language::wire_code_to_cli(crate::language::bip39_to_wire_code(l)))
+            .or(args.language)
+            .unwrap_or_default();
+        if let Some(msg) = crate::language::non_english_seed_advisory(language, "raw entropy") {
             let _ = writeln!(stderr, "{msg}");
         }
     }

@@ -931,6 +931,7 @@ mod tests {
                 ],
             }),
             privacy_preserving: false,
+            passphrase_used: None,
         };
 
         let wire = serde_json::to_string(&src).expect("BundleJson serialize");

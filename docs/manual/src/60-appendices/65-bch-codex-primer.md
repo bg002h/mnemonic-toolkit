@@ -51,9 +51,9 @@ and `ms split` make K-of-N shares.
 
 ## md / mk: forked BCH plumbing
 
-The md1 and mk1 cards use a *forked* BCH polynomial: same algebraic
-machinery as codex32, different polynomial constants (tuned for
-md1's and mk1's payload sizes and HRP-mixing requirements). The
+The md1 and mk1 cards use a *forked* BCH checksum: same algebraic
+machinery and the same generator as codex32, another target residue, and
+the prefix (HRP) mixed into the checksum. The
 fork is an explicit design choice in the descriptor-mnemonic and
 mnemonic-key BIP drafts; a future `mc-codex32` extraction was
 considered and *retired* in 2026-05-03 (see the project's CLAUDE.md
@@ -66,14 +66,15 @@ The md / mk BCH variant mixes the human-readable prefix (`md` or
 
 - A card decoded with the wrong HRP fails the BCH check (no risk
   of mistaking an md1 string for an mk1 string, or vice versa).
-- The polynomial constants for md1 and mk1 are distinct, even
+- The target residues of md1 and mk1 are distinct, even
   though the algebra is identical.
 
 Codex32 has its own HRP mechanism in BIP-93; ms1 inherits that.
 
 ## Long vs regular code
 
-Each format has two BCH codes:
+There are two BCH codes. Only mk1 uses both; ms1 and md1 use the regular
+one:
 
 - **Regular code** — shorter strings, fewer codewords needed,
   smaller checksum overhead. Used when the payload fits in the
@@ -128,8 +129,7 @@ fit in the regular bracket.
 | Card | Payload kind (v0.1) | Typical string length | Code variant |
 |---|---|---|---|
 | ms1 | BIP-39 entropy 16–32 B (`entr`) | ~70 chars | regular |
-| mk1 | xpub + origin (single-string mode) | ~52–55 chars | regular |
-| mk1 | xpub + origin (chunked mode, longer paths) | 96–108 chars | long |
+| mk1 | xpub + origin, always in two or more strings | first 111 chars, last shorter | long, the last mostly regular |
 | md1 | wallet policy | 75–93 chars | regular only (v0.11+) |
 
 The toolkit picks the variant automatically based on data length;
@@ -264,8 +264,8 @@ Whichever way, compare the result with the plate before you rely on it.
 ms1 (HRP `ms`) uses BIP-93 codex32 directly via `rust-codex32` —
 identical generator polynomial, identical target residue
 `MS32_CONST = 0x10ce0795c2fd1e62a`, identical alphabet. The codex32
-hand-computation toolkit therefore decodes and verifies ms1 strings
-unmodified. A copy of the upstream PDF is bundled in this repo at
+hand-computation toolkit's table and wheels therefore work for ms1 strings
+(its printed worksheet is too short for them, see below). A copy of the upstream PDF is bundled in this repo at
 [`docs/codex32/2023-03-07--color.pdf`](../../../codex32/2023-03-07--color.pdf)
 (MIT-licensed; see `docs/codex32/README.md` for attribution,
 provenance, and SHA-256 pin) so users can verify ms1 strings
@@ -280,7 +280,23 @@ de-biasing worksheet for generating secret material, and three
 additional rotating discs for Shamir share arithmetic (Recovery,
 Translation, Fusion). Hand-verification of an ms1 string follows
 the bundled PDF's *Checksum Worksheet (Verification Instructions)*
-page directly.
+page, with two differences:
+
+- **The printed worksheet has 48 columns; an ms1 has 50 to 77 characters.**
+  Draw the grid on wider paper and go on with the same steps.
+- **Do not make a new seed with its dice worksheet for an ms1 card.** That
+  string is a BIP-32 master seed without the byte that begins every ms1
+  payload, and `ms` and `mnemonic` refuse it.
+
+**An ms1 is not a "codex32 seed" for another device.** BIP-93 says that the
+payload of such a string is the BIP-32 master seed itself. An ms1 holds one
+extra byte (two on a card that names a language) and then the BIP-39 entropy
+(the words). A device made after the
+present BIP-93 refuses it for its length. One made after an earlier revision may
+take it without an error and open another, empty wallet: that a device accepts it
+proves nothing. The card is good all the same. Turn the
+card into its words first (`mnemonic convert --from ms1=- --to phrase`) and
+give the device the words.
 
 ### mk1 and md1: hand-decodability is out of scope
 
@@ -332,7 +348,8 @@ uses BIP-93 unchanged. The practical recipe today is:
 
 - For ms1 hand-verification, print the bundled
   [codex32 paper-computer PDF](../../../codex32/2023-03-07--color.pdf)
-  and follow its Checksum Worksheet instructions verbatim.
+  and follow its Checksum Worksheet instructions on a grid as wide as
+  the card is long.
 - For mk1 and md1, hand-verification is not in scope; the BCH
   checksums are verified at decode time by the toolkit's CLIs
   (`mnemonic verify-bundle`, `mk verify`, `md verify`).
@@ -354,9 +371,15 @@ or unreadable characters in one string, or 8 unreadable ones in an
 characters: what to type* above), the fall-backs are:
 
 - **Single-sig:** re-derive the lost card from the seed phrase
-  plus the wallet template — `mk1` and `md1` are public material
-  and are reconstructable from `ms1` plus knowledge of the
-  template (chapter 35 walks through every scenario).
+  plus the wallet template. `mk1` and `md1` are public material
+  and can be made again from the `ms1`, but only if you also know the
+  template, the network, the account, and the BIP-39 passphrase if there
+  is one. The `ms1` holds none of these (and an `ms1` of kind `entr` does
+  not name the language of its words). With one of them wrong, the new
+  cards are those of another wallet (chapter 35 walks through every
+  scenario).
+- **A lost `ms1`** can be made again only from the seed words, from a
+  second copy, or from K shares of it. Nothing else brings it back.
 - **Multisig:** for a 2-of-3 wallet, any one cosigner's `ms1` may
   be lost without losing spending capability (the threshold absorbs
   it); two cosigner `ms1` losses are fatal.

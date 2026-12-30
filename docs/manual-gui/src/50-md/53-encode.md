@@ -274,9 +274,16 @@ documented in [§51](#md-per-tab-reference).
 2. Leave the positional `[TEMPLATE]` empty.
 3. `--from-policy`: paste `pk(@0)`.
 4. `--context`: pick `tap`.
-5. Add `--key` row: `@0=xpub6CatWdiZi...VMrjPC7PW6V`.
-6. Choose `mainnet` in `--network`.
-7. **Run**.
+5. Add `--key` row: `@0=xpub6BgBgsesp...Mj92pReUsQ`, the
+   mainnet **BIP-86** account xpub of the same test phrase
+   (`mnemonic convert --from phrase=- --to xpub --scheme bip86` prints it).
+6. Add `--fingerprint` row: `@0=73c5da0a`.
+7. Set `--path bip86`. The path on the card is where a signer looks for
+   the key, so it must be the one the xpub was really derived at. With a
+   BIP-84 xpub here the addresses would still come out, but no signer would
+   find the key.
+8. Choose `mainnet` in `--network`.
+9. **Run**.
 
 The encoder compiles the policy `pk(@0)` to the Taproot template
 `tr(@0/<0;1>/*)`, binds the xpub to `@0`, and emits the

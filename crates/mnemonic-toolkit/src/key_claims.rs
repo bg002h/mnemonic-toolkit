@@ -57,9 +57,10 @@ const PATH_REMEDY: &str = "If the path is wrong, look it up where the key was ex
                            that one; if the key is wrong, export the key at the path you gave.";
 
 /// A path under a known purpose with a mark lost: among the steps that are
-/// hardened by rule (the purpose, the coin type, the account, and for 48 the
-/// script type; for 45 the purpose alone) one has none. Gives the first such
-/// step (from 0), its number, and the path meant (`m/84/1/0/0/0` gives
+/// hardened by rule (the purpose, the coin type, the account, for 48 the script
+/// type, and for 352 the step after the account; for 45 the purpose alone; for
+/// 270028, Refugium's, the seat stands in the account's place) one has none.
+/// Gives the first such step (from 0), its number, and the path meant (`m/84/1/0/0/0` gives
 /// `m/84h/1h/0h/0/0`); `None` for every other path. A shell takes the `'` marks
 /// out of a path that is typed without quotes, and what is left reads as a good
 /// path of keys that no wallet watches.
@@ -69,8 +70,8 @@ pub(crate) fn mark_lost(path: &DerivationPath) -> Option<(usize, u32, String)> {
         steps.first()?;
     let hardened = match purpose {
         45 => 1,
-        48 => 4,
-        44 | 49 | 84 | 86 | 87 => 3,
+        48 | 352 => 4,
+        44 | 49 | 84 | 86 | 87 | 270028 => 3,
         _ => return None,
     };
     let (step, index) =
@@ -193,6 +194,10 @@ pub(crate) fn descriptor_script(descriptor: &str) -> &'static str {
     .map_or("another script", |(_, name)| name)
 }
 
+/// The `remedy` of [`check_prefix`] where the script and the path were typed.
+pub(crate) const PREFIX_REMEDY: &str = "Give the --scheme, descriptor or path that fits the key, \
+                                        or export the key that this wallet uses.";
+
 /// Refuse a key whose SLIP-0132 prefix names another script than `script`, or
 /// another purpose than `path`. A plain `xpub` or `tpub` (`variant` `None`)
 /// names none.
@@ -201,6 +206,7 @@ pub(crate) fn check_prefix(
     variant: Option<&'static str>,
     script: &str,
     path: &DerivationPath,
+    remedy: &str,
 ) -> Result<(), ToolkitError> {
     let Some(variant) = variant else {
         return Ok(());
@@ -229,9 +235,8 @@ pub(crate) fn check_prefix(
         kind: "conflict",
         message: format!(
             "key @{idx} is a {variant}: its prefix says that it belongs to a {says} wallet \
-             ({purpose}), and {other}. Nothing was made. Give the --scheme, descriptor or path \
-             that fits the key, or export the key that this wallet uses. If you know that this \
-             key is the right one, give it with the plain prefix, which this prints: mnemonic \
+             ({purpose}), and {other}. Nothing was made. {remedy} If you know that this \
+             key is the right one, use it with the plain prefix, which this prints: mnemonic \
              convert --from xpub=<KEY> --to xpub{network}"
         ),
     })

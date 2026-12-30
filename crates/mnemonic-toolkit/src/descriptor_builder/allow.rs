@@ -443,16 +443,28 @@ pub(crate) fn emit_bundle_warnings<E: Write>(
     }
     warn_internal_key_alone(&parsed, stderr);
     for rule in unsafe_rules(&parsed) {
-        let what = match rule {
-            CliAllow::SiglessBranch => {
-                "this wallet has a spend path that needs no signature — anyone who learns the \
-                 descriptor can move the funds."
-            }
-            CliAllow::RepeatedKeys => "this wallet uses a key more than once.",
-            _ => "this wallet has an unspendable path that mixes height and time timelocks.",
-        };
-        let _ = writeln!(stderr, "WARNING: {}: {what}", rule.kebab());
+        warn_rule(rule, stderr);
     }
+}
+
+/// `restore` prints the wallet that the cards make, and says of it that anyone who learns the
+/// descriptor can spend.
+pub(crate) fn warn_sigless_branch<E: Write>(d: &MsDescriptor<DescriptorPublicKey>, stderr: &mut E) {
+    if descriptor_has_sigless_branch(d) {
+        warn_rule(CliAllow::SiglessBranch, stderr);
+    }
+}
+
+fn warn_rule<E: Write>(rule: CliAllow, stderr: &mut E) {
+    let what = match rule {
+        CliAllow::SiglessBranch => {
+            "this wallet has a spend path that needs no signature — anyone who learns the \
+             descriptor can move the funds."
+        }
+        CliAllow::RepeatedKeys => "this wallet uses a key more than once.",
+        _ => "this wallet has an unspendable path that mixes height and time timelocks.",
+    };
+    let _ = writeln!(stderr, "WARNING: {}: {what}", rule.kebab());
 }
 
 #[cfg(test)]

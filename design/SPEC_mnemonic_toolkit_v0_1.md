@@ -647,7 +647,7 @@ Five friendly mappers, one per error source:
 | `BadEntropyBitCount(n)` | "BIP-39 entropy bit count `n` invalid (must be 128, 160, 192, 224, or 256)" |
 | `BadWordCount(n)` | "BIP-39 word count `n` invalid (must be 12, 15, 18, 21, or 24)" |
 | `UnknownWord(idx)` | "unknown BIP-39 word: word number `idx + 1` is not in the selected wordlist (counted from 1; check spelling, case, stray punctuation, invisible characters and the wordlist language)" |
-| `InvalidChecksum` | "BIP-39 checksum failure (last word does not match the entropy)" |
+| `InvalidChecksum` | "BIP-39 checksum failure: one or more words are wrong or out of order. Any word may be the wrong one: do not replace the last word to make the phrase fit" (0.118.0; before: "BIP-39 checksum failure (last word does not match the entropy)") |
 | `AmbiguousLanguages(_)` | "BIP-39 phrase parses under multiple wordlists; specify --language explicitly" |
 
 #### §6.4.2 `friendly_bitcoin(&BitcoinErrorKind) -> String`

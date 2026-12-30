@@ -41,6 +41,16 @@ warning: stdout carries private key material (can spend) — encrypt it (e.g. '|
 The phrase is the canonical BIP-39 12-word mnemonic. Your wallet of
 choice imports BIP-39 phrases directly.
 
+**If the wallet had a BIP-39 passphrase, you need that too.** No card holds it.
+The phrase without it, or with a wrong one, opens another wallet, which is empty,
+and a wallet program gives no error. The other two cards do show it:
+`mnemonic verify-bundle` with the phrase and all cards says `result: mismatch`
+while the passphrase is missing or wrong, and `result: ok` with the right one.
+Give it with `--passphrase @env:PASSPHRASE`, after
+`IFS= read -rs PASSPHRASE; export PASSPHRASE` (in fish,
+`read -s -x --delimiter \n PASSPHRASE`). If the wallet you open is empty, look for a
+passphrase before you conclude that the coins are gone.
+
 :::primer
 **Why ms1 instead of just engraving the phrase?** A 12-word phrase
 on steel is fragile — a single mis-stamped letter can turn a valid
@@ -106,9 +116,12 @@ Before importing the seed into a hot wallet, run
 this time using the values you just decoded — to confirm the cards
 belong to one wallet (the row `mk1_wallet_tie`).
 
-If `result: ok` and the exit status is 0, the bundle is intact. Import the seed into your
-signing wallet of choice; import the descriptor into your watch-only
-wallet of choice. The
+If `result: ok` and the exit status is 0, the bundle is intact: import the seed
+into your signing wallet of choice; import the descriptor into your watch-only
+wallet of choice. If it is `mismatch`, do not import yet: a missing passphrase is the
+first thing to check (Step 1).
+
+The
 [wallet-export workflow](#exporting-to-bitcoin-core-bip-388-sparrow-specter)
 covers Bitcoin Core / BIP-388 / Sparrow / Specter export shapes in
 detail.

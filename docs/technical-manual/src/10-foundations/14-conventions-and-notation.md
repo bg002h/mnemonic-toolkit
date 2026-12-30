@@ -21,14 +21,14 @@ N:meaning
 where `N` is the field's bit width and `meaning` is a short label. Example from md1 §II.1.1:
 
 ```text
-4:version | 1:chunked | 1:divergent_paths | 1:reserved | 1:path-decl-present | ...
+5:version | 1:chunked | 1:divergent_paths | ...
 ```
 
-reads: "4 bits of version, then 1 bit of `chunked` flag, then 1 bit of `divergent_paths` flag, …". The bits are laid out left-to-right in the order shown, with the version field's MSB at the start.
+reads: "5 bits of version, then 1 bit of `chunked` flag, then 1 bit of `divergent_paths` flag, …". The bits are laid out left-to-right in the order shown, with the version field's MSB at the start.
 
 Where a field width depends on a runtime value (e.g., `kiw = ⌈log₂(n)⌉` for placeholder indices in md1's multi-family bodies), the notation reads `kiw:key_index` with the *symbolic* width and a footnote or accompanying paragraph defining `kiw` in terms of the policy's `n`.
 
-Concrete bit-by-bit traces in worked examples use `[0]` and `[1]` for individual bit values, grouped by field. Example: `[0100 1 0 0 1]` reads "version = 4 (`0100`), chunked = 1, divergent_paths = 0, reserved = 0, path-decl-present = 1".
+Concrete bit-by-bit traces in worked examples use `[0]` and `[1]` for individual bit values, grouped by field. Example: `[00001 0 1]` reads "version = 1 (`00001`), chunked = 0, divergent_paths = 1".
 
 ## Index marker convention
 

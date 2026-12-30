@@ -714,7 +714,8 @@ fn child_paths<'a>(node: &'a PolicyNode, path: &str) -> Vec<(String, &'a PolicyN
 }
 
 /// The deepest node under which one key body (the key without its `[origin]`)
-/// stands more than once.
+/// stands more than once. An extended key counts by its public key and chain code:
+/// depth, parent and child number are not part of what it derives.
 fn repeated_key_body(node: &PolicyNode, path: &str) -> Option<String> {
     for (cpath, child) in child_paths(node, path) {
         if let Some(p) = repeated_key_body(child, &cpath) {
@@ -726,8 +727,19 @@ fn repeated_key_body(node: &PolicyNode, path: &str) -> Option<String> {
     let mut seen = BTreeSet::new();
     bodies
         .iter()
-        .any(|k| !seen.insert(*k))
+        .any(|k| !seen.insert(key_identity(k)))
         .then(|| path.to_string())
+}
+
+fn key_identity(body: &str) -> String {
+    let (key, steps) = body.split_once('/').unwrap_or((body, ""));
+    let parsed = crate::slip0132::normalize_xpub_prefix(key)
+        .ok()
+        .and_then(|(k, _)| k.parse::<bitcoin::bip32::Xpub>().ok());
+    match parsed {
+        Some(x) => format!("{} {}/{steps}", x.public_key, x.chain_code),
+        None => body.to_string(),
+    }
 }
 
 fn key_bodies<'a>(node: &'a PolicyNode, out: &mut Vec<&'a str>) {

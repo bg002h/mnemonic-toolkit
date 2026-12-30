@@ -13,7 +13,7 @@ Source: `bg002h/descriptor-mnemonic/crates/md-codec/src/error.rs` (43 variants).
 | Variant | Likely cause | Remediation pointer |
 |---|---|---|
 | `BitStreamTruncated { requested, available }` | Decoder read past end-of-stream. Truncated card, hand-edited string, or wire format newer than this decoder. | §II.1 "Bytecode-section parser"; verify the input cards are complete + canonical. |
-| `WireVersionMismatch { got }` | The string carries a v0.x or unknown wire-format version field. v0.30 expects `version = 4`. | §II.1 "Auto-dispatch and safe rejection" — re-issue the bundle with a v0.30 encoder, or re-encode the policy from canonical inputs. |
+| `WireVersionMismatch { got }` | The string's first symbol names another wire-format version than the one this release reads (`1`). | §II.1 "Version check". Keep the card: read it with the release that wrote it, make a new card from what that prints, and destroy the old one only when the new one is verified. |
 | `MalformedHeader { detail }` | Header bits don't satisfy the v0.30 layout (e.g., reserved bit set, in-band chunked discriminator inconsistent). Declared but currently unconstructed at HEAD (§V.1.7); reserved for future header-layer rejections. | §II.1 "Header layout"; check the encoder for stale bit-allocations. |
 | `VarintOverflow { value }` | LP4-ext varint value exceeds the 29-bit single-extension range. Hand-constructed input or future-version length field. | §V.1.4 "Bitstream, header, varint"; the wire layer caps single-extension varints at `2^29 − 1`. |
 

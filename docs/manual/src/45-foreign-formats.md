@@ -1144,7 +1144,7 @@ the user can re-attach them externally if desired.
 
 ## What's NOT supported {#foreign-formats-not-supported}
 
-v0.28.0 ships eight source formats. Recognized in the broader
+Nine source formats are read. Recognized in the broader
 ecosystem but NOT yet importable (each tracked by a queued
 FOLLOWUP):
 

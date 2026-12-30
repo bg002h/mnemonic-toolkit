@@ -348,13 +348,14 @@ pub(crate) fn expand_bip388_policy(json: &str) -> Result<String, ToolkitError> {
     let mut indices: Vec<usize> = (0..parsed.keys_info.len()).collect();
     indices.sort_by_key(|n| std::cmp::Reverse(n.to_string().len()));
     for n in indices {
-        let placeholder = format!("@{n}/**");
-        let key = format!("{}/<0;1>/*", parsed.keys_info[n]);
-        template = template.replace(&placeholder, &key);
+        let key = &parsed.keys_info[n];
+        template = template.replace(&format!("@{n}/**"), &format!("{key}/<0;1>/*"));
+        // BIP 388's other form, `@n/<M;N>/*`, states the two chains itself.
+        template = template.replace(&format!("@{n}/<"), &format!("{key}/<"));
     }
     if is_at_n_form(&template) {
         return Err(ToolkitError::DescriptorParse(
-            "BIP-388 policy template references @N beyond keys_info[..]".into(),
+            "BIP-388 policy template references @N beyond keys_info[..], or writes a key without /** or /<M;N>/* after it".into(),
         ));
     }
     Ok(template)
@@ -480,11 +481,95 @@ pub(crate) fn concrete_keys_to_placeholders(
         .get_or_init(|| Regex::new(xpub_token!()).expect("fixed key token"))
         .is_match(&placeholder_form)
     {
+        let internal = after_the_internal_key(descriptor);
+        if internal.is_some() && keys_without_origin_are_nobodys(&placeholder_form) {
+            let what = if internal.is_some_and(|rest| rest.starts_with("/<0;1>/*,"))
+                && is_lianas_unspendable_key(descriptor)
+            {
+                "written as Liana writes it. mnemonic makes no cards of such a wallet. The \
+                 program md does: in the template for `md encode`, write UNSPENDABLE(liana) in \
+                 the place of that key and of the /<0;1>/* after it, and compare the first \
+                 address of the card (`md address`) with the wallet's."
+            } else {
+                "but it is not written as Liana writes it for this wallet's keys (its chain code, \
+                 and /<0;1>/* after it). No card can hold this wallet: keep the descriptor itself."
+            };
+            return Err(ToolkitError::ImportWalletParse(format!(
+                "import-wallet: bsms: parse error: the taproot internal key of this wallet is one \
+                 that nobody holds, {what}"
+            )));
+        }
         return Err(ToolkitError::ImportWalletParse(
             "import-wallet: bsms: parse error: each extended key needs its own [fingerprint/path] origin. Check the missing or incomplete origin against the original wallet.".into(),
         ));
     }
     Ok((placeholder_form, keys, fingerprints))
+}
+
+/// What follows the internal key of a taproot `descriptor`, when that key is an extended one
+/// without an origin.
+fn after_the_internal_key(descriptor: &str) -> Option<&str> {
+    static KEY: OnceLock<Regex> = OnceLock::new();
+    let inside = descriptor.strip_prefix("tr(")?;
+    let key = KEY
+        .get_or_init(|| Regex::new(xpub_token!()).expect("fixed key token"))
+        .find(inside)?;
+    (key.start() == 0).then(|| &inside[key.end()..])
+}
+
+/// Whether the first key of a taproot `descriptor` is the one that Liana makes of the
+/// keys after it: the point that nobody holds, with the hash of those keys as chain code.
+fn is_lianas_unspendable_key(descriptor: &str) -> bool {
+    static KEY: OnceLock<Regex> = OnceLock::new();
+    let keys: Option<Vec<Xpub>> = KEY
+        .get_or_init(|| Regex::new(xpub_token!()).expect("fixed key token"))
+        .find_iter(descriptor)
+        .map(|key| {
+            let (neutral, _) = normalize_xpub_prefix(key.as_str()).ok()?;
+            Xpub::from_str(&neutral).ok()
+        })
+        .collect();
+    let Some((internal, leaves)) = keys.as_deref().and_then(<[Xpub]>::split_first) else {
+        return false;
+    };
+    let leaves: Vec<[u8; 33]> = leaves.iter().map(|x| x.public_key.serialize()).collect();
+    let made = md_codec::nums::liana_unspendable_xpub(&leaves, bitcoin::Network::Bitcoin);
+    (made.public_key, made.chain_code) == (internal.public_key, internal.chain_code)
+}
+
+/// Whether every key left without an origin is the point of BIP 341 that nobody
+/// holds, as an extended key. Liana writes a taproot internal key so.
+fn keys_without_origin_are_nobodys(rest: &str) -> bool {
+    static KEY: OnceLock<Regex> = OnceLock::new();
+    KEY.get_or_init(|| Regex::new(xpub_token!()).expect("fixed key token"))
+        .find_iter(rest)
+        .all(|key| {
+            normalize_xpub_prefix(key.as_str())
+                .ok()
+                .and_then(|(neutral, _)| Xpub::from_str(&neutral).ok())
+                .is_some_and(|x| {
+                    x.public_key.x_only_public_key().0.to_string() == crate::cost::NUMS_XONLY_HEX
+                })
+        })
+}
+
+/// `program` writes a `#checksum` after every descriptor: say it when one has none.
+pub(crate) fn note_missing_checksum(
+    format: &str,
+    program: &str,
+    descriptors: &[&str],
+    stderr: &mut dyn std::io::Write,
+) -> Result<(), ToolkitError> {
+    if descriptors.iter().all(|d| d.contains('#')) {
+        return Ok(());
+    }
+    writeln!(
+        stderr,
+        "note: import-wallet: {format}: a descriptor in this file has no #checksum, and {program} \
+         writes one, so it is not as {program} wrote it: a wrong character is not noticed here. \
+         Compare the first addresses with those that {program} shows."
+    )
+    .map_err(ToolkitError::Io)
 }
 
 /// Bare-concrete (checksum-stripped) descriptor body → (parsed md_codec
@@ -517,7 +602,13 @@ pub(crate) fn descriptor_concrete_to_resolved_slots(
             .map_err(|e| ToolkitError::DescriptorParse(format!("derivation path: {e}")))?;
         let (neutral, variant) = normalize_xpub_prefix(xpub_str)?;
         let script = crate::key_claims::descriptor_script(body);
-        crate::key_claims::check_prefix(idx as u8, variant, script, &path)?;
+        crate::key_claims::check_prefix(
+            idx as u8,
+            variant,
+            script,
+            &path,
+            crate::key_claims::PREFIX_REMEDY,
+        )?;
         let xpub = Xpub::from_str(&neutral)
             .map_err(|e| ToolkitError::DescriptorParse(format!("xpub decode: {e}")))?;
         debug_assert_eq!(xpub_to_65(&xpub), keys[idx].payload);

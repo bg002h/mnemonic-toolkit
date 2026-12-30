@@ -61,7 +61,7 @@ Path field with a **Browse…** button (an open-file dialog). Read newline-separ
 
 ## `--iterations` {#me-sysw-pack-iterations}
 
-Number field. A whole number, at least 1 and at most 4294967295. PBKDF2 rounds. The CLI's default is `100000`.
+Number field. A whole number; `me` takes 100000 to 2000000 and refuses any other (exit 64). PBKDF2 rounds. The CLI's default is `100000`.
 
 ## `--no-now` {#me-sysw-pack-no-now}
 

@@ -141,9 +141,9 @@ align with the printed engraving cards.
 Each plate carries its own BCH\index{BCH error correction} error-correction
 checksum. If you mis-stamp a single character (`s` instead of `5`,
 say), the codec located it during decode and tells you the *position*
-of the error so you can verify against the original. The single-string
-ms1 card tolerates more errors than the longer mk1/md1 strings, but
-all three are recoverable from a small number of stamping mistakes.
+of the error so you can verify against the original. Each string of
+each of the three cards can be repaired when up to four of its
+characters are wrong.
 
 ## Step 5 — verify each engraved plate
 

@@ -1095,6 +1095,9 @@ for name in $ALL; do
         echo "note: mt may conflict with the tape utility or Windows SDK. Use $BIN_DIR/$bin$EXE for mnemonic-transaction." >&2
         check_mt_path=yes
     fi
+    if [ "$name" = mnemonic-gui ]; then
+        echo "note: this installer names mnemonic-gui $(version_of "$tag"). If $url/releases has a newer one, use the newer one: it can hold corrections that this one lacks." >&2
+    fi
 
     if [ -n "$asset" ]; then
         base="$url/releases/download/$tag"

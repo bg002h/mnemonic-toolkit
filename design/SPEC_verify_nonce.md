@@ -209,6 +209,9 @@ signature that fails to verify is `invalid-signature`, never dropped. A named ke
 is not a seed candidate is `not-this-seed` only if it is a `CHECKSIG*` operand of that
 input's script (or leaf) and its signature verifies; anything else is 2
 (`unexpected-signature`), because an unverified extra signature could carry data (R2 I2).
+An input of one key (P2PKH, P2WPKH, P2SH-P2WPKH) has no cosigner: there, as on a taproot
+key path, only a signature that the operator's PSBT already held is `not-this-seed`; any
+other by a key that is not the seed's is 2 (0.118.0).
 
 Non-signature witness or scriptSig data must be exactly what the script type needs (the
 pubkey for P2PKH / P2WPKH, the redeem / witness script, the multisig dummy empty element,

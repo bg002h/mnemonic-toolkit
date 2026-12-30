@@ -21,5 +21,6 @@
     "md1pean9ssgym4fkca3cxteqm6kacqcp59u7xtxux3d5d847wsf4xclsk42kngjkxqx"
   ],
   "multisig": null,
-  "privacy_preserving": false
+  "privacy_preserving": false,
+  "passphrase_used": false
 }

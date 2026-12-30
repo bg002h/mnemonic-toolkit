@@ -42,9 +42,9 @@ Then type `unset MS1` (in fish, `set -e MS1`).
 The flag set:
 
 - **`--ms1 <STRING>`** takes one ms1 card. An ms1 card is secret
-  material, so `mnemonic` refuses it as a literal on the command line;
-  here it comes from the `MS1` environment variable (`@env:MS1`). `--ms1 -`
-  reads it from stdin instead.
+  material: `mnemonic` takes one typed on the command line, but warns that
+  it is now in your shell history. Here it comes from the `MS1` environment
+  variable (`@env:MS1`). `--ms1 -` reads it from stdin instead.
 - **`--mk1 <STRING>`** can be repeated; for this BIP-84 wallet the
   bundle emits two mk1 strings, so you pass `--mk1` twice.
 - **`--md1 <STRING>`** can be repeated; this wallet emits three md1

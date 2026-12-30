@@ -71,9 +71,10 @@ pub struct MsSharesSplitArgs {
     #[arg(long = "shares", required = true)]
     pub shares: usize,
 
-    /// BIP-39 language of the input phrase; ignored for `entropy=` inputs.
-    /// A non-English language produces a `mnem` secret so the wordlist
-    /// survives the split (English produces a plain `entr` secret).
+    /// BIP-39 language of the input phrase, or of the phrase that an
+    /// `entropy=` input belongs to. A non-English language produces a `mnem`
+    /// secret so the wordlist survives the split (English produces a plain
+    /// `entr` secret).
     #[arg(long = "language", default_value = "english")]
     pub language: CliLanguage,
 
@@ -305,11 +306,11 @@ fn run_split<R: Read, W: Write, E: Write>(
     let entropy = parse_secret_to_entropy(node, language, from_value.as_str())?;
     let _pin_entropy = mnemonic_toolkit::mlock::pin_pages_for(entropy.as_slice());
 
-    // Build the ms-codec payload. A non-English phrase produces a `mnem`
-    // secret (language survives the split); English / entropy-source produce a
-    // plain `entr`. `entropy=` inputs ignore --language (the bytes carry no
-    // wordlist), matching the toolkit's encode/convert path.
-    let payload = if node == NodeType::Phrase && language != CliLanguage::English {
+    // Build the ms-codec payload. A language other than English produces a `mnem`
+    // secret (it survives the split), for `entropy=` too: the bytes carry no
+    // wordlist, so the flag is the only word of it. `convert --to ms1` does the
+    // same. English produces a plain `entr`.
+    let payload = if language != CliLanguage::English {
         ms_codec::Payload::Mnem {
             language: crate::language::cli_language_to_wire_code(language),
             entropy: (*entropy).clone(),

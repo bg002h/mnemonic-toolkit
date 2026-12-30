@@ -10,9 +10,9 @@ exposes the toolkit's `ms-shares split` sub-subcommand as a flat
 [`mnemonic ms-shares-combine`](#mnemonic-ms-shares-combine).
 
 The `mnem`-vs-`entr` payload kind survives the split: a non-English
-`--language` phrase splits as a `mnem` share-set (the BIP-39 wordlist
-language travels on the wire), while an English phrase or raw entropy
-splits as a plain `entr` share-set.
+`--language` splits as a `mnem` share-set (the BIP-39 wordlist language
+travels on the wire), for a phrase and for raw entropy; in English both
+split as a plain `entr` share-set.
 
 :::danger
 The worked example uses the canonical zero-entropy 24-word master
@@ -34,7 +34,7 @@ medium; storing K shares together re-creates a single point of failure.
 - [`--from`](#mnemonic-ms-shares-split-from) — the secret to split (`phrase=` or `entropy=`; required)
 - [`--threshold`](#mnemonic-ms-shares-split-threshold) — threshold K, minimum shares to recombine (2..=9; required)
 - [`--shares`](#mnemonic-ms-shares-split-shares) — total shares N to emit (K ≤ N ≤ 31; required)
-- [`--language`](#mnemonic-ms-shares-split-language) — BIP-39 wordlist of the input phrase (default `english`)
+- [`--language`](#mnemonic-ms-shares-split-language) — BIP-39 wordlist of the input (default `english`)
 - [`--json`](#mnemonic-ms-shares-split-json) — emit a JSON object (`{"shares": […]}`) instead of one-share-per-line text
 
 ## `--group-size` {#mnemonic-ms-shares-split-group-size}
@@ -84,8 +84,9 @@ share-set that carries the wordlist on the wire.
 
 ### `entropy` {#mnemonic-ms-shares-split-from-entropy}
 
-Raw BIP-39 entropy as hex (16 / 20 / 24 / 28 / 32 bytes). Splits as a
-plain `entr` share-set; `--language` is ignored for `entropy=` input.
+Raw BIP-39 entropy as hex (16 / 20 / 24 / 28 / 32 bytes). The bytes do not
+say which wordlist their phrase is in: give it with `--language`, and the
+share-set carries it. Without it the shares are read as English.
 
 ## `--threshold` {#mnemonic-ms-shares-split-threshold}
 
@@ -105,8 +106,8 @@ is.
 
 ## `--language` {#mnemonic-ms-shares-split-language}
 
-Dropdown. The BIP-39 wordlist of the input phrase (default `english`).
-Ignored for `entropy=` input. A non-English language produces a `mnem`
+Dropdown. The BIP-39 wordlist of the input phrase, or of the phrase that an
+`entropy=` input belongs to (default `english`). A non-English language produces a `mnem`
 share-set so the wordlist survives the split. Same 10 values as the
 other BIP-39 surfaces; see [`mnemonic bundle --language`](#mnemonic-bundle-language)
 for the per-wordlist detail. The `?` help-icon deep-links here.

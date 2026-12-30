@@ -493,7 +493,8 @@ pub struct ExportWalletArgs {
     pub accept_coin_type_mismatch: bool,
 
     /// Take a key path as it stands, also when it begins with 44, 45, 48, 49,
-    /// 84, 86 or 87 and the purpose, coin type, account or (for 48) script type
+    /// 84, 86, 87, 352 or 270028 and the purpose, coin type, account (for 270028
+    /// the seat), (for 48) script type or (for 352) the step after the account
     /// has no hardening mark (`h` or `'`); under 45 only the purpose counts.
     /// Without this flag such a path is refused (exit 2): a shell takes a `'`
     /// away when the path is not in quotes.

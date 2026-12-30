@@ -79,6 +79,37 @@ pub(crate) fn check_master_key(
     Ok(())
 }
 
+/// The fingerprint of the master key in `--slot @N.master_xpub=` of a run with a descriptor,
+/// checked against the one typed beside it and the one in the descriptor.
+pub(crate) fn of_master_slot(
+    slot: u8,
+    inputs: &[&crate::slot_input::SlotInput],
+    typed: Option<Fingerprint>,
+    in_descriptor: Option<Fingerprint>,
+) -> Result<Option<Fingerprint>, ToolkitError> {
+    let Some(input) = inputs
+        .iter()
+        .find(|s| s.subkey == crate::slot_input::SlotSubkey::MasterXpub)
+    else {
+        return Ok(None);
+    };
+    let (key, _) = crate::slip0132::normalize_xpub_prefix(&input.value)?;
+    let master = <Xpub as std::str::FromStr>::from_str(&key)
+        .map_err(|e| ToolkitError::Bitcoin(crate::error::BitcoinErrorKind::Bip32(e)))?;
+    check_master_key(slot, &master, typed.unwrap_or_default())?;
+    let own = master.fingerprint();
+    match in_descriptor {
+        Some(stated) if stated != Fingerprint::default() && stated != own => {
+            Err(ToolkitError::BadInput(format!(
+                "the descriptor states master fingerprint {stated} for @{slot}, which is not the \
+                 fingerprint of the key in --slot @{slot}.master_xpub=, {own}. One of the two is \
+                 another wallet's. Correct it, or leave one out."
+            )))
+        }
+        _ => Ok(Some(own)),
+    }
+}
+
 /// Refuse a [`slot_fault`].
 pub(crate) fn check_slot(
     slot: usize,

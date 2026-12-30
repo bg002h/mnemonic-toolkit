@@ -1804,6 +1804,15 @@ impl Engine<'_> {
                                 "a held cosigner signature was changed",
                             ));
                         }
+                        // No cosigner has a part in an input of one key: as on a
+                        // taproot key path, only the operator's own signature is
+                        // another key's.
+                        if matches!(c.kind, Kind::P2pkh | Kind::P2wpkh | Kind::P2shP2wpkh)
+                            && held_by_key(&k).is_none()
+                            && !c.held_final.contains(&item.raw)
+                        {
+                            return Err(ierr("unexpected-signature", format!("a signature by {pk}, the only key of this input. Nothing shows that this key is the seed's (no fitting derivation record, no fitting --origin-path), and no --unsigned-psbt held this signature, so its nonce was not checked. If the key is the seed's, correct the fingerprint and path in your PSBT, or give --origin-path")));
+                        }
                         out.reports
                             .push(self.not_this_seed(c, "ecdsa", "", pk.to_string()));
                     } else {

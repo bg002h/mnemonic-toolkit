@@ -159,7 +159,9 @@ preview cannot capture the window's contents. On Windows, it sets
 capture. On Linux, **no equivalent compositor API exists at v0.3**;
 the FOLLOWUP `gui-os-snapshot-secret-occlusion` tracks this gap.
 
-This defense protects against:
+It is a best effort: macOS 15.4 and later are reported to ignore it (see
+[the macOS chapter](#installing-on-macos)). Where the system honours it, this
+defense protects against:
 
 - A screen-recording tool running in the background.
 - A screenshot taken at the OS level (e.g., `cmd-shift-3` on macOS).

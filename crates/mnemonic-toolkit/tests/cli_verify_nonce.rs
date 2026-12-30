@@ -3091,3 +3091,49 @@ fn q6_wrong_seed_nothing_checked_is_exactly_2() {
     );
     assert!(!o.stderr.contains("missing signature"), "{}", o.stderr);
 }
+
+/// An input of one key has no cosigner. A signature by its key that is not known to be the
+/// seed's, and that the operator's PSBT did not hold, is an error and not a note: a random
+/// nonce in it is just what the check is for.
+#[test]
+fn signature_by_the_only_key_that_is_not_the_seeds() {
+    let s = Key::Seed(P0);
+    for (label, kind) in [
+        ("P2PKH", Kind::Pkh(Key::Seed(P1))),
+        ("P2WPKH", Kind::Wpkh(Key::Seed(P1))),
+        ("P2SH-P2WPKH", Kind::ShWpkh(Key::Seed(P1))),
+    ] {
+        let mut fx = Fx::new(vec![Kind::Wpkh(s.clone()), kind], 1);
+        let k = Key::Seed(P1);
+        // The key's record names another master: the seed is not known to make it.
+        for (f, _) in fx.psbt.inputs[1].bip32_derivation.values_mut() {
+            *f = Fingerprint::from([0xde, 0xad, 0xbe, 0xef]);
+        }
+        let op = ser(&fx.psbt);
+        put_ecdsa(&mut fx, 0, &s, N::LowR, 1);
+        put_ecdsa(&mut fx, 1, &k, N::C(7), 1);
+        let dev = ser(&fx.psbt);
+        let o = check(&dev, Some(&op), &[]);
+        assert_eq!(o.code, 2, "{label}: {}", o.stdout);
+        assert_eq!(
+            errors(&o),
+            vec!["unexpected-signature".to_string()],
+            "{label}"
+        );
+        // The operator had it before: it stays another key's signature.
+        fx.psbt.inputs[0].partial_sigs.clear();
+        let o = check(&dev, Some(&ser(&fx.psbt)), &[]);
+        assert_eq!(errors(&o), Vec::<String>::new(), "{label}: {}", o.stdout);
+        // The same when the operator had it as final data.
+        if label == "P2WPKH" {
+            let sig = fx.psbt.inputs[1].partial_sigs.values().next().unwrap();
+            let witness = Witness::from_slice(&[sig.to_vec(), k.pk().to_bytes()]);
+            fx.psbt.inputs[1].partial_sigs.clear();
+            fx.psbt.inputs[1].final_script_witness = Some(witness);
+            let op = ser(&fx.psbt);
+            put_ecdsa(&mut fx, 0, &s, N::LowR, 1);
+            let o = check(&ser(&fx.psbt), Some(&op), &[]);
+            assert_eq!(errors(&o), Vec::<String>::new(), "{label}: {}", o.stdout);
+        }
+    }
+}
