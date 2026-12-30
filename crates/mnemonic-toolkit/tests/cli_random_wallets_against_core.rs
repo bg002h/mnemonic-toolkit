@@ -1,7 +1,8 @@
 //! 64 random wallets of every scheme, and some given by their descriptor, whose
 //! first addresses Bitcoin Core 31.1 has told: every format of `export-wallet`,
 //! `import-wallet` of each file, and `bundle` with `restore` still give them, or
-//! are refused with a reason as they were. The fixture is written by
+//! are refused with a reason as they were. What `restore` reads from the cards
+//! names each signer's own extended key. The fixture is written by
 //! `scripts/random-wallets-against-core.py`, which runs any number of them
 //! against a node. Published test phrases only.
 
@@ -72,6 +73,17 @@ fn addresses(descriptor: &str, network: bitcoin::Network) -> Vec<Vec<String>> {
     };
     let three = |d| (0..3).map(|i| one(d, i)).collect();
     chains.iter().map(three).collect()
+}
+
+/// The extended keys that a descriptor names. Their text holds the parent
+/// fingerprint, so an equal list says that each key kept its parent.
+fn xpubs(descriptor: &str) -> Vec<&str> {
+    let words = descriptor.split(|c: char| !c.is_ascii_alphanumeric());
+    let mut keys: Vec<&str> = words
+        .filter(|w| w.starts_with("xpub") || w.starts_with("tpub"))
+        .collect();
+    keys.sort_unstable();
+    keys
 }
 
 /// What a file that states its descriptor says, or its addresses themselves.
@@ -218,6 +230,7 @@ fn check(id: usize, wallet: &Value) {
     let restored = &restored["wallets"][0];
     let back = restored["descriptor"].as_str().unwrap();
     assert_eq!(addresses(back, network), core, "{id} {what}");
+    assert_eq!(xpubs(back), xpubs(descriptor), "{id} {what}");
     let first = match restored.get("first_addresses") {
         Some(list) => &list[0],
         None => &restored["first_address"],

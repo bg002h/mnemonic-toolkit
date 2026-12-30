@@ -14,6 +14,11 @@ SEED `frozen` uses the published test phrases alone: `... frozen 64 FILE` writes
 the fixture of the test `random_wallets_agree_with_core`. Exit 1 on a difference;
 the wallets that differ are in DATADIR/wrong-SEED.json.
 
+The keys that `restore` reads from the cards must be the ones derived here, with
+their parent fingerprints. With MD=/path/to/md, `md` also reads each card: its
+keys must be the same and its addresses the ones of Core. With NO_MAINNET=1 no
+wallet is of mainnet.
+
 DATADIR is that of three offline nodes (Bitcoin Core 26 or later):
 
     for c in "main 28401" "signet 28402" "regtest 28403"; do set -- $c
@@ -183,9 +188,26 @@ def core(network, desc):
 
 
 # ---- the program ---------------------------------------------------------------
-def run(args, env=None, stdin=""):
-    p = subprocess.run([M, *args], input=stdin, capture_output=True, text=True, env={"PATH": "/usr/bin", **(env or {})})
+def run(args, env=None, stdin="", program=None):
+    p = subprocess.run([program or M, *args], input=stdin, capture_output=True, text=True, env={"PATH": "/usr/bin", **(env or {})})
     return p.returncode, p.stdout, p.stderr
+
+
+def xpubs(desc):
+    """The extended keys that a descriptor names, parent fingerprints and all."""
+    return sorted(re.findall(r"[tx]pub[1-9A-HJ-NP-Za-km-z]+", desc))
+
+
+def read_by_md(md, network, cards, want, judge, refused):
+    code, out, err = run(["descriptor", "--network", network, *cards], program=md)
+    if code != 0:
+        return refused("md descriptor", code, err)
+    keys = xpubs(out)
+    got = [run(["address", "--network", network, "--chain", str(i), "--count", str(COUNT), *cards], program=md) for i in (0, 1)]
+    if any(code != 0 for code, _, _ in got):
+        return refused("md address", got[0][0], got[0][2])
+    judge("md's addresses", [o.split() for _, o, _ in got], out)
+    return keys
 
 
 def reason(err):
@@ -348,7 +370,8 @@ class Wallet:
     def __init__(self, seed, i):
         rng = self.rng = random.Random(f"tk-batch {seed} {i}")
         self.id = i
-        self.network = rng.choice(["signet", "signet", "signet", "testnet", "regtest", "mainnet"])
+        nets = ["signet", "signet", "signet", "testnet", "regtest", "mainnet"]
+        self.network = rng.choice(nets[:-1] if os.environ.get("NO_MAINNET") else nets)
         # Keys of mainnet come from the published test phrases only.
         main = self.network == "mainnet" or seed == "frozen"
         r = rng.random()
@@ -493,6 +516,12 @@ def trial(seed, i):
             judge("bundle + restore", core(w.network, r["descriptor"]), out)
             f = r.get("first_addresses") or [r.get("first_address")]
             judge("restore's own address", want if f[0] == want[0][0] else f, out)
+            mine = xpubs(r["descriptor"])
+            judge("restore's keys and parents", want if mine == xpubs(w.desc) else mine, out)
+            if os.environ.get("MD"):
+                theirs = read_by_md(os.environ["MD"], w.network, b["md1"], want, judge, refused)
+                if theirs is not None:
+                    judge("md's keys and parents", want if theirs == mine else theirs, out)
     w.good = sorted(a for (a, k, r) in rows if r == "agrees")
     return i, rows, bad, w, want
 
