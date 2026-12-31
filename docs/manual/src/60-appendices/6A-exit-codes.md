@@ -75,8 +75,8 @@ Further rules every binary follows:
   exits 0 and still prints the mismatch.
 - **Not asking for a check is not a failure.** `restore` with no
   reference, or `mt inspect` with no node, exits 0 and says what it
-  did not check. `mt encode` is the exception: with signatures that
-  nobody checked it stops (8) unless `--offline` is given.
+  did not check. `mt encode` is the exception: with signatures that no
+  node could check it stops (8) unless `--offline` is given.
 - **Every correction sets 16.** A verb that decoded a damaged card by
   correcting it, and used the corrected value, exits with 16 set even
   when everything else succeeded. A script that wants to accept a

@@ -69,7 +69,7 @@ Path field with a **Browse…** button (a save-file dialog). Write the artifact 
 
 ## `--parent` {#mt-encode-parent}
 
-Path field with a **Browse…** button (an open-file dialog), repeating. The transaction that made a coin this payment spends: a file with its raw hex, signed or not. Repeatable. Needed for a payment that spends a pay-to-anchor output of a transaction that is not sent yet.
+Path field with a **Browse…** button (an open-file dialog), repeating. The transaction that made a coin this payment spends: a file with its raw hex, signed or not. Repeatable. Needed for a payment that spends a pay-to-anchor output, when neither a node nor a PSBT shows that output.
 
 ## `--qr` {#mt-encode-qr}
 

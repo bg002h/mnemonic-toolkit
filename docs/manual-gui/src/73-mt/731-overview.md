@@ -25,7 +25,7 @@ The output pane masks the stdout of `mt encode` and `mt decode`, which is bearer
 
 ## Asking a node {#mt-node}
 
-`mt encode`, `mt decode`, `mt inspect` and `mt verify` ask a local node by themselves when `bitcoin-cli` answers, with no timeout, so the form says the window waits while this runs. A desktop-launched GUI's short `PATH` may not find `bitcoin-cli`, and `mt encode` then makes no strings (exit 8) unless `--offline` is ticked, while `mt decode` and `mt inspect` go on without one; the `--bitcoin-cli` path field names the binary. Naming `--bitcoin-cli` makes the node required (a failure adds 32 to the exit status), and `--offline` conflicts with it. `--transaction` is on `mt verify` only: `mt decode` and `mt inspect` refuse it.
+`mt encode`, `mt decode`, `mt inspect` and `mt verify` ask a local node by themselves when `bitcoin-cli` answers, with no timeout, so the form says the window waits while this runs. A desktop-launched GUI's short `PATH` may not find `bitcoin-cli`, and `mt encode` then makes no strings (exit 8) unless `--offline` is ticked, while `mt decode`, `mt inspect` and `mt verify` go on without one; the `--bitcoin-cli` path field names the binary. Naming `--bitcoin-cli` makes the node required (a failure adds 32 to the exit status), and `--offline` conflicts with it. `--transaction` is on `mt verify` only: `mt decode` and `mt inspect` refuse it.
 
 `--bitcoin-cli` is the one named exception to the rule that a form's default equals the CLI's: the CLI's own default is `bitcoin-cli`, but the form starts with the field empty and sends any text you type, even `bitcoin-cli`, because naming the flag is what makes the node required.
 
