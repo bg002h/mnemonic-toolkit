@@ -3090,9 +3090,9 @@ fn show_what_no_record_signs<E: Write>(
     };
     writeln!(
         stderr,
-        "note: a Round-1 record signs one key only, not the rule of the wallet. Compare this rule, \
-         which signer has which [fingerprint], and the address with every other signer before the \
-         wallet receives coins: rule {}{address}",
+        "note: a Round-1 record signs one key only, not the rule of the wallet, and a [fingerprint] \
+         proves no key. Compare this rule, every signer's whole key with its [fingerprint], and \
+         the address with every other signer before the wallet receives coins: rule {}{address}",
         crate::unsigned_note::rule_text(&wallet.original_descriptor)
     )
     .map_err(ToolkitError::Io)?;

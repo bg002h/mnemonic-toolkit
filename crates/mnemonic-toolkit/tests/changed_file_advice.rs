@@ -469,3 +469,53 @@ fn an_imported_name_is_refused_only_in_a_text_setup_file() {
         assert!(held.starts_with(name), "{format}: {json}");
     }
 }
+
+/// A stranger signs a Round-1 record for his own key and states the owner's
+/// fingerprint. It is a good record of that key, so the note asks for the whole
+/// keys, not for the fingerprints alone.
+#[test]
+fn a_record_that_a_stranger_signed_leaves_the_whole_keys_to_compare() {
+    use bitcoin::bip32::{DerivationPath, Xpriv, Xpub};
+    use bitcoin::hashes::Hash;
+    use bitcoin::secp256k1::{Message, Secp256k1};
+    use bitcoin::sign_message::{signed_msg_hash, MessageSignature};
+    use std::str::FromStr;
+
+    let secp = Secp256k1::new();
+    let dir = tempfile::tempdir().unwrap();
+    let mut keys = Vec::new();
+    let mut records = Vec::new();
+    for (i, (holder, stated)) in [C[0], C[1], STRANGER].iter().zip(C).enumerate() {
+        let seed = bip39::Mnemonic::parse(*holder).unwrap().to_seed("");
+        let key_of_holder = Xpriv::new_master(bitcoin::NetworkKind::Main, &seed)
+            .unwrap()
+            .derive_priv(&secp, &DerivationPath::from_str("m/48'/0'/0'/2'").unwrap())
+            .unwrap();
+        let xpub = Xpub::from_priv(&secp, &key_of_holder);
+        let key = format!("[{}/48'/0'/0'/2']{xpub}", key(stated, "fingerprint"));
+        let body = format!("BSMS 1.0\n00\n{key}\nSigner {i}");
+        let digest = signed_msg_hash(&body).to_byte_array();
+        let signature =
+            secp.sign_ecdsa_recoverable(&Message::from_digest(digest), &key_of_holder.private_key);
+        let signature = MessageSignature::new(signature, true).to_base64();
+        let file = dir.path().join(format!("record-{i}"));
+        std::fs::write(&file, format!("{body}\n{signature}\n")).unwrap();
+        records.push("--bsms-round1".to_string());
+        records.push(file.to_str().unwrap().to_string());
+        keys.push(format!("{key}/**"));
+    }
+    let wallet = format!("BSMS 1.0\nwsh(sortedmulti(2,{}))\n", keys.join(","));
+    let out = Command::cargo_bin("mnemonic")
+        .unwrap()
+        .args(["import-wallet", "--format", "bsms", "--bsms-verify-strict"])
+        .args(&records)
+        .args(["--blob", "-"])
+        .write_stdin(wallet)
+        .output()
+        .unwrap();
+    let err = String::from_utf8(out.stderr).unwrap();
+    assert_eq!(out.status.code(), Some(0), "{err}");
+    let asked = "a [fingerprint] proves no key. Compare this rule, every signer's whole key with \
+                 its [fingerprint], and the address with every other signer";
+    assert!(err.contains(asked), "{err}");
+}
