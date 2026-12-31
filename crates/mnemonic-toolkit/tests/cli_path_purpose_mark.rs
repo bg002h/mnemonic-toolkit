@@ -71,6 +71,8 @@ fn convert_refuses_a_known_purpose_without_its_mark() {
         ("xpub", "m/84", "m/84h"),
         ("xpub", "m/352/1/0/0", "m/352h/1h/0h/0h"),
         ("address", "m/270028/1/5/0/3", "m/270028h/1h/5h/0/3"),
+        ("xpub", "m/270028/1/0/0", "m/270028h/1h/0h/0h"),
+        ("xpub", "m/270028/1/0/1", "m/270028h/1h/0h/1h"),
         // A mark that got through stays as it is.
         ("xpub", "m/84/1h/0", "m/84h/1h/0h"),
     ] {
@@ -89,6 +91,7 @@ fn convert_takes_marked_and_custom_paths_as_before() {
         "m/352h/1h/0h",
         "m/352h/1h/0h/1h/0",
         "m/270028h/1h/5h",
+        "m/270028h/1h/5h/0h",
         "m/270028h/1h/5h/0/3",
         "m/270029/1/0",
     ] {

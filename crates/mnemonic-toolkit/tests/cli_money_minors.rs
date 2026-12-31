@@ -279,16 +279,135 @@ fn the_wait_of_the_first_tier_is_said() {
     let help = help.split_whitespace().collect::<Vec<_>>().join(" ");
     assert!(
         help.contains(
-            "also the first quorum can spend a coin only this many blocks after it came in"
+            "the first quorum waits too: it can spend a coin only this many blocks after the coin \
+             came in"
         ),
         "{help}"
     );
     let (code, schemes, err) = run(&["build-descriptor", "--spec-schema"], "");
     assert_eq!(code, 0, "{err}");
     assert!(
-        schemes.contains("before --older blocks nobody can spend"),
+        schemes.contains("it can spend a coin only --older blocks after the coin came in"),
         "{schemes}"
     );
+}
+
+/// One way to spend: the keys that sign and the waits.
+#[derive(Clone, Default)]
+struct Path {
+    keys: Vec<String>,
+    older: bool,
+    after: bool,
+}
+
+/// Every smallest way to spend a lifted policy.
+fn paths(policy: &miniscript::policy::Semantic<miniscript::DescriptorPublicKey>) -> Vec<Path> {
+    use miniscript::policy::Semantic;
+    match policy {
+        Semantic::Key(key) => vec![Path {
+            keys: vec![key.to_string()],
+            ..Path::default()
+        }],
+        Semantic::Older(_) => vec![Path {
+            older: true,
+            ..Path::default()
+        }],
+        Semantic::After(_) => vec![Path {
+            after: true,
+            ..Path::default()
+        }],
+        Semantic::Thresh(thresh) => {
+            // `ways[n]`: the ways to meet n of the parts seen so far.
+            let mut ways = vec![vec![Path::default()]];
+            for part in thresh.iter() {
+                let part = paths(part);
+                ways.push(Vec::new());
+                for n in (0..ways.len() - 1).rev() {
+                    let mut more = Vec::new();
+                    for have in &ways[n] {
+                        for add in &part {
+                            let mut both = have.clone();
+                            both.keys.extend(add.keys.clone());
+                            both.older |= add.older;
+                            both.after |= add.after;
+                            more.push(both);
+                        }
+                    }
+                    ways[n + 1].extend(more);
+                }
+            }
+            ways.swap_remove(thresh.k())
+        }
+        other => panic!("not in this wallet: {other}"),
+    }
+}
+
+/// The last path of `decaying-multisig` has no `older()`: from `--after` on the
+/// final key alone spends a coin that came in a moment ago. The help and the
+/// summary of the scheme say so.
+#[test]
+fn from_after_on_the_final_key_alone_does_not_wait() {
+    use miniscript::policy::Liftable;
+    let fixture: serde_json::Value = serde_json::from_str(include_str!(
+        "fixtures/descriptor_builder/decaying-multisig.json"
+    ))
+    .unwrap();
+    let first = &fixture["root"]["andor"];
+    let second = &first[2]["andor"];
+    let final_key = second[2]["and_v"][0]["wrap"]["sub"]["pk"].as_str().unwrap();
+    let mut args = vec![
+        "build-descriptor",
+        "--scheme",
+        "decaying-multisig",
+        "--threshold",
+        "2",
+        "--recovery-threshold",
+        "2",
+        "--older",
+        "1000",
+        "--recovery-older",
+        "2000",
+        "--after",
+        "4000000",
+        "--final-key",
+        final_key,
+    ];
+    for (flag, keys) in [
+        ("--key", &first[0]["multi"]["keys"]),
+        ("--recovery-key", &second[0]["multi"]["keys"]),
+    ] {
+        for key in keys.as_array().unwrap() {
+            args.extend([flag, key.as_str().unwrap()]);
+        }
+    }
+    let (code, out, err) = run(&args, "");
+    assert_eq!(code, 0, "{err}");
+    let descriptor = out
+        .split_whitespace()
+        .find(|w| w.starts_with("wsh("))
+        .unwrap_or_else(|| panic!("no descriptor: {out}"));
+    let descriptor: miniscript::Descriptor<miniscript::DescriptorPublicKey> =
+        descriptor.parse().unwrap();
+    let ways = paths(&descriptor.lift().unwrap());
+    // Two of two, two of two, the final key.
+    assert_eq!(ways.len(), 3);
+    for way in ways {
+        if way.keys.len() == 1 {
+            assert!(way.keys[0].starts_with("[55555555/"), "{}", way.keys[0]);
+            assert!(way.after && !way.older);
+        } else {
+            assert!(way.older && !way.after);
+        }
+    }
+
+    const SAID: &str = "From --after on, the final key alone can spend every coin at once, \
+                        without waiting";
+    for args in [["--help"], ["--spec-schema"]] {
+        let (code, out, err) = run(&["build-descriptor", args[0]], "");
+        assert_eq!(code, 0, "{err}");
+        let out = out.split_whitespace().collect::<Vec<_>>().join(" ");
+        assert!(out.contains(SAID), "{out}");
+    }
 }
 
 #[test]

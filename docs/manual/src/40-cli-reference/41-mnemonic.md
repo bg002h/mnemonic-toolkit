@@ -58,9 +58,10 @@ long after the command finished.
 The refusal names the **class** of what it found and its **position** on
 the command line, never the value or its length, and prints what to do about the copy in your shell's history: the
 safe way for a secret that guards real money is a new one, since copies can stay behind that nobody finds. It gives
-one line for bash and zsh and one for fish to take the command out (in fish, answer with the number of the command
-typed twice with two dots, as in `1..1`), and says that this does not prove that the secret is gone. Look for the
-command, never for the secret.
+one line for bash and zsh and two for fish to take the command out (in fish, answer with the number of every line that
+shows the command, each typed twice with two dots, as in `1..1` or `1..1 2..2`), and says that this does not prove that
+the secret is gone. Look for the command, never for the secret. Type the steps in the shell in which you typed the
+command: a shell started inside another one, and one reached by ssh, su or sudo, has a history of its own.
 
 ### The private channels
 
@@ -235,7 +236,7 @@ Every warning and the refusal carry this sentence before the history block:
 
 The history block says that for a secret that guards real money the safe way is
 a new one, gives the line for bash and zsh and the line for fish that take the
-command out (on macOS, one more line names the copies that Terminal keeps), and
+command out (on macOS, four more lines open the main history file by name and delete the copies that Terminal keeps), and
 says that this does not prove that the secret is gone. The line for fish names
 `mnemonic <verb>` in a warning about a known verb, and `mnemonic` alone in the
 refusal.
@@ -900,7 +901,11 @@ match a prefix of any length. The `restore with:` line printed beside it
 names the network (`--network <network>`) and the origin the id was computed over (`--account <n>` at a canonical
 account path, else `--origin <path>`, written with `h` so it needs no
 shell quoting), so the command passes `--expect-wallet-id` on your wallet
-as printed. For a multisig template whose keys all sit at one path the line
+as printed. Where a passphrase was used, the line has
+`--passphrase @env:VAR` too: `VAR` is the environment variable that holds the
+passphrase. Without the passphrase the line restores another wallet. Where the words are not English, the line has
+`--language <language>` too. For a
+multisig template whose keys all sit at one path the line
 says `--account <n>` when that path is a `bip87` or `bip48` family path at
 account `n`, else `--origin <path>`; the cosigners' mk1 cards come in as
 `--cosigner @N=<mk1>`. Replace that placeholder once per chunk of each
@@ -7001,7 +7006,7 @@ mnemonic build-descriptor --spec policy.json --format descriptor
 | `--recovery-key <RECOVERY_KEY>` | recovery-path cosigner key; repeat per cosigner (argv order preserved) |
 | `--recovery-threshold <RECOVERY_THRESHOLD>` | recovery quorum k |
 | `--final-key <FINAL_KEY>` | last-resort key (`decaying-multisig` tier 3) |
-| `--older <OLDER>` | relative timelock in blocks, `1..=65535`, gating the recovery path. In a `decaying-multisig` every path waits: also the first quorum can spend a coin only this many blocks after it came in, and before that nobody can |
+| `--older <OLDER>` | relative timelock in blocks, `1..=65535`, gating the recovery path. In a `decaying-multisig` the first quorum waits too: it can spend a coin only this many blocks after the coin came in. From `--after` on, the final key alone can spend every coin at once, without waiting |
 | `--recovery-older <RECOVERY_OLDER>` | `decaying-multisig` tier-2 relative timelock in blocks, `1..=65535`; must be **greater than** `--older` (tiers must unlock progressively later) |
 | `--after <AFTER>` | `decaying-multisig` tier-3 absolute locktime (block height, or unix time past the BIP-65 threshold). It is the moment the lock opens, not a number of blocks to wait. One that is already past by this computer's clock is refused (exit 2): the tier would be open at once. For a height the clock gives a lower bound, so a height some weeks behind the chain's tip can still pass: look the current height up |
 | `--hash <HASH>` | SHA-256 digest (64 hex chars) for `hashlock-gated`: the hash of a secret of exactly 32 bytes (`ms hashlock` makes one) |
