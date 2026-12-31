@@ -285,6 +285,7 @@ mod timelock_advisory;
 pub mod unrestorable_advisory;
 #[cfg(not(fuzzing))]
 mod unrestorable_advisory;
+mod unsigned_note;
 mod verify_message;
 mod verify_nonce;
 #[cfg(fuzzing)]

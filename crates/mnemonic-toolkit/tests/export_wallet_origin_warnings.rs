@@ -38,9 +38,13 @@ struct Out {
 }
 
 impl Out {
-    /// Without the word over a taproot internal key, which has its own test.
+    /// Without the word over a taproot internal key and the note over a
+    /// descriptor that nobody signed, which have their own tests.
     fn lines(&self) -> Vec<&str> {
-        let own = |l: &&str| !l.contains("alone can spend, whatever the threshold");
+        let own = |l: &&str| {
+            !l.contains("alone can spend, whatever the threshold")
+                && !l.starts_with("note: nothing in this descriptor proves who made it")
+        };
         self.stderr.lines().filter(own).collect()
     }
 }

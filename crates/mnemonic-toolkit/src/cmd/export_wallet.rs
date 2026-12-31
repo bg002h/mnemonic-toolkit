@@ -1066,6 +1066,10 @@ pub fn run<W: Write, E: Write>(
     if let Some(line) = count_not_used(args, &canonical) {
         writeln!(stderr, "{line}").map_err(ToolkitError::Io)?;
     }
+    if args.descriptor.is_some() {
+        let network = args.network.to_bitcoin_network();
+        crate::unsigned_note::show_for_descriptor(&canonical, network, stderr)?;
+    }
     if args.format == CliExportFormat::ColdcardEdge {
         for line in crate::wallet_export::coldcard_edge_warnings(&inputs) {
             writeln!(stderr, "{line}").map_err(ToolkitError::Io)?;

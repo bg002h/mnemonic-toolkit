@@ -294,6 +294,75 @@ fn restore_of_a_template_card_does_not_offer_the_fingerprint_as_the_check() {
     assert!(!same("descriptor: ") && !same("first recv: "));
 }
 
+/// `bundle` and `export-wallet` take a wallet's descriptor from anybody, as
+/// `import-wallet` does. Keys that the reader gives one by one are not a
+/// descriptor from somebody else.
+#[test]
+fn a_descriptor_for_cards_or_an_export_says_what_to_compare() {
+    const UNPROVED: &str = "note: nothing in this descriptor proves who made it, and a \
+        [fingerprint] proves no key. Compare ";
+    let owner = key(C[0], "fingerprint");
+    let one = |kind: &str, account: &str| {
+        let xpub = key_at(STRANGER, &format!("m/{account}"));
+        let descriptor = format!("{kind}([{owner}/{account}]{xpub}/<0;1>/*)");
+        let note = format!(
+            "{UNPROVED}the whole key and the address with what your own signing device or seed \
+             gives before the wallet receives coins: key {xpub}, first address {}\n",
+            first_address(&descriptor)
+        );
+        (descriptor, note)
+    };
+    let keys: Vec<String> = [C[0], C[1], STRANGER]
+        .iter()
+        .zip(C)
+        .map(|(holder, stated)| {
+            let fingerprint = key(stated, "fingerprint");
+            format!("[{fingerprint}/87'/0'/0']{}/<0;1>/*", key(holder, "xpub"))
+        })
+        .collect();
+    let multi = format!("wsh(sortedmulti(2,{}))", keys.join(","));
+    let rule: Vec<String> = (0..3)
+        .map(|i| format!("@{i}[{}]/<0;1>/*", key(C[i], "fingerprint")))
+        .collect();
+    let note = format!(
+        "{UNPROVED}the rule, every whole key and the address with every other signer before the \
+         wallet receives coins: rule wsh(sortedmulti(2,{})), first address {}\n",
+        rule.join(","),
+        first_address(&multi)
+    );
+    let bundle: &[&str] = &["bundle", "--network", "mainnet"];
+    let bundle_json: &[&str] = &["bundle", "--network", "mainnet", "--json"];
+    let core: &[&str] = &["export-wallet", "--format", "bitcoin-core"];
+    for (descriptor, note) in [
+        one("wpkh", "84'/0'/0'"),
+        one("tr", "86'/0'/0'"),
+        (multi, note),
+    ] {
+        for verb in [bundle, bundle_json, core] {
+            let out = Command::cargo_bin("mnemonic")
+                .unwrap()
+                .args(verb)
+                .args(["--descriptor", &descriptor])
+                .output()
+                .unwrap();
+            let err = String::from_utf8(out.stderr).unwrap();
+            assert_eq!(out.status.code(), Some(0), "{err}");
+            assert!(err.contains(&note), "{verb:?}: {err}");
+            assert_eq!(err.matches(UNPROVED).count(), 1, "{err}");
+        }
+    }
+    let out = Command::cargo_bin("mnemonic")
+        .unwrap()
+        .args(core)
+        .args(["--scheme", "wsh-sortedmulti", "--threshold", "2"])
+        .args(slots(C[2]))
+        .output()
+        .unwrap();
+    let err = String::from_utf8(out.stderr).unwrap();
+    assert_eq!(out.status.code(), Some(0), "{err}");
+    assert!(!err.contains("proves who made it"), "{err}");
+}
+
 /// A Coldcard or Jade setup file is plain text, so a line end in the name would
 /// write lines of its own. The name holds ASCII letters, digits and spaces.
 #[test]

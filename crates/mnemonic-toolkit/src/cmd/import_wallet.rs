@@ -3064,28 +3064,16 @@ fn show_what_nobody_signed<E: Write>(
     wallet: &ParsedImport,
     stderr: &mut E,
 ) -> Result<(), ToolkitError> {
-    let (compare, shown) = match wallet.cosigners.as_slice() {
+    let one_key = match wallet.cosigners.as_slice() {
         [] => return Ok(()),
         [one] if one.entropy.is_some() => return Ok(()),
-        [one] => (
-            "the whole key and the address with what your own signing device or seed gives",
-            format!("key {}", one.xpub),
-        ),
-        _ => (
-            "the rule, every whole key and the address with every other signer",
-            format!("rule {}", rule_text(&wallet.original_descriptor)),
-        ),
+        [one] => Some(one.xpub.to_string()),
+        _ => None,
     };
-    let address = match crate::wallet_import::bsms::first_address(wallet, wallet.network) {
-        Ok(address) => format!(", first address {address}"),
-        Err(_) => String::new(),
-    };
-    writeln!(
-        stderr,
-        "note: nothing in this file proves who made it, and a [fingerprint] proves no key. Compare \
-         {compare} before the wallet receives coins: {shown}{address}"
-    )
-    .map_err(ToolkitError::Io)
+    let address = crate::wallet_import::bsms::first_address(wallet, wallet.network).ok();
+    let note =
+        crate::unsigned_note::unsigned_note("file", one_key, &wallet.original_descriptor, address);
+    writeln!(stderr, "{note}").map_err(ToolkitError::Io)
 }
 
 /// A Round-1 record signs one key and nothing about the wallet that the
@@ -3105,7 +3093,7 @@ fn show_what_no_record_signs<E: Write>(
         "note: a Round-1 record signs one key only, not the rule of the wallet. Compare this rule, \
          which signer has which [fingerprint], and the address with every other signer before the \
          wallet receives coins: rule {}{address}",
-        rule_text(&wallet.original_descriptor)
+        crate::unsigned_note::rule_text(&wallet.original_descriptor)
     )
     .map_err(ToolkitError::Io)?;
     for keys in keys_with_one_fingerprint(wallet) {
@@ -3153,23 +3141,6 @@ fn keys_with_one_fingerprint(wallet: &ParsedImport) -> Vec<Vec<String>> {
         .into_values()
         .filter(|keys| keys.len() > 1)
         .collect()
-}
-
-/// The descriptor with its keys written `@0[fingerprint]`, `@1[fingerprint]`, … in
-/// their order. The fingerprint says whose key stands where, and shows a signer
-/// who has more than one place.
-fn rule_text(descriptor: &str) -> String {
-    let body = descriptor.split('#').next().unwrap_or(descriptor);
-    match crate::wallet_import::pipeline::concrete_keys_to_placeholders(body) {
-        Ok((placeholders, ..)) => {
-            static ORIGIN: std::sync::OnceLock<regex::Regex> = std::sync::OnceLock::new();
-            let origin = ORIGIN.get_or_init(|| {
-                regex::Regex::new(r"(@\d+\[[0-9a-fA-F]{8})[^\]]*\]").expect("origin regex is fixed")
-            });
-            origin.replace_all(&placeholders, "$1]").into_owned()
-        }
-        Err(_) => body.to_string(),
-    }
 }
 
 #[derive(Debug)]

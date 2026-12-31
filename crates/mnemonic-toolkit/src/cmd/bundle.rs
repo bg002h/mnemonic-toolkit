@@ -3141,6 +3141,9 @@ fn bundle_run_concrete_descriptor<W: Write, E: Write>(
         stderr,
     )?;
 
+    let network = args.network.to_bitcoin_network();
+    crate::unsigned_note::show_for_descriptor(body_no_csum, network, stderr)?;
+
     if args.self_check {
         let expected_entropy: Vec<Option<&[u8]>> = resolved_slots
             .iter()
