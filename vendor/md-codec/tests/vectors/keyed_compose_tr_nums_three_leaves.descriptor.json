@@ -171,19 +171,37 @@
     "pubkeys": [
       [
         0,
-        "bba0c7ca160a870efeb940ab90d0f4284fea1b5e0d2117677e823fc37e2d5763021a3bf5fbf737d0f36993fd46dc4913093beb532d654fe0dfd98bd27585dc9f29"
+        "27b615ed8af0de5eb93f3be49dbcbdd534f54ca288f256be62bc205fc3c331f80396315337b6b29f1de58cc11b8a0c549ff3186e202feb29bc5261091be4f99b21"
       ],
       [
         1,
-        "9960c4a3fff098ea02763233dfd1ddab887d44e5145003f9e82cf4393b80f6370249094a2c106d29ed2c70ec4357cd216faf024889f33e6d5eca96b161d5c97ee3"
+        "4f418ca36692311a08a91d6857dcec82561a6d866f47a660ef400f497465264802e8e5423d975fc9e43ce1ab40b4a35f876724b63e35a42ba465cda7eae49b85c5"
       ],
       [
         2,
-        "bddfa53f014165f268e80c4069886c00517b2f1f9087e91f6609fd03f90e48a50240f3910597f2553d15d93286f249c39f8a8ecde6399ae89c76d0b67c73cd37c6"
+        "656bf25f73ef267c7ea7e2d74620a127aa3f89554748e511ff306f442ab7b46903f6f3830bd9e41dbd261bf49987b19d9f7ac7bd315fc5d91bda6c944ac4106c39"
       ],
       [
         3,
-        "d3175e498ca1a36393767e933818d8c7f5540d375a5004e71a204687b711437f0394b636ac72d936e895d16bdd97cf7210baf4b3e85a11288efb7fc0e0b5d37181"
+        "9ce33ce13e3eb0a0279b1f8b27734b8d9fce5a14da8f15d3974ae78ce04cd992036c296b82eb8ca216436759161e35593c1d97677aebb44d414db0caff8a6d5ccd"
+      ]
+    ],
+    "parent_fingerprints": [
+      [
+        0,
+        "1cf29716"
+      ],
+      [
+        1,
+        "3edf3f57"
+      ],
+      [
+        2,
+        "64f9d328"
+      ],
+      [
+        3,
+        "4c95b6d9"
       ]
     ],
     "origin_path_overrides": null,

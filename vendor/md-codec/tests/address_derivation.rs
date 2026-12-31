@@ -79,7 +79,10 @@ fn bip84_wpkh_receive_address_zero() {
         },
         tlv: {
             let mut t = TlvSection::new_empty();
-            t.pubkeys = Some(vec![(0u8, xpub_bytes)]);
+            t.pubkeys = Some(vec![(
+                0u8,
+                md_codec::AccountKey::with_unknown_parent(xpub_bytes),
+            )]);
             t
         },
     };
@@ -108,7 +111,10 @@ fn bip84_wpkh_receive_address_one() {
         },
         tlv: {
             let mut t = TlvSection::new_empty();
-            t.pubkeys = Some(vec![(0u8, xpub_bytes)]);
+            t.pubkeys = Some(vec![(
+                0u8,
+                md_codec::AccountKey::with_unknown_parent(xpub_bytes),
+            )]);
             t
         },
     };
@@ -138,7 +144,10 @@ fn bip84_wpkh_change_address_zero() {
         },
         tlv: {
             let mut t = TlvSection::new_empty();
-            t.pubkeys = Some(vec![(0u8, xpub_bytes)]);
+            t.pubkeys = Some(vec![(
+                0u8,
+                md_codec::AccountKey::with_unknown_parent(xpub_bytes),
+            )]);
             t
         },
     };
@@ -173,7 +182,10 @@ fn bip86_tr_keypath_only_receive_address_zero() {
         },
         tlv: {
             let mut t = TlvSection::new_empty();
-            t.pubkeys = Some(vec![(0u8, xpub_bytes)]);
+            t.pubkeys = Some(vec![(
+                0u8,
+                md_codec::AccountKey::with_unknown_parent(xpub_bytes),
+            )]);
             t
         },
     };
@@ -204,7 +216,10 @@ fn bip44_pkh_receive_address_zero() {
         },
         tlv: {
             let mut t = TlvSection::new_empty();
-            t.pubkeys = Some(vec![(0u8, xpub_bytes)]);
+            t.pubkeys = Some(vec![(
+                0u8,
+                md_codec::AccountKey::with_unknown_parent(xpub_bytes),
+            )]);
             t
         },
     };
@@ -234,7 +249,10 @@ fn bip84_wpkh_testnet_address() {
         },
         tlv: {
             let mut t = TlvSection::new_empty();
-            t.pubkeys = Some(vec![(0u8, xpub_bytes)]);
+            t.pubkeys = Some(vec![(
+                0u8,
+                md_codec::AccountKey::with_unknown_parent(xpub_bytes),
+            )]);
             t
         },
     };
@@ -277,7 +295,11 @@ fn wsh_sortedmulti_2_of_3_address() {
         },
         tlv: {
             let mut t = TlvSection::new_empty();
-            t.pubkeys = Some(vec![(0u8, xpub_a), (1u8, xpub_b), (2u8, xpub_c)]);
+            t.pubkeys = Some(vec![
+                (0u8, md_codec::AccountKey::with_unknown_parent(xpub_a)),
+                (1u8, md_codec::AccountKey::with_unknown_parent(xpub_b)),
+                (2u8, md_codec::AccountKey::with_unknown_parent(xpub_c)),
+            ]);
             t
         },
     };
@@ -362,7 +384,11 @@ fn sh_wsh_sortedmulti_2_of_3_address() {
         },
         tlv: {
             let mut t = TlvSection::new_empty();
-            t.pubkeys = Some(vec![(0u8, xpub_a), (1u8, xpub_b), (2u8, xpub_c)]);
+            t.pubkeys = Some(vec![
+                (0u8, md_codec::AccountKey::with_unknown_parent(xpub_a)),
+                (1u8, md_codec::AccountKey::with_unknown_parent(xpub_b)),
+                (2u8, md_codec::AccountKey::with_unknown_parent(xpub_c)),
+            ]);
             t
         },
     };
@@ -504,7 +530,11 @@ fn sh_sortedmulti_2_of_3_address() {
         },
         tlv: {
             let mut t = TlvSection::new_empty();
-            t.pubkeys = Some(vec![(0u8, xpub_a), (1u8, xpub_b), (2u8, xpub_c)]);
+            t.pubkeys = Some(vec![
+                (0u8, md_codec::AccountKey::with_unknown_parent(xpub_a)),
+                (1u8, md_codec::AccountKey::with_unknown_parent(xpub_b)),
+                (2u8, md_codec::AccountKey::with_unknown_parent(xpub_c)),
+            ]);
             t
         },
     };
@@ -551,7 +581,10 @@ fn tr_nums_single_pk_leaf_address() {
         },
         tlv: {
             let mut t = TlvSection::new_empty();
-            t.pubkeys = Some(vec![(0u8, xpub_a)]);
+            t.pubkeys = Some(vec![(
+                0u8,
+                md_codec::AccountKey::with_unknown_parent(xpub_a),
+            )]);
             t
         },
     };
@@ -597,7 +630,10 @@ fn tr_single_pk_leaf_address() {
         },
         tlv: {
             let mut t = TlvSection::new_empty();
-            t.pubkeys = Some(vec![(0u8, xpub_a), (1u8, xpub_b)]);
+            t.pubkeys = Some(vec![
+                (0u8, md_codec::AccountKey::with_unknown_parent(xpub_a)),
+                (1u8, md_codec::AccountKey::with_unknown_parent(xpub_b)),
+            ]);
             t
         },
     };
@@ -653,10 +689,10 @@ fn tr_multi_a_2_of_3_leaf_address() {
         tlv: {
             let mut t = TlvSection::new_empty();
             t.pubkeys = Some(vec![
-                (0u8, xpub_a),
-                (1u8, xpub_b),
-                (2u8, xpub_c),
-                (3u8, xpub_d),
+                (0u8, md_codec::AccountKey::with_unknown_parent(xpub_a)),
+                (1u8, md_codec::AccountKey::with_unknown_parent(xpub_b)),
+                (2u8, md_codec::AccountKey::with_unknown_parent(xpub_c)),
+                (3u8, md_codec::AccountKey::with_unknown_parent(xpub_d)),
             ]);
             t
         },
@@ -698,7 +734,10 @@ fn wsh_check_pk_k_address() {
         },
         tlv: {
             let mut t = TlvSection::new_empty();
-            t.pubkeys = Some(vec![(0u8, xpub_a)]);
+            t.pubkeys = Some(vec![(
+                0u8,
+                md_codec::AccountKey::with_unknown_parent(xpub_a),
+            )]);
             t
         },
     };
@@ -747,7 +786,11 @@ fn tr_branching_two_leaf_address() {
         },
         tlv: {
             let mut t = TlvSection::new_empty();
-            t.pubkeys = Some(vec![(0u8, xpub_a), (1u8, xpub_b), (2u8, xpub_c)]);
+            t.pubkeys = Some(vec![
+                (0u8, md_codec::AccountKey::with_unknown_parent(xpub_a)),
+                (1u8, md_codec::AccountKey::with_unknown_parent(xpub_b)),
+                (2u8, md_codec::AccountKey::with_unknown_parent(xpub_c)),
+            ]);
             t
         },
     };
@@ -810,10 +853,10 @@ fn tr_branching_with_multi_a_address() {
         tlv: {
             let mut t = TlvSection::new_empty();
             t.pubkeys = Some(vec![
-                (0u8, xpub_a),
-                (1u8, xpub_b),
-                (2u8, xpub_c),
-                (3u8, xpub_d),
+                (0u8, md_codec::AccountKey::with_unknown_parent(xpub_a)),
+                (1u8, md_codec::AccountKey::with_unknown_parent(xpub_b)),
+                (2u8, md_codec::AccountKey::with_unknown_parent(xpub_c)),
+                (3u8, md_codec::AccountKey::with_unknown_parent(xpub_d)),
             ]);
             t
         },
@@ -867,7 +910,10 @@ fn wsh_and_v_address() {
         },
         tlv: {
             let mut t = TlvSection::new_empty();
-            t.pubkeys = Some(vec![(0u8, xpub_a)]);
+            t.pubkeys = Some(vec![(
+                0u8,
+                md_codec::AccountKey::with_unknown_parent(xpub_a),
+            )]);
             t
         },
     };
@@ -927,7 +973,11 @@ fn wsh_thresh_address() {
         },
         tlv: {
             let mut t = TlvSection::new_empty();
-            t.pubkeys = Some(vec![(0u8, xpub_a), (1u8, xpub_b), (2u8, xpub_c)]);
+            t.pubkeys = Some(vec![
+                (0u8, md_codec::AccountKey::with_unknown_parent(xpub_a)),
+                (1u8, md_codec::AccountKey::with_unknown_parent(xpub_b)),
+                (2u8, md_codec::AccountKey::with_unknown_parent(xpub_c)),
+            ]);
             t
         },
     };
@@ -967,7 +1017,10 @@ fn round_trip_then_derive_address() {
         },
         tlv: {
             let mut t = TlvSection::new_empty();
-            t.pubkeys = Some(vec![(0u8, xpub_bytes)]);
+            t.pubkeys = Some(vec![(
+                0u8,
+                md_codec::AccountKey::with_unknown_parent(xpub_bytes),
+            )]);
             t
         },
     };
@@ -1023,7 +1076,7 @@ fn wsh_one_key_descriptor(child: Node, xpub: [u8; 65]) -> Descriptor {
         },
         tlv: {
             let mut t = TlvSection::new_empty();
-            t.pubkeys = Some(vec![(0u8, xpub)]);
+            t.pubkeys = Some(vec![(0u8, md_codec::AccountKey::with_unknown_parent(xpub))]);
             t
         },
     }
@@ -1117,7 +1170,10 @@ fn wsh_check_or_i_shape_c_still_errors() {
         },
         tlv: {
             let mut t = TlvSection::new_empty();
-            t.pubkeys = Some(vec![(0u8, xpub0), (1u8, xpub1)]);
+            t.pubkeys = Some(vec![
+                (0u8, md_codec::AccountKey::with_unknown_parent(xpub0)),
+                (1u8, md_codec::AccountKey::with_unknown_parent(xpub1)),
+            ]);
             t
         },
     };
@@ -1188,10 +1244,10 @@ fn nested_taptree_renders_with_nesting_intact() {
         tlv: {
             let mut t = TlvSection::new_empty();
             t.pubkeys = Some(vec![
-                (0u8, xpub_a),
-                (1u8, xpub_b),
-                (2u8, xpub_c),
-                (3u8, xpub_d),
+                (0u8, md_codec::AccountKey::with_unknown_parent(xpub_a)),
+                (1u8, md_codec::AccountKey::with_unknown_parent(xpub_b)),
+                (2u8, md_codec::AccountKey::with_unknown_parent(xpub_c)),
+                (3u8, md_codec::AccountKey::with_unknown_parent(xpub_d)),
             ]);
             t
         },

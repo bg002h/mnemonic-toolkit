@@ -174,6 +174,13 @@ fn th(k: u8, children: Vec<Node>) -> Node {
 fn two_of(third: Node) -> Node {
     th(2, vec![pk(0), s(pk(1)), third])
 }
+fn andor(x: Node, y: Node, z: Node) -> Node {
+    common::node3(Tag::AndOr, x, y, z)
+}
+/// `other` as the second path of a wallet whose first path is `pk(@0)`.
+fn beside(other: Node) -> Node {
+    wsh(node2(Tag::OrD, pk(0), other))
+}
 fn three() -> Node {
     th(2, vec![pk(0), s(pk(1)), s(pk(2))])
 }
@@ -351,6 +358,71 @@ fn hand_built() -> Vec<(&'static str, Node)> {
                 },
             )),
         ),
+        // A path with a condition that can never be met, beside a good path.
+        ("dead_and_v_zero", beside(node2(Tag::AndV, v(pk(1)), f()))),
+        (
+            "dead_and_v_verify_zero",
+            beside(node2(Tag::AndV, v(f()), pk(1))),
+        ),
+        (
+            "dead_and_v_verify_n_zero",
+            beside(node2(Tag::AndV, v(n(f())), pk(1))),
+        ),
+        (
+            "dead_and_v_n_zero",
+            beside(node2(Tag::AndV, v(pk(1)), n(f()))),
+        ),
+        (
+            "dead_and_v_l_zero",
+            beside(node2(Tag::AndV, v(pk(1)), l(f()))),
+        ),
+        (
+            "dead_and_v_verify_l_zero",
+            beside(node2(Tag::AndV, v(l(f())), pk(1))),
+        ),
+        (
+            "dead_and_v_l_n_zero",
+            beside(node2(Tag::AndV, v(pk(1)), l(n(f())))),
+        ),
+        ("dead_and_b_a_zero", beside(node2(Tag::AndB, pk(1), a(f())))),
+        (
+            "dead_and_b_s_l_zero",
+            beside(node2(Tag::AndB, pk(1), s(l(f())))),
+        ),
+        (
+            "dead_and_b_a_d_v_zero",
+            beside(node2(Tag::AndB, pk(1), a(d(v(f()))))),
+        ),
+        (
+            "dead_and_v_j_d_v_zero",
+            beside(node2(Tag::AndV, v(pk(1)), j(d(v(f()))))),
+        ),
+        ("dead_andor_y_l_zero", wsh(andor(pk(0), l(f()), pk(1)))),
+        ("dead_andor_x_l_zero", wsh(andor(l(f()), pk(0), pk(1)))),
+        ("dead_and_n_y_zero", beside(andor(pk(1), f(), f()))),
+        ("dead_and_n_x_zero", beside(andor(f(), pk(1), f()))),
+        ("dead_and_n_y_l_zero", beside(andor(pk(1), l(f()), f()))),
+        (
+            "dead_tr_leaf_and_v_l_zero",
+            nums_leaf(node2(Tag::OrD, pk(0), node2(Tag::AndV, v(pk(1)), l(f())))),
+        ),
+        // The same wrappers over a condition that can be met.
+        (
+            "live_and_v_l_older",
+            beside(node2(Tag::AndV, v(pk(1)), l(older(10)))),
+        ),
+        (
+            "live_and_v_verify_l_older",
+            beside(node2(Tag::AndV, v(l(older(10))), pk(1))),
+        ),
+        (
+            "live_and_b_s_l_n_older",
+            beside(node2(Tag::AndB, pk(1), s(l(n(older(10)))))),
+        ),
+        (
+            "live_and_n_l_older",
+            beside(andor(pk(1), l(older(10)), f())),
+        ),
         (
             "conditionless_tr_leaf_one",
             Node {
@@ -483,7 +555,7 @@ fn policy_shape_cases_json_is_fresh() {
 fn every_design_case_is_present_with_its_verdict() {
     let v: Value = serde_json::from_str(&generate()).unwrap();
     let cases = v["cases"].as_array().unwrap();
-    assert_eq!(cases.len(), 30 + 40 + 3 + 33 + 10);
+    assert_eq!(cases.len(), 30 + 40 + 3 + 33 + 10 + 21);
     for c in cases {
         let name = c["name"].as_str().unwrap();
         let complete = c["shape"]["complete"].as_bool().unwrap();
@@ -503,8 +575,10 @@ fn every_design_case_is_present_with_its_verdict() {
         assert!(typed || !complete, "{name}: complete but untyped");
         if name.starts_with("typed_") {
             assert!(typed, "{name}");
-        } else if name.starts_with("conditionless_") {
+        } else if name.starts_with("conditionless_") || name.starts_with("dead_") {
             assert!(typed && !complete, "{name}");
+        } else if name.starts_with("live_") {
+            assert!(typed && complete && !has_any_of, "{name}");
         } else if name.starts_with("condition_") {
             assert!(typed && complete, "{name}");
         } else if name.starts_with("untyped_") {

@@ -135,6 +135,7 @@ pub fn keyed(list: &PathList) -> Descriptor {
         xs.iter()
             .enumerate()
             .map(|(i, x)| (i as u8, xpub_bytes(x)))
+            .map(|(i, k)| (i, md_codec::AccountKey::with_unknown_parent(k)))
             .collect(),
     );
     c.descriptor

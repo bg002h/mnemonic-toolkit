@@ -38,7 +38,7 @@ use bitcoin::secp256k1::PublicKey;
 #[cfg(feature = "derive")]
 use bitcoin::{Address, Network};
 
-/// Reconstruct an [`Xpub`] from a 65-byte `Pubkeys` TLV payload.
+/// Reconstruct an [`Xpub`] from the 65 key bytes of a `Pubkeys` entry (`AccountKey::key`).
 ///
 /// Layout: `bytes[0..32]` = chain code; `bytes[32..65]` = compressed
 /// public key. The four BIP 32 metadata fields (`network`, `depth`,
@@ -233,7 +233,10 @@ mod tests {
             },
             tlv: {
                 let mut t = TlvSection::new_empty();
-                t.pubkeys = Some(vec![(0u8, one_test_xpub_bytes())]);
+                t.pubkeys = Some(vec![(
+                    0u8,
+                    crate::AccountKey::with_unknown_parent(one_test_xpub_bytes()),
+                )]);
                 t
             },
         };
@@ -256,7 +259,10 @@ mod tests {
             },
             tlv: {
                 let mut t = TlvSection::new_empty();
-                t.pubkeys = Some(vec![(0u8, one_test_xpub_bytes())]);
+                t.pubkeys = Some(vec![(
+                    0u8,
+                    crate::AccountKey::with_unknown_parent(one_test_xpub_bytes()),
+                )]);
                 t
             },
         };
@@ -297,7 +303,10 @@ mod tests {
             },
             tlv: {
                 let mut t = TlvSection::new_empty();
-                t.pubkeys = Some(vec![(0u8, one_test_xpub_bytes())]);
+                t.pubkeys = Some(vec![(
+                    0u8,
+                    crate::AccountKey::with_unknown_parent(one_test_xpub_bytes()),
+                )]);
                 t
             },
         };
@@ -342,7 +351,10 @@ mod tests {
                         wildcard_hardened: false,
                     },
                 )]);
-                t.pubkeys = Some(vec![(0u8, one_test_xpub_bytes())]);
+                t.pubkeys = Some(vec![(
+                    0u8,
+                    crate::AccountKey::with_unknown_parent(one_test_xpub_bytes()),
+                )]);
                 t
             },
         }
@@ -366,7 +378,10 @@ mod tests {
             },
             tlv: {
                 let mut t = TlvSection::new_empty();
-                t.pubkeys = Some(vec![(0u8, one_test_xpub_bytes())]);
+                t.pubkeys = Some(vec![(
+                    0u8,
+                    crate::AccountKey::with_unknown_parent(one_test_xpub_bytes()),
+                )]);
                 t
             },
         }
@@ -478,8 +493,14 @@ mod tests {
             tlv: {
                 let mut t = TlvSection::new_empty();
                 t.pubkeys = Some(vec![
-                    (0u8, one_test_xpub_bytes()),
-                    (1u8, one_test_xpub_bytes()),
+                    (
+                        0u8,
+                        crate::AccountKey::with_unknown_parent(one_test_xpub_bytes()),
+                    ),
+                    (
+                        1u8,
+                        crate::AccountKey::with_unknown_parent(one_test_xpub_bytes()),
+                    ),
                 ]);
                 t
             },

@@ -101,7 +101,8 @@ pub struct Skeleton {
 #[derive(Debug, PartialEq, Eq)]
 pub enum SkeletonError {
     /// [`PolicyShape::complete`] was `false`: the walk met a node it does
-    /// not understand. A partial decomposition keyed as if whole would
+    /// not understand, or a spend path that nobody can use because it needs a
+    /// `0`. A partial decomposition keyed as if whole would
     /// match evidence measured on a policy it is not.
     IncompleteShape,
     /// md review r2 I-1: the tree does not type-check as miniscript in its
@@ -135,7 +136,7 @@ impl std::fmt::Display for SkeletonError {
         match self {
             SkeletonError::IncompleteShape => write!(
                 f,
-                "md cannot break this policy into spend paths: it has a threshold or an or that md does not summarise, a fragment md does not know, or a spend path with no key, lock or hashlock (a `0` or `1` alternative); no key can be computed from a partial decomposition"
+                "md cannot break this policy into spend paths: it has a threshold or an or that md does not summarise, a fragment md does not know, a spend path with no key, lock or hashlock (a `0` or `1` alternative), or a spend path that nobody can use because it needs a `0`; no key can be computed from a partial decomposition"
             ),
             #[cfg(feature = "derive")]
             SkeletonError::NotMiniscript => write!(
@@ -265,8 +266,8 @@ pub fn skeleton(d: &Descriptor) -> Result<Skeleton, SkeletonError> {
 /// See [`Skeleton::leaf_keys_ascending`]. Walks the tap tree in wire order —
 /// the same pre-order, left-first order `to_miniscript`'s
 /// `collect_leaf_pubkeys` gets from `TapTree::leaves()` + `iter_pk()` — and
-/// reads each occurrence's pubkey from the `Pubkeys` TLV's 65-byte
-/// `chain code (32) || compressed key (33)` entry.
+/// reads each occurrence's pubkey from the last 33 bytes of its `Pubkeys` TLV
+/// entry's `key` (`chain code (32) || compressed key (33)`).
 fn leaf_keys_ascending(d: &Descriptor) -> Option<bool> {
     let Body::Tr { tree, .. } = &d.tree.body else {
         return None;
@@ -283,7 +284,7 @@ fn leaf_keys_ascending(d: &Descriptor) -> Option<bool> {
     for index in occurrences {
         let (_, entry) = pubkeys.iter().find(|(i, _)| *i == index)?;
         let mut pk = [0u8; 33];
-        pk.copy_from_slice(&entry[32..]);
+        pk.copy_from_slice(&entry.key[32..]);
         if prev.is_some_and(|p| pk <= p) {
             return Some(false);
         }

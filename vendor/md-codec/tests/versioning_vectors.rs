@@ -10,7 +10,7 @@ use std::fs;
 use std::path::PathBuf;
 
 /// SPEC_versioning v0.1 section 9.
-const VECTORS_SHA256: &str = "c57066b2784f7f5e2d212a0816de55df3f4da6f681c06b0cf67db6ca0f58e34f";
+const VECTORS_SHA256: &str = "ab877659162df91fbe45bff4b5eea9fbe99ceb47568d317cd6328190d2ca514c";
 
 fn path(rel: &str) -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join(rel)

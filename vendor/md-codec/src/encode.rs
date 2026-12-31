@@ -459,7 +459,10 @@ mod is_wallet_policy_tests {
     #[test]
     fn is_wallet_policy_returns_true_for_populated_pubkeys() {
         let mut d = wpkh_template_only();
-        d.tlv.pubkeys = Some(vec![(0u8, [0u8; 65])]);
+        d.tlv.pubkeys = Some(vec![(
+            0u8,
+            crate::AccountKey::with_unknown_parent([0u8; 65]),
+        )]);
         assert!(d.is_wallet_policy());
     }
 }

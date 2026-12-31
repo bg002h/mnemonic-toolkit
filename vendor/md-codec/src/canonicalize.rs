@@ -36,6 +36,7 @@
 use crate::encode::Descriptor;
 use crate::error::Error;
 use crate::origin_path::{OriginPath, PathDeclPaths};
+use crate::tlv::AccountKey;
 use crate::tree::{Body, InternalKey, Node};
 use crate::use_site_path::UseSitePath;
 
@@ -413,9 +414,8 @@ pub struct ExpandedKey {
     pub use_site_path: UseSitePath,
     /// 4-byte master fingerprint, if a `Fingerprints` entry is present.
     pub fingerprint: Option<[u8; 4]>,
-    /// 65-byte xpub (32 chain-code || 33 compressed pubkey), if a
-    /// `Pubkeys` entry is present.
-    pub xpub: Option<[u8; 65]>,
+    /// The account key, if a `Pubkeys` entry is present.
+    pub xpub: Option<AccountKey>,
 }
 
 /// Linearly look up an `idx` key in a sparse, ascending `(idx, value)`
@@ -698,7 +698,11 @@ mod tests {
             },
             tlv: {
                 let mut t = TlvSection::new_empty();
-                t.pubkeys = Some(vec![(0, xpub_a), (1, xpub_b), (2, xpub_c)]);
+                t.pubkeys = Some(vec![
+                    (0, crate::AccountKey::with_unknown_parent(xpub_a)),
+                    (1, crate::AccountKey::with_unknown_parent(xpub_b)),
+                    (2, crate::AccountKey::with_unknown_parent(xpub_c)),
+                ]);
                 t
             },
         };
@@ -715,7 +719,12 @@ mod tests {
         };
         assert_eq!(d.tree, expected_tree);
         assert_eq!(
-            d.tlv.pubkeys.unwrap(),
+            d.tlv
+                .pubkeys
+                .unwrap()
+                .into_iter()
+                .map(|(i, k)| (i, k.key))
+                .collect::<Vec<_>>(),
             vec![(0, xpub_c), (1, xpub_a), (2, xpub_b)],
         );
     }
@@ -911,7 +920,11 @@ mod tests {
             tlv: {
                 let mut t = TlvSection::new_empty();
                 t.fingerprints = Some(vec![(0, fp_a), (1, fp_b), (2, fp_c)]);
-                t.pubkeys = Some(vec![(0, xpub_a), (1, xpub_b), (2, xpub_c)]);
+                t.pubkeys = Some(vec![
+                    (0, crate::AccountKey::with_unknown_parent(xpub_a)),
+                    (1, crate::AccountKey::with_unknown_parent(xpub_b)),
+                    (2, crate::AccountKey::with_unknown_parent(xpub_c)),
+                ]);
                 t
             },
         };
@@ -923,7 +936,12 @@ mod tests {
             vec![(0, fp_c), (1, fp_a), (2, fp_b)],
         );
         assert_eq!(
-            d.tlv.pubkeys.unwrap(),
+            d.tlv
+                .pubkeys
+                .unwrap()
+                .into_iter()
+                .map(|(i, k)| (i, k.key))
+                .collect::<Vec<_>>(),
             vec![(0, xpub_c), (1, xpub_a), (2, xpub_b)],
         );
     }
@@ -1052,7 +1070,11 @@ mod tests {
             tlv: {
                 let mut t = TlvSection::new_empty();
                 t.fingerprints = Some(vec![(0, [1; 4]), (1, [2; 4]), (2, [3; 4])]);
-                t.pubkeys = Some(vec![(0, [0xaa; 65]), (1, [0xbb; 65]), (2, [0xcc; 65])]);
+                t.pubkeys = Some(vec![
+                    (0, crate::AccountKey::with_unknown_parent([0xaa; 65])),
+                    (1, crate::AccountKey::with_unknown_parent([0xbb; 65])),
+                    (2, crate::AccountKey::with_unknown_parent([0xcc; 65])),
+                ]);
                 t
             },
         };
@@ -1463,7 +1485,7 @@ mod expand_tests {
             tlv: {
                 let mut t = TlvSection::new_empty();
                 t.fingerprints = Some(vec![(0, fp)]);
-                t.pubkeys = Some(vec![(2, xpub)]);
+                t.pubkeys = Some(vec![(2, crate::AccountKey::with_unknown_parent(xpub))]);
                 t
             },
         };
@@ -1473,7 +1495,10 @@ mod expand_tests {
         assert!(expanded[2].fingerprint.is_none());
         assert!(expanded[0].xpub.is_none());
         assert!(expanded[1].xpub.is_none());
-        assert_eq!(expanded[2].xpub, Some(xpub));
+        assert_eq!(
+            expanded[2].xpub,
+            Some(crate::AccountKey::with_unknown_parent(xpub))
+        );
     }
 
     /// `sh(sortedmulti(...))` with shared empty path AND no
@@ -1636,7 +1661,10 @@ mod expand_tests {
             tlv: {
                 let mut t = TlvSection::new_empty();
                 // Wired-in: @0 → A, @1 → B.
-                t.pubkeys = Some(vec![(0, xpub_a), (1, xpub_b)]);
+                t.pubkeys = Some(vec![
+                    (0, crate::AccountKey::with_unknown_parent(xpub_a)),
+                    (1, crate::AccountKey::with_unknown_parent(xpub_b)),
+                ]);
                 t
             },
         };
@@ -1644,7 +1672,13 @@ mod expand_tests {
         let expanded = expand_per_at_n(&d).unwrap();
         // After permutation, original-@1 becomes new-@0, so expanded[0]
         // carries the xpub originally wired to @1 (= xpub_b).
-        assert_eq!(expanded[0].xpub, Some(xpub_b));
-        assert_eq!(expanded[1].xpub, Some(xpub_a));
+        assert_eq!(
+            expanded[0].xpub,
+            Some(crate::AccountKey::with_unknown_parent(xpub_b))
+        );
+        assert_eq!(
+            expanded[1].xpub,
+            Some(crate::AccountKey::with_unknown_parent(xpub_a))
+        );
     }
 }

@@ -2,19 +2,19 @@
   "chains": {
     "0": {
       "addresses": [
-        "bc1pfuyvyhs0qrzngwl99v432nm0lwcpm3rhp3g4qfmucvm3nhce407sum2cf6",
-        "bc1pv2pqza0emy8ne7grhp0ze38qyvkqxghhlphslfycqdrgy7jsk95qphegxw",
-        "bc1pg66xgpxwcdx8hy0curef5f8aejjuf5dekkwrmvw2ce8xeg8qcewqm9yg8j"
+        "bc1p5cyxnuxmeuwuvkwfem96lqzszd02n6xdcjrs20cac6yqjjwudpxqkedrcr",
+        "bc1p4qhjn9zdvkux4e44uhx8tc55attvtyu358kutcqkudyccelu0was9fqzwh",
+        "bc1p0d0rhyynq0awa9m8cqrcr8f5nxqx3aw29w4ru5u9my3h0sfygnzs9khxz8"
       ],
-      "descriptor": "tr([73c5da0a]xpub661MyMwAqRbcGQnC8zMGwRc4EXYJCgXrxx9kXtw1RXqu4TcW26PxHqssgp6sU4N5CR5o9QcUZPG31fzPeUHEVPkFit1WpVZTmqZLzpvZG2s/0/*)#pmcypjd4"
+      "descriptor": "tr([73c5da0a/86'/0'/0']xpub6BgBgsespWvERF3LHQu6CnqdvfEvtMcQjYrcRzx53QJjSxarj2afYWcLteoGVky7D3UKDP9QyrLprQ3VCECoY49yfdDEHGCtMMj92pReUsQ/0/*)#rg247h69"
     },
     "1": {
       "addresses": [
-        "bc1pfc26n3xw0v448qp2d6knnx0clkujs6rgycjd2uavjvza8vn6zdsq5mll3k",
-        "bc1pn0m8uf6tzjl6rqj5temyhz0seqc3tdq39m258zle7t7rneen3ajqlpwpyl",
-        "bc1pksg7n634qyxf86dnt0kzztxp2pncwflpclqls8smz34yytt2uafsa70pnt"
+        "bc1p3qkhfews2uk44qtvauqyr2ttdsw7svhkl9nkm9s9c3x4ax5h60wqwruhk7",
+        "bc1ptdg60grjk9t3qqcqczp4tlyy3z47yrx9nhlrjsmw36q5a72lhdrs9f00nj",
+        "bc1pgcwgsu8naxp7xlp5p7ufzs7emtfza2las7r2e7krzjhe5qj5xz2q88kmk5"
       ],
-      "descriptor": "tr([73c5da0a]xpub661MyMwAqRbcGQnC8zMGwRc4EXYJCgXrxx9kXtw1RXqu4TcW26PxHqssgp6sU4N5CR5o9QcUZPG31fzPeUHEVPkFit1WpVZTmqZLzpvZG2s/1/*)#s0a9u8ad"
+      "descriptor": "tr([73c5da0a/86'/0'/0']xpub6BgBgsespWvERF3LHQu6CnqdvfEvtMcQjYrcRzx53QJjSxarj2afYWcLteoGVky7D3UKDP9QyrLprQ3VCECoY49yfdDEHGCtMMj92pReUsQ/1/*)#ju05rz2a"
     }
   },
   "fingerprints": [
@@ -26,13 +26,13 @@
   "keys": [
     {
       "index": 0,
-      "xpub": "xpub6DkFAXWQ2dHxq2vatrt9qyA3bXYU4ToWQwCHbf5XB2mSTexcHZCeKS1VZYcPoBd5X8yVcbXFHJR9R8UCVpt82VX1VhR28mCyxUFL4r6KFrf"
+      "xpub": "xpub6BgBgsespWvERF3LHQu6CnqdvfEvtMcQjYrcRzx53QJjSxarj2afYWcLteoGVky7D3UKDP9QyrLprQ3VCECoY49yfdDEHGCtMMj92pReUsQ"
     }
   ],
-  "md1_encoding_id": "a7a0d4e73d5f5e200744d79896894eec",
+  "md1_encoding_id": "c35c6645acb9b89bece1cc7d5031a7e9",
   "name": "keyed_tr_keyonly",
   "path": null,
-  "template": "tr(@0/<0;1>/*)",
+  "template": "tr(@0/86'/0'/0'/<0;1>/*)",
   "wallet_descriptor_template_id": "6a69ed9bce2b51c6fa20895e2209a4a2",
-  "wallet_policy_id": "ed4c50fe8919368465cb835d99f50908"
+  "wallet_policy_id": "6ae6d59e8d1e028caba2bced7c7d76f0"
 }

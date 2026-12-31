@@ -111,7 +111,10 @@ fn pubkey_bytes() -> [u8; 65] {
 #[cfg(feature = "derive")]
 fn wpkh_with_key(origin: OriginPath, alts: Vec<Alternative>) -> Descriptor {
     let mut tlv = TlvSection::new_empty();
-    tlv.pubkeys = Some(vec![(0, pubkey_bytes())]);
+    tlv.pubkeys = Some(vec![(
+        0,
+        md_codec::AccountKey::with_unknown_parent(pubkey_bytes()),
+    )]);
     Descriptor {
         n: 1,
         path_decl: PathDecl {
@@ -366,7 +369,7 @@ fn bughunt_md_08_unknown_tlv_tag_above_31_not_silently_truncated() {
     let (r, bits) = tlv_write_err(vec![(0x21, vec![0xAB], 8)]);
     assert_eq!(
         r.map_err(|e| e.to_string()),
-        Err("unknown TLV tag 0x21 is outside the reserved range 0x04..=0x1f".to_string())
+        Err("TLV tag 0x21 can not stand for an unknown field: this release reads it, or it is above 0x1f".to_string())
     );
     assert_eq!(bits, 0, "the refusal comes before anything is written");
 }
@@ -377,7 +380,7 @@ fn bughunt_md_08b_unknown_tlv_tag_duplicating_known_tag_not_written() {
     let (r, bits) = tlv_write_err(vec![(1, vec![0xAB], 8)]);
     assert_eq!(
         r.map_err(|e| e.to_string()),
-        Err("unknown TLV tag 0x01 is outside the reserved range 0x04..=0x1f".to_string())
+        Err("TLV tag 0x01 can not stand for an unknown field: this release reads it, or it is above 0x1f".to_string())
     );
     assert_eq!(bits, 0, "the refusal comes before anything is written");
 }
@@ -576,7 +579,12 @@ fn bughunt_md_07b_every_tlv_list_idx_equal_n_refused() {
         ),
         (
             "pubkeys",
-            Box::new(|t| t.pubkeys = Some(vec![(2, [7u8; 65])])),
+            Box::new(|t| {
+                t.pubkeys = Some(vec![(
+                    2,
+                    md_codec::AccountKey::with_unknown_parent([7u8; 65]),
+                )])
+            }),
         ),
         (
             "origin_path_overrides",
@@ -615,7 +623,7 @@ fn bughunt_md_07b_every_tlv_list_idx_equal_n_refused() {
 /// (the ends of the reserved range) are written.
 #[test]
 fn bughunt_md_08d_unknown_tlv_tag_range_boundaries() {
-    for tag in [0x00u8, 0x03, 0x20] {
+    for tag in [0x00u8, 0x03, 0x06, 0x20] {
         let (r, bits) = tlv_write_err(vec![(tag, vec![0xAB], 8)]);
         assert_eq!(
             r,
@@ -624,7 +632,7 @@ fn bughunt_md_08d_unknown_tlv_tag_range_boundaries() {
         );
         assert_eq!(bits, 0);
     }
-    for tag in [0x04u8, 0x1f] {
+    for tag in [0x02u8, 0x04, 0x05, 0x07, 0x1f] {
         let (r, _) = tlv_write_err(vec![(tag, vec![0xAB], 8)]);
         assert_eq!(r, Ok(()), "tag {tag:#x}");
     }

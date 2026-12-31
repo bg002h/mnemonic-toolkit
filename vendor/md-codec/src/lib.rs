@@ -49,6 +49,7 @@ pub mod policy_shape;
 // dependency); it sources the NUMS H-point from the ungated `nums` module, so
 // it is unconditional — available with or without the `derive` feature.
 pub mod render;
+pub mod same_key;
 pub mod skeleton;
 pub mod tag;
 pub mod test_vectors;
@@ -84,7 +85,7 @@ pub use render::{RenderError, descriptor_to_template};
 pub use tag::Tag;
 #[cfg(feature = "derive")]
 pub use tie::compute_wallet_tie;
-pub use tlv::TlvSection;
+pub use tlv::{AccountKey, TlvSection};
 #[cfg(feature = "derive")]
 pub use to_miniscript::{
     has_hardened_use_site, to_miniscript_descriptor, to_miniscript_descriptor_multipath,

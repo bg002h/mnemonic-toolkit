@@ -286,7 +286,8 @@ pub struct PolicyShape {
     /// summary may be presented or keyed on. It is also FALSE for any
     /// `thresh` whose children are not all on the allowlist, and for a
     /// `thresh` with `k != n` that is not at a path root (md thresh /
-    /// seedhammer I-1).
+    /// seedhammer I-1), and for a path that nobody can use because it needs
+    /// a `0`.
     pub complete: bool,
     /// The taproot internal key's classification; [`KeyPathKind::NotTaproot`]
     /// for every non-`tr` root.
@@ -304,6 +305,7 @@ pub struct PolicyShape {
 /// because "I do not understand this" is a result the caller must act on,
 /// not an exception to swallow. A tree that is not typed miniscript
 /// ([`policy_type_checks`]) or has a branch with no visible conditions
+/// or with a condition that can never be met (a `0`, also inside wrappers)
 /// is also `complete = false`.
 ///
 /// NOTE: `crate::`, never `md_codec::` — this crate does not self-alias
@@ -484,7 +486,8 @@ fn walk_shape(d: &crate::encode::Descriptor) -> PolicyShape {
 ///    Only the WHOLE script is checked. A never-satisfiable alternative inside
 ///    a satisfiable script (`wsh(or_d(pk(@0),0))`) still passes this
 ///    type check. [`policy_shape`] separately refuses a summary with a
-///    conditionless alternative. Neither check proves each path spendable.
+///    conditionless alternative, or with one that needs a `0`, also inside
+///    wrappers. Neither check proves each path spendable.
 ///
 /// Duplicate keys and malleability are NOT refused. A port without a
 /// miniscript library implements these rules for md's fragment set;
@@ -870,6 +873,10 @@ fn collect(n: &Node, br: &mut Branch, keys: &mut BTreeSet<u8>) -> bool {
             let Body::Children(children) = &n.body else {
                 return false;
             };
+            // `andor(X,Y,0)` needs both X and Y, as `and_v` does.
+            if n.tag == Tag::AndOr && children.iter().take(2).any(never_met) {
+                return false;
+            }
             children.iter().all(|c| collect(c, br, keys))
         }
         // A disjunction inside a branch would need a cross product of
@@ -889,12 +896,10 @@ fn collect(n: &Node, br: &mut Branch, keys: &mut BTreeSet<u8>) -> bool {
             let Body::Children(children) = &n.body else {
                 return false;
             };
-            // A mandatory false arm makes the conjunction impossible,
-            // including the synthetic X-and-Y branch of andor(X,Y,Z).
-            // Leave the optional zero arms of or_i and and_n alone.
-            if matches!(n.tag, Tag::AndV | Tag::AndB)
-                && children.iter().any(|child| child.tag == Tag::False)
-            {
+            // A conjunct that can never be met makes the conjunction
+            // impossible, including the synthetic X-and-Y branch of
+            // andor(X,Y,Z).
+            if matches!(n.tag, Tag::AndV | Tag::AndB) && children.iter().any(never_met) {
                 return false;
             }
             children.iter().all(|c| collect(c, br, keys))
@@ -902,6 +907,26 @@ fn collect(n: &Node, br: &mut Branch, keys: &mut BTreeSet<u8>) -> bool {
         // tagTr and tagTapTree cannot appear inside a branch; anything else
         // is a tag this walk has not been taught. Refuse rather than guess.
         Tag::Tr | Tag::TapTree => false,
+    }
+}
+
+/// Whether `n` can never be satisfied: `0`, any chain of one-child wrappers
+/// over such a node, or an `or_i` with two such arms.
+fn never_met(n: &Node) -> bool {
+    match (n.tag, &n.body) {
+        (Tag::False, _) => true,
+        (
+            Tag::Check
+            | Tag::Verify
+            | Tag::Swap
+            | Tag::Alt
+            | Tag::DupIf
+            | Tag::NonZero
+            | Tag::ZeroNotEqual
+            | Tag::OrI,
+            Body::Children(children),
+        ) => children.iter().all(never_met),
+        _ => false,
     }
 }
 
@@ -1258,7 +1283,7 @@ pub fn key_partition(d: &crate::encode::Descriptor) -> Vec<Vec<u8>> {
         |slot| {
             expanded
                 .get(slot as usize)
-                .and_then(|e| e.xpub.map(|xpub| (xpub, e.origin_path.clone())))
+                .and_then(|e| e.xpub.map(|xpub| (xpub.key, e.origin_path.clone())))
         },
         |(xpub, _origin): &([u8; 65], OriginPath)| *xpub == ABSENT_XPUB,
     )

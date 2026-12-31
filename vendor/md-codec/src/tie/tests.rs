@@ -205,6 +205,7 @@ fn policy_of(template: &str, xpubs: &[&str]) -> Descriptor {
             .iter()
             .enumerate()
             .map(|(i, x)| (i as u8, key_bytes(x)))
+            .map(|(i, k)| (i, crate::AccountKey::with_unknown_parent(k)))
             .collect(),
     );
     tlv.use_site_path_overrides = (!overrides.is_empty()).then_some(overrides);
@@ -296,6 +297,7 @@ fn tie_ignores_fingerprint_path_text_and_network() {
                 assert!(text.starts_with("xpub"), "{text}");
                 (i as u8, key_bytes(&text))
             })
+            .map(|(i, k)| (i, crate::AccountKey::with_unknown_parent(k)))
             .collect(),
     );
     expect(&d, "as xpub");
@@ -503,6 +505,6 @@ fn tie_hashes_a_key_of_the_other_parity() {
     let mut d = policy(leaves, "NAB");
     let count = |d: &Descriptor| preimage(d).unwrap()[85];
     assert_eq!(count(&d), 2);
-    d.tlv.pubkeys.as_mut().unwrap()[0].1[32] = 3;
+    d.tlv.pubkeys.as_mut().unwrap()[0].1.key[32] = 3;
     assert_eq!(count(&d), 3);
 }

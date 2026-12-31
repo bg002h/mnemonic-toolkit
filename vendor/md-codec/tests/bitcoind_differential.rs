@@ -105,7 +105,12 @@ fn pkk(index: u8) -> Node {
 
 fn pubkeys(entries: Vec<(u8, [u8; 65])>) -> TlvSection {
     let mut t = TlvSection::new_empty();
-    t.pubkeys = Some(entries);
+    t.pubkeys = Some(
+        entries
+            .into_iter()
+            .map(|(i, k)| (i, md_codec::AccountKey::with_unknown_parent(k)))
+            .collect(),
+    );
     t
 }
 

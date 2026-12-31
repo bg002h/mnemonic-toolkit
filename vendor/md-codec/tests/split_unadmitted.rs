@@ -45,7 +45,10 @@ fn contradictory_card() -> Descriptor {
         (0u8, [0x54, 0x36, 0xd7, 0x24]),
         (1u8, [0x54, 0x36, 0xd7, 0x24]),
     ]);
-    tlv.pubkeys = Some(vec![(0u8, a), (1u8, b)]);
+    tlv.pubkeys = Some(vec![
+        (0u8, md_codec::AccountKey::with_unknown_parent(a)),
+        (1u8, md_codec::AccountKey::with_unknown_parent(b)),
+    ]);
     Descriptor {
         n: 2,
         path_decl: PathDecl {

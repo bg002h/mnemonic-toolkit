@@ -274,7 +274,7 @@ pub fn compute_wallet_policy_id(d: &Descriptor) -> Result<WalletPolicyId, Error>
             records_concat.extend_from_slice(&fp);
         }
         if let Some(xpub) = e.xpub {
-            records_concat.extend_from_slice(&xpub);
+            records_concat.extend_from_slice(&xpub.key);
         }
     }
 
@@ -514,7 +514,10 @@ mod tests {
             tlv: {
                 let mut t = TlvSection::new_empty();
                 t.fingerprints = Some(vec![(0u8, [0xDE, 0xAD, 0xBE, 0xEF])]);
-                t.pubkeys = Some(vec![(0u8, deterministic_xpub())]);
+                t.pubkeys = Some(vec![(
+                    0u8,
+                    crate::AccountKey::with_unknown_parent(deterministic_xpub()),
+                )]);
                 t
             },
         }
@@ -776,7 +779,11 @@ mod tests {
             tlv: {
                 let mut t = TlvSection::new_empty();
                 t.fingerprints = fps;
-                t.pubkeys = pks;
+                t.pubkeys = pks.map(|v| {
+                    v.into_iter()
+                        .map(|(i, k)| (i, crate::AccountKey::with_unknown_parent(k)))
+                        .collect()
+                });
                 t
             },
         };
@@ -946,7 +953,10 @@ mod tests {
             },
             tlv: {
                 let mut t = TlvSection::new_empty();
-                t.pubkeys = Some(vec![(0, xpub_a), (1, xpub_b)]);
+                t.pubkeys = Some(vec![
+                    (0, crate::AccountKey::with_unknown_parent(xpub_a)),
+                    (1, crate::AccountKey::with_unknown_parent(xpub_b)),
+                ]);
                 t
             },
         };
@@ -972,7 +982,10 @@ mod tests {
             },
             tlv: {
                 let mut t = TlvSection::new_empty();
-                t.pubkeys = Some(vec![(0, xpub_b), (1, xpub_a)]);
+                t.pubkeys = Some(vec![
+                    (0, crate::AccountKey::with_unknown_parent(xpub_b)),
+                    (1, crate::AccountKey::with_unknown_parent(xpub_a)),
+                ]);
                 t
             },
         };

@@ -350,6 +350,52 @@
         "eb724e3949d5d455f9e4711b5decea02698e44441f88f504eb6188bbb977dc49025d5bd56e2697bc99c867dffef64fb4f53d084df266cdf9918a3ca411f6fe2c88"
       ]
     ],
+    "parent_fingerprints": [
+      [
+        0,
+        "1cf29716"
+      ],
+      [
+        1,
+        "3edf3f57"
+      ],
+      [
+        2,
+        "64f9d328"
+      ],
+      [
+        3,
+        "4c95b6d9"
+      ],
+      [
+        4,
+        "9f4c3d00"
+      ],
+      [
+        5,
+        "c77ac87d"
+      ],
+      [
+        6,
+        "ac5c378c"
+      ],
+      [
+        7,
+        "b2fd666d"
+      ],
+      [
+        8,
+        "77a76778"
+      ],
+      [
+        9,
+        "38d1f74f"
+      ],
+      [
+        10,
+        "1eac6201"
+      ]
+    ],
     "origin_path_overrides": null,
     "unknown": []
   }

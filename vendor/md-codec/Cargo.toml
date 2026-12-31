@@ -230,6 +230,11 @@ path = "tests/policy_shape_cases.rs"
 required-features = ["derive"]
 
 [[test]]
+name = "policy_shape_dead_paths"
+path = "tests/policy_shape_dead_paths.rs"
+required-features = ["derive"]
+
+[[test]]
 name = "policy_shape_thresh"
 path = "tests/policy_shape_thresh.rs"
 
@@ -265,6 +270,10 @@ path = "tests/render_template_snapshot.rs"
 [[test]]
 name = "rendered_xpub_header"
 path = "tests/rendered_xpub_header.rs"
+
+[[test]]
+name = "same_key"
+path = "tests/same_key.rs"
 
 [[test]]
 name = "sh_wpkh_canonical"

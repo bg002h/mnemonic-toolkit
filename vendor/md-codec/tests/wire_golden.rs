@@ -147,12 +147,14 @@ fn wsh_sortedmulti_2of8() -> Node {
 // ─── (b) wallet-policy / embedded-pubkey ──────────────────────────────────
 
 /// `wpkh(@0/<0;1>/*)` with BIP-84 origin + a populated `Pubkeys` TLV on
-/// `@0` — the minimal shape that emits `TLV_PUBKEYS = 0x02`
-/// (`tlv.rs:149-172`) and nothing else (no fingerprints TLV, isolating the
+/// `@0` — the minimal shape that emits `TLV_PUBKEYS = 0x06` and nothing else (no fingerprints TLV, isolating the
 /// pubkeys-tag emission).
 fn wallet_policy_wpkh_golden() -> Descriptor {
     let mut tlv = TlvSection::new_empty();
-    tlv.pubkeys = Some(vec![(0u8, make_xpub(0x11))]);
+    tlv.pubkeys = Some(vec![(
+        0u8,
+        md_codec::AccountKey::with_unknown_parent(make_xpub(0x11)),
+    )]);
     Descriptor {
         n: 1,
         path_decl: PathDecl {
@@ -174,11 +176,11 @@ fn wallet_policy_wpkh_golden() -> Descriptor {
 /// (descriptor-mnemonic `main`), captured via
 /// `encode_payload(&wallet_policy_wpkh_golden())` → `hex::encode(&bytes)`.
 const WALLET_POLICY_WPKH_BYTES_HEX: &str = concat!(
-    "0803bd48420018015410222222222222222222222222222222222222222222222222222222",
-    "222222222204f37cccfdf3b97758ab40c52b9d0e160e0537f9b65b9c51b2b3e502b62df02f",
-    "30",
+    "0803bd484200180354500000000022222222222222222222222222222222222222222222",
+    "2222222222222222222204f37cccfdf3b97758ab40c52b9d0e160e0537f9b65b9c51b2b3",
+    "e502b62df02f30",
 );
-const WALLET_POLICY_WPKH_TOTAL_BITS: usize = 599;
+const WALLET_POLICY_WPKH_TOTAL_BITS: usize = 631;
 
 // ─── (c) use-site path override ───────────────────────────────────────────
 
