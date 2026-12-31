@@ -8,6 +8,8 @@ Releases under the `tech-manual-vX.Y.Z` tag namespace are documented inline belo
 
 ## [Unreleased]
 
+- **`verify-bundle` counts a seed card once in `seed card(s) checked`**, however often it is given. One card given for
+  every key printed no note.
 - **Fix (funds): `restore --search-address` asks for a second address for a `multi` wallet** with untied key cards or
   bare xpubs: a `sortedmulti` wallet of the same keys can have the address given. It prints the warning and address 1.
 - **Fix (funds): `import-wallet` holds line 4 of a 6-line BSMS record to the path limit rule** when it begins with `/`

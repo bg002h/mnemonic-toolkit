@@ -2123,7 +2123,19 @@ fn verify_multisig_template<W: Write, E: Write>(
         }
     }
 
-    let seed_cards = args.ms1.iter().filter(|s| !s.is_empty()).count();
+    // One card given twice is one card; codex32 allows either case.
+    let seed_cards = args
+        .ms1
+        .iter()
+        .filter(|s| !s.is_empty())
+        .map(|s| zeroize::Zeroizing::new(s.to_ascii_lowercase()))
+        .fold(Vec::new(), |mut seen, card| {
+            if !seen.contains(&card) {
+                seen.push(card);
+            }
+            seen
+        })
+        .len();
     if seed_cards == 0 {
         writeln!(stderr, "{NO_SEED_CARD_CHECKED}").map_err(ToolkitError::Io)?;
     } else if seed_cards < usize::from(d.n) {

@@ -1825,7 +1825,8 @@ known one. See [`mnemonic repair`](#mnemonic-repair)'s flag notes.
 it is the wallet of the cards. A card that you did not give was not checked, and
 `verify-bundle` says so: `note: no seed card was checked. Supply --ms1 to
 verify the seed backup.`, or `note: 1 seed card(s) checked, for 2 keys. A seed card
-that you did not give is not checked.`, and, for a multisig template, `note: no key card was
+that you did not give is not checked.` (a seed card given more than once counts
+once), and, for a multisig template, `note: no key card was
 checked as a plate. Supply every string of every key card with --mk1 to verify
 them.`
 
