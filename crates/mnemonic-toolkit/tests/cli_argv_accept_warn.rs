@@ -470,7 +470,7 @@ fn r_tk16_restore_output_value_is_not_taken() {
 }
 
 /// The history block is that of `tests/history_text`, word for word, wherever it is printed: in
-/// a warning two blanks in, in a refusal six. No step of it edits or clears a history by itself.
+/// a warning two blanks in, in a refusal six. No step of it edits the main history by itself.
 #[test]
 fn the_history_text_is_word_for_word_in_warnings_and_refusals() {
     let set = mt1_set();
