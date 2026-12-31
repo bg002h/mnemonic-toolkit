@@ -1,3 +1,4 @@
+note: nothing in this file proves who made it, and a [fingerprint] proves no key. Compare the whole key and the address with what your own signing device or seed gives before the wallet receives coins: key xpub6DNfJehqF1LUs9kwaqDu12Ajpz9psYVtbGhTykQo1CYdkkqV2vAyR4DiWXSTTDujWHzVy1AtV6ENGKWgwbLWqa4wXMZR4ZmdpRjQBG5EgTV, first address bc1qgkju4yvvtuz0s8vqn837q396jezu2h8ex7gk98
 note: stdout is watch-only — public keys only, cannot spend
 # === Wallet bundle: descriptor, mainnet ===
 # ms1: (omitted; watch-only)
@@ -9,4 +10,5 @@ note: stdout is watch-only — public keys only, cannot spend
 # wallet tie: 49189d8d
 note: the card names wallet 49189d8d
 note: stdout is watch-only — public keys only, cannot spend
+note: nothing in this file proves who made it, and a [fingerprint] proves no key. Compare the whole key and the address with what your own signing device or seed gives before the wallet receives coins: key xpub6DNfJehqF1LUs9kwaqDu12Ajpz9psYVtbGhTykQo1CYdkkqV2vAyR4DiWXSTTDujWHzVy1AtV6ENGKWgwbLWqa4wXMZR4ZmdpRjQBG5EgTV, first address bc1qgkju4yvvtuz0s8vqn837q396jezu2h8ex7gk98
 error: import-wallet: cosigner 0: supplied seed produces xpub xpub6CatWdiZiodmUeTDp8LT5or8nmbKNcuyvz7WyksVFkKB4RHwCD3XyuvPEbvqAQY3rAPshWcMLoP2fMFMKHPJ4ZeZXYVUhLv1VMrjPC7PW6V at path m/84'/0'/0'; blob declares xpub6DNfJehqF1LUs9kwaqDu12Ajpz9psYVtbGhTykQo1CYdkkqV2vAyR4DiWXSTTDujWHzVy1AtV6ENGKWgwbLWqa4wXMZR4ZmdpRjQBG5EgTV. Either the wallet was made with another BIP-39 passphrase than this run used (import-wallet uses none), or the seed is not this cosigner's. Keep the cards.

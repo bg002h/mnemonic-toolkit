@@ -408,6 +408,7 @@ Validate and canonicalise it (this also computes the BIP-380 checksum):
 $ mnemonic export-wallet --descriptor "$(cat multisig.desc)" --format descriptor --network mainnet
 wsh(sortedmulti(2,[73c5da0a/87'/0'/0']xpub6DBjiYnc4ewKti13Q1L35bqdodw5z3VGJnf516B3icHrEGEUcCuCG5GVQDZtH8Xmsyt3Fs9YDNwLaqjUbbRidwXZ6sxufZcr4VqqzrXvicM/<0;1>/*,[b8688df1/87'/0'/0']xpub6CbhrPzY2z7NcCGCGjLAJLq8iRyjUfwmdXQs66MxTVUReKqb9DpLnVJ5D1qpatZjUuPGTyxf5TYU1vA34YFE9FHB4TvfYmokYLVsyEFZFt9/<0;1>/*,[28645006/87'/0'/0']xpub6DB7HNqw6CZojxN85NuFTPWZhi2FagSnexPS1rv3nYQhngkmdHgb7iebYvTFmFKKDA3ozf5yezDsCH6cXAw3WZijviSZtZC2hjHn2uazz4z/<0;1>/*))#4wup4at0
 note: stdout is watch-only — public keys only, cannot spend
+note: nothing in this descriptor proves who made it, and a [fingerprint] proves no key. Compare the rule, every whole key and the address with every other signer before the wallet receives coins: rule wsh(sortedmulti(2,@0[73c5da0a]/<0;1>/*,@1[b8688df1]/<0;1>/*,@2[28645006]/<0;1>/*)), first address bc1qkssenl2m6t3aynza394sr9m86vt6md2v76kj52jun2xlwrdeaa4q84qtpl
 ```
 
 The first receive address (here via the BSMS / BIP-129 record, which also
@@ -420,6 +421,7 @@ wsh(sortedmulti(2,[73c5da0a/87'/0'/0']xpub6DBjiYnc4ewKti13Q1L35bqdodw5z3VGJnf516
 /0/*,/1/*
 bc1qkssenl2m6t3aynza394sr9m86vt6md2v76kj52jun2xlwrdeaa4q84qtpl
 note: stdout is watch-only — public keys only, cannot spend
+note: nothing in this descriptor proves who made it, and a [fingerprint] proves no key. Compare the rule, every whole key and the address with every other signer before the wallet receives coins: rule wsh(sortedmulti(2,@0[73c5da0a]/<0;1>/*,@1[b8688df1]/<0;1>/*,@2[28645006]/<0;1>/*)), first address bc1qkssenl2m6t3aynza394sr9m86vt6md2v76kj52jun2xlwrdeaa4q84qtpl
 ```
 
 Engrave the shared watch-only card set from the public descriptor (the md1
@@ -463,6 +465,7 @@ md1pe0e6pg48mjs97y7g4aunxkyk7qxly23lfy0kj688hzjep70627wxcygx0h2dlu3qqr4rktnswjpw
 # Recovery: any 2 of 3 signing keys + md1 (template card).
 note: the 3 key cards name wallet 7ce4e0f1
 note: stdout is watch-only — public keys only, cannot spend
+note: nothing in this descriptor proves who made it, and a [fingerprint] proves no key. Compare the rule, every whole key and the address with every other signer before the wallet receives coins: rule wsh(sortedmulti(2,@0[73c5da0a]/<0;1>/*,@1[b8688df1]/<0;1>/*,@2[28645006]/<0;1>/*)), first address bc1qkssenl2m6t3aynza394sr9m86vt6md2v76kj52jun2xlwrdeaa4q84qtpl
 ```
 
 ## 3.4 Building from all seeds on one machine (multiple files, one command)
@@ -570,6 +573,7 @@ wsh(sortedmulti(2,[73c5da0a/87'/0'/0']xpub6DBjiYnc4ewKti13Q1L35bqdodw5z3VGJnf516
 $ mnemonic bundle --descriptor-file multisig.desc --network mainnet --json | jq -r ".md1[]" > multisig.md1
 note: the 3 key cards name wallet 7ce4e0f1
 note: stdout is watch-only — public keys only, cannot spend
+note: nothing in this descriptor proves who made it, and a [fingerprint] proves no key. Compare the rule, every whole key and the address with every other signer before the wallet receives coins: rule wsh(sortedmulti(2,@0[73c5da0a]/<0;1>/*,@1[b8688df1]/<0;1>/*,@2[28645006]/<0;1>/*)), first address bc1qkssenl2m6t3aynza394sr9m86vt6md2v76kj52jun2xlwrdeaa4q84qtpl
 ```
 
 ```
@@ -590,13 +594,13 @@ each key as a depth-0 master xpub, an equivalent serialisation):
 ```
 $ mnemonic restore --network mainnet $(sed "s/^/--md1 /" multisig.md1)
 2-of-3 multisig restore
-CONFIRM: verify each cosigner fingerprint against your records before importing.
+CONFIRM: before importing, compare the rule, every cosigner's whole key and the first address with your records; a fingerprint proves no key.
   descriptor: wsh(sortedmulti(2,[73c5da0a/87'/0'/0']xpub6DBjiYnc4ewKti13Q1L35bqdodw5z3VGJnf516B3icHrEGEUcCuCG5GVQDZtH8Xmsyt3Fs9YDNwLaqjUbbRidwXZ6sxufZcr4VqqzrXvicM/<0;1>/*,[b8688df1/87'/0'/0']xpub6CbhrPzY2z7NcCGCGjLAJLq8iRyjUfwmdXQs66MxTVUReKqb9DpLnVJ5D1qpatZjUuPGTyxf5TYU1vA34YFE9FHB4TvfYmokYLVsyEFZFt9/<0;1>/*,[28645006/87'/0'/0']xpub6DB7HNqw6CZojxN85NuFTPWZhi2FagSnexPS1rv3nYQhngkmdHgb7iebYvTFmFKKDA3ozf5yezDsCH6cXAw3WZijviSZtZC2hjHn2uazz4z/<0;1>/*))#4wup4at0
   first recv: bc1qkssenl2m6t3aynza394sr9m86vt6md2v76kj52jun2xlwrdeaa4q84qtpl
   cosigner @0: 73c5da0a [87'/0'/0']  from md1 (not independently verified)
   cosigner @1: b8688df1 [87'/0'/0']  from md1 (not independently verified)
   cosigner @2: 28645006 [87'/0'/0']  from md1 (not independently verified)
-UNVERIFIED: no --from/--cosigner cross-check supplied; verify each cosigner fingerprint above against your records before importing
+UNVERIFIED: no --from/--cosigner cross-check supplied. The card states each fingerprint, and a fingerprint proves no key: a changed card can have your cosigner's fingerprint beside a stranger's key. Before importing, give each cosigner's own key card or xpub, not one copied from this card, with --cosigner @N=<mk1|xpub>, and compare the rule and the first address with ones you know
 note: stdout is watch-only — public keys only, cannot spend
 ```
 
@@ -628,13 +632,13 @@ $ mnemonic restore --network mainnet $(sed "s/^/--md1 /" multisig.md1) --format 
   }
 ]
 2-of-3 multisig restore
-CONFIRM: verify each cosigner fingerprint against your records before importing the payload above.
+CONFIRM: before importing the payload above, compare the rule, every cosigner's whole key and the first address with your records; a fingerprint proves no key.
   descriptor: wsh(sortedmulti(2,[73c5da0a/87'/0'/0']xpub6DBjiYnc4ewKti13Q1L35bqdodw5z3VGJnf516B3icHrEGEUcCuCG5GVQDZtH8Xmsyt3Fs9YDNwLaqjUbbRidwXZ6sxufZcr4VqqzrXvicM/<0;1>/*,[b8688df1/87'/0'/0']xpub6CbhrPzY2z7NcCGCGjLAJLq8iRyjUfwmdXQs66MxTVUReKqb9DpLnVJ5D1qpatZjUuPGTyxf5TYU1vA34YFE9FHB4TvfYmokYLVsyEFZFt9/<0;1>/*,[28645006/87'/0'/0']xpub6DB7HNqw6CZojxN85NuFTPWZhi2FagSnexPS1rv3nYQhngkmdHgb7iebYvTFmFKKDA3ozf5yezDsCH6cXAw3WZijviSZtZC2hjHn2uazz4z/<0;1>/*))#4wup4at0
   first recv: bc1qkssenl2m6t3aynza394sr9m86vt6md2v76kj52jun2xlwrdeaa4q84qtpl
   cosigner @0: 73c5da0a [87'/0'/0']  from md1 (not independently verified)
   cosigner @1: b8688df1 [87'/0'/0']  from md1 (not independently verified)
   cosigner @2: 28645006 [87'/0'/0']  from md1 (not independently verified)
-UNVERIFIED: no --from/--cosigner cross-check supplied; verify each cosigner fingerprint above against your records before importing
+UNVERIFIED: no --from/--cosigner cross-check supplied. The card states each fingerprint, and a fingerprint proves no key: a changed card can have your cosigner's fingerprint beside a stranger's key. Before importing, give each cosigner's own key card or xpub, not one copied from this card, with --cosigner @N=<mk1|xpub>, and compare the rule and the first address with ones you know
 note: stdout is watch-only — public keys only, cannot spend
 ```
 
@@ -864,6 +868,7 @@ note: after(1893456000) is the Unix time 1893456000: 1 January 2030, 00:00 UTC.
 warning: a hash path opens only with a secret of exactly 32 bytes (64 hex characters). mnemonic sees only the hash, so it cannot check that. The hash of anything else, such as the text of a passphrase or the 64 characters themselves, gives a path that nobody can ever spend. For a new wallet, `ms hashlock` makes a secret of the right length, and its hash.
 wsh(or_i(and_v(v:after(1000000),and_v(v:sha256(a84dce40975727c398023cfbd50d5db3b9662375521d0f1ac62dbd829b9a08ad),multi(3,[73c5da0a/84'/0'/0']xpub6CatWdiZiodmUeTDp8LT5or8nmbKNcuyvz7WyksVFkKB4RHwCD3XyuvPEbvqAQY3rAPshWcMLoP2fMFMKHPJ4ZeZXYVUhLv1VMrjPC7PW6V/<0;1>/*,[73c5da0a/84'/0'/1']xpub6CatWdiZiodmYVtWLtEQsAg1H9ooS1bmsJUBwQ83FE1Fyk386FWcyicJgEZv3quZSJKA5dh5Lo2PbubMGxCfZtRthV6ST2qquL9w3HSzcUn/<0;1>/*,[73c5da0a/84'/0'/2']xpub6CatWdiZiodmbNGqcQxxjGN165QxTU4PwNNi9WrijYgYf7VxcmuFxosRw3foczLgRDbjDjJbqZhPCTfkcaWmL9BuSw98ybKKJtcHgWeryy6/<0;1>/*))),or_i(and_v(v:after(1893456000),and_v(v:sha256(a84dce40975727c398023cfbd50d5db3b9662375521d0f1ac62dbd829b9a08ad),multi(2,[73c5da0a/84'/0'/3']xpub6CatWdiZiodmdHurRokjbycCrxddTDJgTsyEAaQfKjkWbwUi79LAWG5gHjMCQB7BeJc47MkubXuZdf45JZHK1qcr1GZ5EwREUDVDLVdPkEC/<0;1>/*,[b8688df1/84'/0'/0']xpub6DNfJehqF1LUs9kwaqDu12Ajpz9psYVtbGhTykQo1CYdkkqV2vAyR4DiWXSTTDujWHzVy1AtV6ENGKWgwbLWqa4wXMZR4ZmdpRjQBG5EgTV/<0;1>/*,[b8688df1/84'/0'/1']xpub6DNfJehqF1LUsoh1a4XLG3yuFY1oCRJd6Bkba97xvW6SwvY71Nc6LvkqfDLWuyCivJ4eMDxgFtiTxnazgp8rYVzQSKR3L8EGRs9asBarqpe/<0;1>/*))),or_i(and_v(v:older(65535),multi(2,[b8688df1/84'/0'/2']xpub6DNfJehqF1LUwZ1DrFcQN365CDMPLSsrqpSwaz4eRrtYz9qWdsVH9JqsHpQ6yNGdG4VXGKbLgcxKkXtwTB5B4iCuHcmjomqR8z6NNxNpU51/<0;1>/*,[b8688df1/84'/0'/3']xpub6DNfJehqF1LUxb8gRSstbR9LcAxWgwD4V678z5FZ7BLftWzwQCt3yZb5eW4U8AVJwbKcZ2iegjjvKv2xggJpMBRkk3CE7bz7g4uMV7Qp3TU/<0;1>/*)),and_v(v:older(4255898),multi(1,[28645006/84'/0'/0']xpub6DBbzvudcQg2nS4tHSkrm7FGkXL6arWxEYoZ1g1GWbaNdWRobcJmxH8KQdjuzTZJtwDveibGd83eGzdGCR6NjSqpU8p2Xx4wWQK7iGBycAm/<0;1>/*,[28645006/84'/0'/1']xpub6DBbzvudcQg2sPDRWpqfEn5VzPiwrd1zNes4aHmmNUog9Jmc2fc2JSfM2E39YZy2iakmpWRpa3rXhzGNmd4GKiJEZxmTCftQpwBGd9ihVks/<0;1>/*,[28645006/84'/0'/2']xpub6DBbzvudcQg2uk9BrxsuxCWjsYsbfPYkPahQfmTVABfJ4j8TRxUnRd5eGgEXfgPJ63xcuTV9uny7pQBFbu3XKCn9rNxcNGRaDT9BD1gkBGZ/<0;1>/*))))))#4ld0crxa
 note: stdout is watch-only — public keys only, cannot spend
+note: nothing in this descriptor proves who made it, and a [fingerprint] proves no key. Compare the rule, every whole key and the address with every other signer before the wallet receives coins: rule wsh(or_i(and_v(v:after(1000000),and_v(v:sha256(a84dce40975727c398023cfbd50d5db3b9662375521d0f1ac62dbd829b9a08ad),multi(3,@0[73c5da0a]/<0;1>/*,@1[73c5da0a]/<0;1>/*,@2[73c5da0a]/<0;1>/*))),or_i(and_v(v:after(1893456000),and_v(v:sha256(a84dce40975727c398023cfbd50d5db3b9662375521d0f1ac62dbd829b9a08ad),multi(2,@3[73c5da0a]/<0;1>/*,@4[b8688df1]/<0;1>/*,@5[b8688df1]/<0;1>/*))),or_i(and_v(v:older(65535),multi(2,@6[b8688df1]/<0;1>/*,@7[b8688df1]/<0;1>/*)),and_v(v:older(4255898),multi(1,@8[28645006]/<0;1>/*,@9[28645006]/<0;1>/*,@10[28645006]/<0;1>/*)))))), first address bc1q4g7564xxd9hj68hqwu5e558cqafhsklerkr0asfzqp6puq74veesrp6qss
 ```
 
 First receive address (Mainnet), via the BSMS record:
@@ -878,6 +883,7 @@ wsh(or_i(and_v(v:after(1000000),and_v(v:sha256(a84dce40975727c398023cfbd50d5db3b
 /0/*,/1/*
 bc1q4g7564xxd9hj68hqwu5e558cqafhsklerkr0asfzqp6puq74veesrp6qss
 note: stdout is watch-only — public keys only, cannot spend
+note: nothing in this descriptor proves who made it, and a [fingerprint] proves no key. Compare the rule, every whole key and the address with every other signer before the wallet receives coins: rule wsh(or_i(and_v(v:after(1000000),and_v(v:sha256(a84dce40975727c398023cfbd50d5db3b9662375521d0f1ac62dbd829b9a08ad),multi(3,@0[73c5da0a]/<0;1>/*,@1[73c5da0a]/<0;1>/*,@2[73c5da0a]/<0;1>/*))),or_i(and_v(v:after(1893456000),and_v(v:sha256(a84dce40975727c398023cfbd50d5db3b9662375521d0f1ac62dbd829b9a08ad),multi(2,@3[73c5da0a]/<0;1>/*,@4[b8688df1]/<0;1>/*,@5[b8688df1]/<0;1>/*))),or_i(and_v(v:older(65535),multi(2,@6[b8688df1]/<0;1>/*,@7[b8688df1]/<0;1>/*)),and_v(v:older(4255898),multi(1,@8[28645006]/<0;1>/*,@9[28645006]/<0;1>/*,@10[28645006]/<0;1>/*)))))), first address bc1q4g7564xxd9hj68hqwu5e558cqafhsklerkr0asfzqp6puq74veesrp6qss
 ```
 
 ## 5.3 Engrave the card set
@@ -991,6 +997,7 @@ md1p63plxrz3qv8g7xcllj68z7zplzdwljzwrfl6tyvd5cgmjalm7hwazrt30gy6gmnaj9j4e84lf0
 # Recovery: general policy, not k-of-n (the md1 policy decides which key sets can spend); keep all 11 signing keys, any hash preimages it names, and md1 (template card).
 note: the 11 key cards name wallet 06eadf6a
 note: stdout is watch-only — public keys only, cannot spend
+note: nothing in this descriptor proves who made it, and a [fingerprint] proves no key. Compare the rule, every whole key and the address with every other signer before the wallet receives coins: rule wsh(or_i(and_v(v:after(1000000),and_v(v:sha256(a84dce40975727c398023cfbd50d5db3b9662375521d0f1ac62dbd829b9a08ad),multi(3,@0[73c5da0a]/<0;1>/*,@1[73c5da0a]/<0;1>/*,@2[73c5da0a]/<0;1>/*))),or_i(and_v(v:after(1893456000),and_v(v:sha256(a84dce40975727c398023cfbd50d5db3b9662375521d0f1ac62dbd829b9a08ad),multi(2,@3[73c5da0a]/<0;1>/*,@4[b8688df1]/<0;1>/*,@5[b8688df1]/<0;1>/*))),or_i(and_v(v:older(65535),multi(2,@6[b8688df1]/<0;1>/*,@7[b8688df1]/<0;1>/*)),and_v(v:older(4255898),multi(1,@8[28645006]/<0;1>/*,@9[28645006]/<0;1>/*,@10[28645006]/<0;1>/*)))))), first address bc1q4g7564xxd9hj68hqwu5e558cqafhsklerkr0asfzqp6puq74veesrp6qss
 ```
 
 ## 5.4 Restore round-trip -- the card set reconstructs the same first address
@@ -1013,6 +1020,7 @@ note: after(1893456000) is the Unix time 1893456000: 1 January 2030, 00:00 UTC.
 warning: a hash path opens only with a secret of exactly 32 bytes (64 hex characters). mnemonic sees only the hash, so it cannot check that. The hash of anything else, such as the text of a passphrase or the 64 characters themselves, gives a path that nobody can ever spend. For a new wallet, `ms hashlock` makes a secret of the right length, and its hash.
 note: the 11 key cards name wallet 06eadf6a
 note: stdout is watch-only — public keys only, cannot spend
+note: nothing in this descriptor proves who made it, and a [fingerprint] proves no key. Compare the rule, every whole key and the address with every other signer before the wallet receives coins: rule wsh(or_i(and_v(v:after(1000000),and_v(v:sha256(a84dce40975727c398023cfbd50d5db3b9662375521d0f1ac62dbd829b9a08ad),multi(3,@0[73c5da0a]/<0;1>/*,@1[73c5da0a]/<0;1>/*,@2[73c5da0a]/<0;1>/*))),or_i(and_v(v:after(1893456000),and_v(v:sha256(a84dce40975727c398023cfbd50d5db3b9662375521d0f1ac62dbd829b9a08ad),multi(2,@3[73c5da0a]/<0;1>/*,@4[b8688df1]/<0;1>/*,@5[b8688df1]/<0;1>/*))),or_i(and_v(v:older(65535),multi(2,@6[b8688df1]/<0;1>/*,@7[b8688df1]/<0;1>/*)),and_v(v:older(4255898),multi(1,@8[28645006]/<0;1>/*,@9[28645006]/<0;1>/*,@10[28645006]/<0;1>/*)))))), first address bc1q4g7564xxd9hj68hqwu5e558cqafhsklerkr0asfzqp6puq74veesrp6qss
 ```
 
 ```
@@ -1021,7 +1029,7 @@ note: after(1000000) is block height 1000000, not a date and not 1000000 blocks 
 note: after(1893456000) is the Unix time 1893456000: 1 January 2030, 00:00 UTC.
 note: a hash path opens only with a secret of exactly 32 bytes (64 hex characters). mnemonic sees only the hash, so it cannot check that.
 miniscript policy restore (11 cosigners)
-CONFIRM: verify each cosigner fingerprint against your records before importing.
+CONFIRM: before importing, compare the rule, every cosigner's whole key and the first address with your records; a fingerprint proves no key.
   descriptor: wsh(or_i(and_v(v:after(1000000),and_v(v:sha256(a84dce40975727c398023cfbd50d5db3b9662375521d0f1ac62dbd829b9a08ad),multi(3,[73c5da0a/84'/0'/0']xpub6CatWdiZiodmUeTDp8LT5or8nmbKNcuyvz7WyksVFkKB4RHwCD3XyuvPEbvqAQY3rAPshWcMLoP2fMFMKHPJ4ZeZXYVUhLv1VMrjPC7PW6V/<0;1>/*,[73c5da0a/84'/0'/1']xpub6CatWdiZiodmYVtWLtEQsAg1H9ooS1bmsJUBwQ83FE1Fyk386FWcyicJgEZv3quZSJKA5dh5Lo2PbubMGxCfZtRthV6ST2qquL9w3HSzcUn/<0;1>/*,[73c5da0a/84'/0'/2']xpub6CatWdiZiodmbNGqcQxxjGN165QxTU4PwNNi9WrijYgYf7VxcmuFxosRw3foczLgRDbjDjJbqZhPCTfkcaWmL9BuSw98ybKKJtcHgWeryy6/<0;1>/*))),or_i(and_v(v:after(1893456000),and_v(v:sha256(a84dce40975727c398023cfbd50d5db3b9662375521d0f1ac62dbd829b9a08ad),multi(2,[73c5da0a/84'/0'/3']xpub6CatWdiZiodmdHurRokjbycCrxddTDJgTsyEAaQfKjkWbwUi79LAWG5gHjMCQB7BeJc47MkubXuZdf45JZHK1qcr1GZ5EwREUDVDLVdPkEC/<0;1>/*,[b8688df1/84'/0'/0']xpub6DNfJehqF1LUs9kwaqDu12Ajpz9psYVtbGhTykQo1CYdkkqV2vAyR4DiWXSTTDujWHzVy1AtV6ENGKWgwbLWqa4wXMZR4ZmdpRjQBG5EgTV/<0;1>/*,[b8688df1/84'/0'/1']xpub6DNfJehqF1LUsoh1a4XLG3yuFY1oCRJd6Bkba97xvW6SwvY71Nc6LvkqfDLWuyCivJ4eMDxgFtiTxnazgp8rYVzQSKR3L8EGRs9asBarqpe/<0;1>/*))),or_i(and_v(v:older(65535),multi(2,[b8688df1/84'/0'/2']xpub6DNfJehqF1LUwZ1DrFcQN365CDMPLSsrqpSwaz4eRrtYz9qWdsVH9JqsHpQ6yNGdG4VXGKbLgcxKkXtwTB5B4iCuHcmjomqR8z6NNxNpU51/<0;1>/*,[b8688df1/84'/0'/3']xpub6DNfJehqF1LUxb8gRSstbR9LcAxWgwD4V678z5FZ7BLftWzwQCt3yZb5eW4U8AVJwbKcZ2iegjjvKv2xggJpMBRkk3CE7bz7g4uMV7Qp3TU/<0;1>/*)),and_v(v:older(4255898),multi(1,[28645006/84'/0'/0']xpub6DBbzvudcQg2nS4tHSkrm7FGkXL6arWxEYoZ1g1GWbaNdWRobcJmxH8KQdjuzTZJtwDveibGd83eGzdGCR6NjSqpU8p2Xx4wWQK7iGBycAm/<0;1>/*,[28645006/84'/0'/1']xpub6DBbzvudcQg2sPDRWpqfEn5VzPiwrd1zNes4aHmmNUog9Jmc2fc2JSfM2E39YZy2iakmpWRpa3rXhzGNmd4GKiJEZxmTCftQpwBGd9ihVks/<0;1>/*,[28645006/84'/0'/2']xpub6DBbzvudcQg2uk9BrxsuxCWjsYsbfPYkPahQfmTVABfJ4j8TRxUnRd5eGgEXfgPJ63xcuTV9uny7pQBFbu3XKCn9rNxcNGRaDT9BD1gkBGZ/<0;1>/*))))))#4ld0crxa
   first recv: bc1q4g7564xxd9hj68hqwu5e558cqafhsklerkr0asfzqp6puq74veesrp6qss
   cosigner @0: 73c5da0a [84'/0'/0']  from md1 (not independently verified)
@@ -1035,7 +1043,7 @@ CONFIRM: verify each cosigner fingerprint against your records before importing.
   cosigner @8: 28645006 [84'/0'/0']  from md1 (not independently verified)
   cosigner @9: 28645006 [84'/0'/1']  from md1 (not independently verified)
   cosigner @10: 28645006 [84'/0'/2']  from md1 (not independently verified)
-UNVERIFIED: no --from/--cosigner cross-check supplied; verify each cosigner fingerprint above against your records before importing
+UNVERIFIED: no --from/--cosigner cross-check supplied. The card states each fingerprint, and a fingerprint proves no key: a changed card can have your cosigner's fingerprint beside a stranger's key. Before importing, give each cosigner's own key card or xpub, not one copied from this card, with --cosigner @N=<mk1|xpub>, and compare the rule and the first address with ones you know
 note: stdout is watch-only — public keys only, cannot spend
 ```
 
@@ -1086,6 +1094,7 @@ warning: a hash path opens only with a secret of exactly 32 bytes (64 hex charac
 warning: [73c5da0a/84'/0'/4'] is the taproot internal key of this wallet and alone can spend, whatever the threshold. A new wallet that shall always need the threshold takes the key that nobody holds in its place: 50929b74c1a04954b78b4b6035e97a5e078a5a0f28ec96d547bfee9ace803ac0.
 tr([73c5da0a/84'/0'/4']xpub6CatWdiZiodmeXswr13Gd5aNtNqr2UHCBEsCoL3eEFVaM7n8kY5kS4daaP83gWQncmzL3Wzt79mEiLix6XZs6XQmGcQNeQ4HcjfVTn9TuXE/<0;1>/*,{{and_v(v:after(1000000),and_v(v:sha256(a84dce40975727c398023cfbd50d5db3b9662375521d0f1ac62dbd829b9a08ad),multi_a(3,[73c5da0a/84'/0'/0']xpub6CatWdiZiodmUeTDp8LT5or8nmbKNcuyvz7WyksVFkKB4RHwCD3XyuvPEbvqAQY3rAPshWcMLoP2fMFMKHPJ4ZeZXYVUhLv1VMrjPC7PW6V/<0;1>/*,[73c5da0a/84'/0'/1']xpub6CatWdiZiodmYVtWLtEQsAg1H9ooS1bmsJUBwQ83FE1Fyk386FWcyicJgEZv3quZSJKA5dh5Lo2PbubMGxCfZtRthV6ST2qquL9w3HSzcUn/<0;1>/*,[73c5da0a/84'/0'/2']xpub6CatWdiZiodmbNGqcQxxjGN165QxTU4PwNNi9WrijYgYf7VxcmuFxosRw3foczLgRDbjDjJbqZhPCTfkcaWmL9BuSw98ybKKJtcHgWeryy6/<0;1>/*))),and_v(v:after(1893456000),and_v(v:sha256(a84dce40975727c398023cfbd50d5db3b9662375521d0f1ac62dbd829b9a08ad),multi_a(2,[73c5da0a/84'/0'/3']xpub6CatWdiZiodmdHurRokjbycCrxddTDJgTsyEAaQfKjkWbwUi79LAWG5gHjMCQB7BeJc47MkubXuZdf45JZHK1qcr1GZ5EwREUDVDLVdPkEC/<0;1>/*,[b8688df1/84'/0'/0']xpub6DNfJehqF1LUs9kwaqDu12Ajpz9psYVtbGhTykQo1CYdkkqV2vAyR4DiWXSTTDujWHzVy1AtV6ENGKWgwbLWqa4wXMZR4ZmdpRjQBG5EgTV/<0;1>/*,[b8688df1/84'/0'/1']xpub6DNfJehqF1LUsoh1a4XLG3yuFY1oCRJd6Bkba97xvW6SwvY71Nc6LvkqfDLWuyCivJ4eMDxgFtiTxnazgp8rYVzQSKR3L8EGRs9asBarqpe/<0;1>/*)))},{and_v(v:older(65535),multi_a(2,[b8688df1/84'/0'/2']xpub6DNfJehqF1LUwZ1DrFcQN365CDMPLSsrqpSwaz4eRrtYz9qWdsVH9JqsHpQ6yNGdG4VXGKbLgcxKkXtwTB5B4iCuHcmjomqR8z6NNxNpU51/<0;1>/*,[b8688df1/84'/0'/3']xpub6DNfJehqF1LUxb8gRSstbR9LcAxWgwD4V678z5FZ7BLftWzwQCt3yZb5eW4U8AVJwbKcZ2iegjjvKv2xggJpMBRkk3CE7bz7g4uMV7Qp3TU/<0;1>/*)),and_v(v:older(4255898),multi_a(1,[28645006/84'/0'/0']xpub6DBbzvudcQg2nS4tHSkrm7FGkXL6arWxEYoZ1g1GWbaNdWRobcJmxH8KQdjuzTZJtwDveibGd83eGzdGCR6NjSqpU8p2Xx4wWQK7iGBycAm/<0;1>/*,[28645006/84'/0'/1']xpub6DBbzvudcQg2sPDRWpqfEn5VzPiwrd1zNes4aHmmNUog9Jmc2fc2JSfM2E39YZy2iakmpWRpa3rXhzGNmd4GKiJEZxmTCftQpwBGd9ihVks/<0;1>/*,[28645006/84'/0'/2']xpub6DBbzvudcQg2uk9BrxsuxCWjsYsbfPYkPahQfmTVABfJ4j8TRxUnRd5eGgEXfgPJ63xcuTV9uny7pQBFbu3XKCn9rNxcNGRaDT9BD1gkBGZ/<0;1>/*))}})#trqmzhua
 note: stdout is watch-only — public keys only, cannot spend
+note: nothing in this descriptor proves who made it, and a [fingerprint] proves no key. Compare the rule, every whole key and the address with every other signer before the wallet receives coins: rule tr(@0[73c5da0a]/<0;1>/*,{{and_v(v:after(1000000),and_v(v:sha256(a84dce40975727c398023cfbd50d5db3b9662375521d0f1ac62dbd829b9a08ad),multi_a(3,@1[73c5da0a]/<0;1>/*,@2[73c5da0a]/<0;1>/*,@3[73c5da0a]/<0;1>/*))),and_v(v:after(1893456000),and_v(v:sha256(a84dce40975727c398023cfbd50d5db3b9662375521d0f1ac62dbd829b9a08ad),multi_a(2,@4[73c5da0a]/<0;1>/*,@5[b8688df1]/<0;1>/*,@6[b8688df1]/<0;1>/*)))},{and_v(v:older(65535),multi_a(2,@7[b8688df1]/<0;1>/*,@8[b8688df1]/<0;1>/*)),and_v(v:older(4255898),multi_a(1,@9[28645006]/<0;1>/*,@10[28645006]/<0;1>/*,@11[28645006]/<0;1>/*))}}), first address bc1p6yc7kzttzsafprr6hwsaefuyqxvee4j48zdrqt4kl9ers68mhcestwvn66
 ```
 
 So we use a **depth-1** tree (2 leaves) and pack two tiers per leaf with `or_i`:
@@ -1113,6 +1122,7 @@ warning: a hash path opens only with a secret of exactly 32 bytes (64 hex charac
 warning: [73c5da0a/84'/0'/4'] is the taproot internal key of this wallet and alone can spend, whatever the threshold. A new wallet that shall always need the threshold takes the key that nobody holds in its place: 50929b74c1a04954b78b4b6035e97a5e078a5a0f28ec96d547bfee9ace803ac0.
 tr([73c5da0a/84'/0'/4']xpub6CatWdiZiodmeXswr13Gd5aNtNqr2UHCBEsCoL3eEFVaM7n8kY5kS4daaP83gWQncmzL3Wzt79mEiLix6XZs6XQmGcQNeQ4HcjfVTn9TuXE/<0;1>/*,{or_i(and_v(v:after(1000000),and_v(v:sha256(a84dce40975727c398023cfbd50d5db3b9662375521d0f1ac62dbd829b9a08ad),multi_a(3,[73c5da0a/84'/0'/0']xpub6CatWdiZiodmUeTDp8LT5or8nmbKNcuyvz7WyksVFkKB4RHwCD3XyuvPEbvqAQY3rAPshWcMLoP2fMFMKHPJ4ZeZXYVUhLv1VMrjPC7PW6V/<0;1>/*,[73c5da0a/84'/0'/1']xpub6CatWdiZiodmYVtWLtEQsAg1H9ooS1bmsJUBwQ83FE1Fyk386FWcyicJgEZv3quZSJKA5dh5Lo2PbubMGxCfZtRthV6ST2qquL9w3HSzcUn/<0;1>/*,[73c5da0a/84'/0'/2']xpub6CatWdiZiodmbNGqcQxxjGN165QxTU4PwNNi9WrijYgYf7VxcmuFxosRw3foczLgRDbjDjJbqZhPCTfkcaWmL9BuSw98ybKKJtcHgWeryy6/<0;1>/*))),and_v(v:after(1893456000),and_v(v:sha256(a84dce40975727c398023cfbd50d5db3b9662375521d0f1ac62dbd829b9a08ad),multi_a(2,[73c5da0a/84'/0'/3']xpub6CatWdiZiodmdHurRokjbycCrxddTDJgTsyEAaQfKjkWbwUi79LAWG5gHjMCQB7BeJc47MkubXuZdf45JZHK1qcr1GZ5EwREUDVDLVdPkEC/<0;1>/*,[b8688df1/84'/0'/0']xpub6DNfJehqF1LUs9kwaqDu12Ajpz9psYVtbGhTykQo1CYdkkqV2vAyR4DiWXSTTDujWHzVy1AtV6ENGKWgwbLWqa4wXMZR4ZmdpRjQBG5EgTV/<0;1>/*,[b8688df1/84'/0'/1']xpub6DNfJehqF1LUsoh1a4XLG3yuFY1oCRJd6Bkba97xvW6SwvY71Nc6LvkqfDLWuyCivJ4eMDxgFtiTxnazgp8rYVzQSKR3L8EGRs9asBarqpe/<0;1>/*)))),or_i(and_v(v:older(65535),multi_a(2,[b8688df1/84'/0'/2']xpub6DNfJehqF1LUwZ1DrFcQN365CDMPLSsrqpSwaz4eRrtYz9qWdsVH9JqsHpQ6yNGdG4VXGKbLgcxKkXtwTB5B4iCuHcmjomqR8z6NNxNpU51/<0;1>/*,[b8688df1/84'/0'/3']xpub6DNfJehqF1LUxb8gRSstbR9LcAxWgwD4V678z5FZ7BLftWzwQCt3yZb5eW4U8AVJwbKcZ2iegjjvKv2xggJpMBRkk3CE7bz7g4uMV7Qp3TU/<0;1>/*)),and_v(v:older(4255898),multi_a(1,[28645006/84'/0'/0']xpub6DBbzvudcQg2nS4tHSkrm7FGkXL6arWxEYoZ1g1GWbaNdWRobcJmxH8KQdjuzTZJtwDveibGd83eGzdGCR6NjSqpU8p2Xx4wWQK7iGBycAm/<0;1>/*,[28645006/84'/0'/1']xpub6DBbzvudcQg2sPDRWpqfEn5VzPiwrd1zNes4aHmmNUog9Jmc2fc2JSfM2E39YZy2iakmpWRpa3rXhzGNmd4GKiJEZxmTCftQpwBGd9ihVks/<0;1>/*,[28645006/84'/0'/2']xpub6DBbzvudcQg2uk9BrxsuxCWjsYsbfPYkPahQfmTVABfJ4j8TRxUnRd5eGgEXfgPJ63xcuTV9uny7pQBFbu3XKCn9rNxcNGRaDT9BD1gkBGZ/<0;1>/*)))})#snerswx7
 note: stdout is watch-only — public keys only, cannot spend
+note: nothing in this descriptor proves who made it, and a [fingerprint] proves no key. Compare the rule, every whole key and the address with every other signer before the wallet receives coins: rule tr(@0[73c5da0a]/<0;1>/*,{or_i(and_v(v:after(1000000),and_v(v:sha256(a84dce40975727c398023cfbd50d5db3b9662375521d0f1ac62dbd829b9a08ad),multi_a(3,@1[73c5da0a]/<0;1>/*,@2[73c5da0a]/<0;1>/*,@3[73c5da0a]/<0;1>/*))),and_v(v:after(1893456000),and_v(v:sha256(a84dce40975727c398023cfbd50d5db3b9662375521d0f1ac62dbd829b9a08ad),multi_a(2,@4[73c5da0a]/<0;1>/*,@5[b8688df1]/<0;1>/*,@6[b8688df1]/<0;1>/*)))),or_i(and_v(v:older(65535),multi_a(2,@7[b8688df1]/<0;1>/*,@8[b8688df1]/<0;1>/*)),and_v(v:older(4255898),multi_a(1,@9[28645006]/<0;1>/*,@10[28645006]/<0;1>/*,@11[28645006]/<0;1>/*)))}), first address bc1p9stcwz5597fmkxae9343k8edzkcvdczf9qp65r6p447pg0et82yqst3d2c
 ```
 
 `Kint` (`[73c5da0a/84'/0'/4']`) is the key-path; the two `or_i(...)` blocks are
@@ -1140,6 +1150,7 @@ warning: a hash path opens only with a secret of exactly 32 bytes (64 hex charac
 warning: [73c5da0a/84'/0'/4'] is the taproot internal key of this wallet and alone can spend, whatever the threshold. A new wallet that shall always need the threshold takes the key that nobody holds in its place: 50929b74c1a04954b78b4b6035e97a5e078a5a0f28ec96d547bfee9ace803ac0.
 note: the 12 key cards name wallet 089f1825
 note: stdout is watch-only — public keys only, cannot spend
+note: nothing in this descriptor proves who made it, and a [fingerprint] proves no key. Compare the rule, every whole key and the address with every other signer before the wallet receives coins: rule tr(@0[73c5da0a]/<0;1>/*,{or_i(and_v(v:after(1000000),and_v(v:sha256(a84dce40975727c398023cfbd50d5db3b9662375521d0f1ac62dbd829b9a08ad),multi_a(3,@1[73c5da0a]/<0;1>/*,@2[73c5da0a]/<0;1>/*,@3[73c5da0a]/<0;1>/*))),and_v(v:after(1893456000),and_v(v:sha256(a84dce40975727c398023cfbd50d5db3b9662375521d0f1ac62dbd829b9a08ad),multi_a(2,@4[73c5da0a]/<0;1>/*,@5[b8688df1]/<0;1>/*,@6[b8688df1]/<0;1>/*)))),or_i(and_v(v:older(65535),multi_a(2,@7[b8688df1]/<0;1>/*,@8[b8688df1]/<0;1>/*)),and_v(v:older(4255898),multi_a(1,@9[28645006]/<0;1>/*,@10[28645006]/<0;1>/*,@11[28645006]/<0;1>/*)))}), first address bc1p9stcwz5597fmkxae9343k8edzkcvdczf9qp65r6p447pg0et82yqst3d2c
 ```
 
 ```
@@ -1180,7 +1191,7 @@ note: after(1893456000) is the Unix time 1893456000: 1 January 2030, 00:00 UTC.
 note: a hash path opens only with a secret of exactly 32 bytes (64 hex characters). mnemonic sees only the hash, so it cannot check that.
 miniscript policy restore (12 cosigners)
 note: cosigner @0 is the internal key: it can spend alone by key path (general policy, not k-of-n).
-CONFIRM: verify each cosigner fingerprint against your records before importing.
+CONFIRM: before importing, compare the rule, every cosigner's whole key and the first address with your records; a fingerprint proves no key.
   descriptor: tr([73c5da0a/84'/0'/4']xpub6CatWdiZiodmeXswr13Gd5aNtNqr2UHCBEsCoL3eEFVaM7n8kY5kS4daaP83gWQncmzL3Wzt79mEiLix6XZs6XQmGcQNeQ4HcjfVTn9TuXE/<0;1>/*,{or_i(and_v(v:after(1000000),and_v(v:sha256(a84dce40975727c398023cfbd50d5db3b9662375521d0f1ac62dbd829b9a08ad),multi_a(3,[73c5da0a/84'/0'/0']xpub6CatWdiZiodmUeTDp8LT5or8nmbKNcuyvz7WyksVFkKB4RHwCD3XyuvPEbvqAQY3rAPshWcMLoP2fMFMKHPJ4ZeZXYVUhLv1VMrjPC7PW6V/<0;1>/*,[73c5da0a/84'/0'/1']xpub6CatWdiZiodmYVtWLtEQsAg1H9ooS1bmsJUBwQ83FE1Fyk386FWcyicJgEZv3quZSJKA5dh5Lo2PbubMGxCfZtRthV6ST2qquL9w3HSzcUn/<0;1>/*,[73c5da0a/84'/0'/2']xpub6CatWdiZiodmbNGqcQxxjGN165QxTU4PwNNi9WrijYgYf7VxcmuFxosRw3foczLgRDbjDjJbqZhPCTfkcaWmL9BuSw98ybKKJtcHgWeryy6/<0;1>/*))),and_v(v:after(1893456000),and_v(v:sha256(a84dce40975727c398023cfbd50d5db3b9662375521d0f1ac62dbd829b9a08ad),multi_a(2,[73c5da0a/84'/0'/3']xpub6CatWdiZiodmdHurRokjbycCrxddTDJgTsyEAaQfKjkWbwUi79LAWG5gHjMCQB7BeJc47MkubXuZdf45JZHK1qcr1GZ5EwREUDVDLVdPkEC/<0;1>/*,[b8688df1/84'/0'/0']xpub6DNfJehqF1LUs9kwaqDu12Ajpz9psYVtbGhTykQo1CYdkkqV2vAyR4DiWXSTTDujWHzVy1AtV6ENGKWgwbLWqa4wXMZR4ZmdpRjQBG5EgTV/<0;1>/*,[b8688df1/84'/0'/1']xpub6DNfJehqF1LUsoh1a4XLG3yuFY1oCRJd6Bkba97xvW6SwvY71Nc6LvkqfDLWuyCivJ4eMDxgFtiTxnazgp8rYVzQSKR3L8EGRs9asBarqpe/<0;1>/*)))),or_i(and_v(v:older(65535),multi_a(2,[b8688df1/84'/0'/2']xpub6DNfJehqF1LUwZ1DrFcQN365CDMPLSsrqpSwaz4eRrtYz9qWdsVH9JqsHpQ6yNGdG4VXGKbLgcxKkXtwTB5B4iCuHcmjomqR8z6NNxNpU51/<0;1>/*,[b8688df1/84'/0'/3']xpub6DNfJehqF1LUxb8gRSstbR9LcAxWgwD4V678z5FZ7BLftWzwQCt3yZb5eW4U8AVJwbKcZ2iegjjvKv2xggJpMBRkk3CE7bz7g4uMV7Qp3TU/<0;1>/*)),and_v(v:older(4255898),multi_a(1,[28645006/84'/0'/0']xpub6DBbzvudcQg2nS4tHSkrm7FGkXL6arWxEYoZ1g1GWbaNdWRobcJmxH8KQdjuzTZJtwDveibGd83eGzdGCR6NjSqpU8p2Xx4wWQK7iGBycAm/<0;1>/*,[28645006/84'/0'/1']xpub6DBbzvudcQg2sPDRWpqfEn5VzPiwrd1zNes4aHmmNUog9Jmc2fc2JSfM2E39YZy2iakmpWRpa3rXhzGNmd4GKiJEZxmTCftQpwBGd9ihVks/<0;1>/*,[28645006/84'/0'/2']xpub6DBbzvudcQg2uk9BrxsuxCWjsYsbfPYkPahQfmTVABfJ4j8TRxUnRd5eGgEXfgPJ63xcuTV9uny7pQBFbu3XKCn9rNxcNGRaDT9BD1gkBGZ/<0;1>/*)))})#snerswx7
   first recv: bc1p9stcwz5597fmkxae9343k8edzkcvdczf9qp65r6p447pg0et82yqst3d2c
   cosigner @0: 73c5da0a [84'/0'/4']  from md1 (not independently verified)
@@ -1195,7 +1206,7 @@ CONFIRM: verify each cosigner fingerprint against your records before importing.
   cosigner @9: 28645006 [84'/0'/0']  from md1 (not independently verified)
   cosigner @10: 28645006 [84'/0'/1']  from md1 (not independently verified)
   cosigner @11: 28645006 [84'/0'/2']  from md1 (not independently verified)
-UNVERIFIED: no --from/--cosigner cross-check supplied; verify each cosigner fingerprint above against your records before importing
+UNVERIFIED: no --from/--cosigner cross-check supplied. The card states each fingerprint, and a fingerprint proves no key: a changed card can have your cosigner's fingerprint beside a stranger's key. Before importing, give each cosigner's own key card or xpub, not one copied from this card, with --cosigner @N=<mk1|xpub>, and compare the rule and the first address with ones you know
 note: stdout is watch-only — public keys only, cannot spend
 ```
 
@@ -1243,6 +1254,7 @@ warning: [73c5da0a/84'/0'/4'] is the taproot internal key of this wallet and alo
   }
 ]
 note: stdout is watch-only — public keys only, cannot spend
+note: nothing in this descriptor proves who made it, and a [fingerprint] proves no key. Compare the rule, every whole key and the address with every other signer before the wallet receives coins: rule tr(@0[73c5da0a]/<0;1>/*,{or_i(and_v(v:after(1000000),and_v(v:sha256(a84dce40975727c398023cfbd50d5db3b9662375521d0f1ac62dbd829b9a08ad),multi_a(3,@1[73c5da0a]/<0;1>/*,@2[73c5da0a]/<0;1>/*,@3[73c5da0a]/<0;1>/*))),and_v(v:after(1893456000),and_v(v:sha256(a84dce40975727c398023cfbd50d5db3b9662375521d0f1ac62dbd829b9a08ad),multi_a(2,@4[73c5da0a]/<0;1>/*,@5[b8688df1]/<0;1>/*,@6[b8688df1]/<0;1>/*)))),or_i(and_v(v:older(65535),multi_a(2,@7[b8688df1]/<0;1>/*,@8[b8688df1]/<0;1>/*)),and_v(v:older(4255898),multi_a(1,@9[28645006]/<0;1>/*,@10[28645006]/<0;1>/*,@11[28645006]/<0;1>/*)))}), first address bc1p9stcwz5597fmkxae9343k8edzkcvdczf9qp65r6p447pg0et82yqst3d2c
 ```
 
 But **BSMS / BIP-129 is not available for taproot** (BIP-129 predates BIP-386) --
@@ -1364,6 +1376,7 @@ Validate and canonicalise it (the NUMS hex is the BIP-341 unspendable H-point):
 $ mnemonic export-wallet --descriptor "$(cat taproot-multi.desc)" --format descriptor --network mainnet
 tr(50929b74c1a04954b78b4b6035e97a5e078a5a0f28ec96d547bfee9ace803ac0,sortedmulti_a(2,[73c5da0a/87'/0'/0']xpub6DBjiYnc4ewKti13Q1L35bqdodw5z3VGJnf516B3icHrEGEUcCuCG5GVQDZtH8Xmsyt3Fs9YDNwLaqjUbbRidwXZ6sxufZcr4VqqzrXvicM/<0;1>/*,[b8688df1/87'/0'/0']xpub6CbhrPzY2z7NcCGCGjLAJLq8iRyjUfwmdXQs66MxTVUReKqb9DpLnVJ5D1qpatZjUuPGTyxf5TYU1vA34YFE9FHB4TvfYmokYLVsyEFZFt9/<0;1>/*,[28645006/87'/0'/0']xpub6DB7HNqw6CZojxN85NuFTPWZhi2FagSnexPS1rv3nYQhngkmdHgb7iebYvTFmFKKDA3ozf5yezDsCH6cXAw3WZijviSZtZC2hjHn2uazz4z/<0;1>/*))#8nz0lwja
 note: stdout is watch-only — public keys only, cannot spend
+note: nothing in this descriptor proves who made it, and a [fingerprint] proves no key. Compare the rule, every whole key and the address with every other signer before the wallet receives coins: rule tr(50929b74c1a04954b78b4b6035e97a5e078a5a0f28ec96d547bfee9ace803ac0,sortedmulti_a(2,@0[73c5da0a]/<0;1>/*,@1[b8688df1]/<0;1>/*,@2[28645006]/<0;1>/*)), first address bc1p550zvnachy40z6hh8llka93mkm0c3635samp264ck6rfd0dcdc8s00n8c8
 ```
 
 Engrave the watch-only card set and read the first address back from the md1
@@ -1373,18 +1386,19 @@ chunks alone:
 $ mnemonic bundle --descriptor-file taproot-multi.desc --network mainnet --json | jq -r ".md1[]" > taproot-multi.md1
 note: the 3 key cards name wallet 59caa5d0
 note: stdout is watch-only — public keys only, cannot spend
+note: nothing in this descriptor proves who made it, and a [fingerprint] proves no key. Compare the rule, every whole key and the address with every other signer before the wallet receives coins: rule tr(50929b74c1a04954b78b4b6035e97a5e078a5a0f28ec96d547bfee9ace803ac0,sortedmulti_a(2,@0[73c5da0a]/<0;1>/*,@1[b8688df1]/<0;1>/*,@2[28645006]/<0;1>/*)), first address bc1p550zvnachy40z6hh8llka93mkm0c3635samp264ck6rfd0dcdc8s00n8c8
 ```
 
 ```
 $ mnemonic restore --network mainnet $(sed "s/^/--md1 /" taproot-multi.md1)
 2-of-3 multisig restore
-CONFIRM: verify each cosigner fingerprint against your records before importing.
+CONFIRM: before importing, compare the rule, every cosigner's whole key and the first address with your records; a fingerprint proves no key.
   descriptor: tr(50929b74c1a04954b78b4b6035e97a5e078a5a0f28ec96d547bfee9ace803ac0,sortedmulti_a(2,[73c5da0a/87'/0'/0']xpub6DBjiYnc4ewKti13Q1L35bqdodw5z3VGJnf516B3icHrEGEUcCuCG5GVQDZtH8Xmsyt3Fs9YDNwLaqjUbbRidwXZ6sxufZcr4VqqzrXvicM/<0;1>/*,[b8688df1/87'/0'/0']xpub6CbhrPzY2z7NcCGCGjLAJLq8iRyjUfwmdXQs66MxTVUReKqb9DpLnVJ5D1qpatZjUuPGTyxf5TYU1vA34YFE9FHB4TvfYmokYLVsyEFZFt9/<0;1>/*,[28645006/87'/0'/0']xpub6DB7HNqw6CZojxN85NuFTPWZhi2FagSnexPS1rv3nYQhngkmdHgb7iebYvTFmFKKDA3ozf5yezDsCH6cXAw3WZijviSZtZC2hjHn2uazz4z/<0;1>/*))#8nz0lwja
   first recv: bc1p550zvnachy40z6hh8llka93mkm0c3635samp264ck6rfd0dcdc8s00n8c8
   cosigner @0: 73c5da0a [87'/0'/0']  from md1 (not independently verified)
   cosigner @1: b8688df1 [87'/0'/0']  from md1 (not independently verified)
   cosigner @2: 28645006 [87'/0'/0']  from md1 (not independently verified)
-UNVERIFIED: no --from/--cosigner cross-check supplied; verify each cosigner fingerprint above against your records before importing
+UNVERIFIED: no --from/--cosigner cross-check supplied. The card states each fingerprint, and a fingerprint proves no key: a changed card can have your cosigner's fingerprint beside a stranger's key. Before importing, give each cosigner's own key card or xpub, not one copied from this card, with --cosigner @N=<mk1|xpub>, and compare the rule and the first address with ones you know
 note: stdout is watch-only — public keys only, cannot spend
 ```
 
@@ -1463,6 +1477,7 @@ warning: a hash path opens only with a secret of exactly 32 bytes (64 hex charac
 warning: [73c5da0a/84'/0'/4'] is the taproot internal key of this wallet and alone can spend, whatever the threshold. A new wallet that shall always need the threshold takes the key that nobody holds in its place: 50929b74c1a04954b78b4b6035e97a5e078a5a0f28ec96d547bfee9ace803ac0.
 note: the 12 key cards name wallet a962732c
 note: stdout is watch-only — public keys only, cannot spend
+note: nothing in this descriptor proves who made it, and a [fingerprint] proves no key. Compare the rule, every whole key and the address with every other signer before the wallet receives coins: rule tr(@0[73c5da0a]/<0;1>/*,{{and_v(v:after(1000000),and_v(v:sha256(a84dce40975727c398023cfbd50d5db3b9662375521d0f1ac62dbd829b9a08ad),multi_a(3,@1[73c5da0a]/<0;1>/*,@2[73c5da0a]/<0;1>/*,@3[73c5da0a]/<0;1>/*))),and_v(v:after(1893456000),and_v(v:sha256(a84dce40975727c398023cfbd50d5db3b9662375521d0f1ac62dbd829b9a08ad),multi_a(2,@4[73c5da0a]/<0;1>/*,@5[b8688df1]/<0;1>/*,@6[b8688df1]/<0;1>/*)))},{and_v(v:older(65535),multi_a(2,@7[b8688df1]/<0;1>/*,@8[b8688df1]/<0;1>/*)),and_v(v:older(4255898),multi_a(1,@9[28645006]/<0;1>/*,@10[28645006]/<0;1>/*,@11[28645006]/<0;1>/*))}}), first address bc1p6yc7kzttzsafprr6hwsaefuyqxvee4j48zdrqt4kl9ers68mhcestwvn66
 ```
 
 ```
@@ -1505,7 +1520,7 @@ note: after(1893456000) is the Unix time 1893456000: 1 January 2030, 00:00 UTC.
 note: a hash path opens only with a secret of exactly 32 bytes (64 hex characters). mnemonic sees only the hash, so it cannot check that.
 miniscript policy restore (12 cosigners)
 note: cosigner @0 is the internal key: it can spend alone by key path (general policy, not k-of-n).
-CONFIRM: verify each cosigner fingerprint against your records before importing.
+CONFIRM: before importing, compare the rule, every cosigner's whole key and the first address with your records; a fingerprint proves no key.
   descriptor: tr([73c5da0a/84'/0'/4']xpub6CatWdiZiodmeXswr13Gd5aNtNqr2UHCBEsCoL3eEFVaM7n8kY5kS4daaP83gWQncmzL3Wzt79mEiLix6XZs6XQmGcQNeQ4HcjfVTn9TuXE/<0;1>/*,{{and_v(v:after(1000000),and_v(v:sha256(a84dce40975727c398023cfbd50d5db3b9662375521d0f1ac62dbd829b9a08ad),multi_a(3,[73c5da0a/84'/0'/0']xpub6CatWdiZiodmUeTDp8LT5or8nmbKNcuyvz7WyksVFkKB4RHwCD3XyuvPEbvqAQY3rAPshWcMLoP2fMFMKHPJ4ZeZXYVUhLv1VMrjPC7PW6V/<0;1>/*,[73c5da0a/84'/0'/1']xpub6CatWdiZiodmYVtWLtEQsAg1H9ooS1bmsJUBwQ83FE1Fyk386FWcyicJgEZv3quZSJKA5dh5Lo2PbubMGxCfZtRthV6ST2qquL9w3HSzcUn/<0;1>/*,[73c5da0a/84'/0'/2']xpub6CatWdiZiodmbNGqcQxxjGN165QxTU4PwNNi9WrijYgYf7VxcmuFxosRw3foczLgRDbjDjJbqZhPCTfkcaWmL9BuSw98ybKKJtcHgWeryy6/<0;1>/*))),and_v(v:after(1893456000),and_v(v:sha256(a84dce40975727c398023cfbd50d5db3b9662375521d0f1ac62dbd829b9a08ad),multi_a(2,[73c5da0a/84'/0'/3']xpub6CatWdiZiodmdHurRokjbycCrxddTDJgTsyEAaQfKjkWbwUi79LAWG5gHjMCQB7BeJc47MkubXuZdf45JZHK1qcr1GZ5EwREUDVDLVdPkEC/<0;1>/*,[b8688df1/84'/0'/0']xpub6DNfJehqF1LUs9kwaqDu12Ajpz9psYVtbGhTykQo1CYdkkqV2vAyR4DiWXSTTDujWHzVy1AtV6ENGKWgwbLWqa4wXMZR4ZmdpRjQBG5EgTV/<0;1>/*,[b8688df1/84'/0'/1']xpub6DNfJehqF1LUsoh1a4XLG3yuFY1oCRJd6Bkba97xvW6SwvY71Nc6LvkqfDLWuyCivJ4eMDxgFtiTxnazgp8rYVzQSKR3L8EGRs9asBarqpe/<0;1>/*)))},{and_v(v:older(65535),multi_a(2,[b8688df1/84'/0'/2']xpub6DNfJehqF1LUwZ1DrFcQN365CDMPLSsrqpSwaz4eRrtYz9qWdsVH9JqsHpQ6yNGdG4VXGKbLgcxKkXtwTB5B4iCuHcmjomqR8z6NNxNpU51/<0;1>/*,[b8688df1/84'/0'/3']xpub6DNfJehqF1LUxb8gRSstbR9LcAxWgwD4V678z5FZ7BLftWzwQCt3yZb5eW4U8AVJwbKcZ2iegjjvKv2xggJpMBRkk3CE7bz7g4uMV7Qp3TU/<0;1>/*)),and_v(v:older(4255898),multi_a(1,[28645006/84'/0'/0']xpub6DBbzvudcQg2nS4tHSkrm7FGkXL6arWxEYoZ1g1GWbaNdWRobcJmxH8KQdjuzTZJtwDveibGd83eGzdGCR6NjSqpU8p2Xx4wWQK7iGBycAm/<0;1>/*,[28645006/84'/0'/1']xpub6DBbzvudcQg2sPDRWpqfEn5VzPiwrd1zNes4aHmmNUog9Jmc2fc2JSfM2E39YZy2iakmpWRpa3rXhzGNmd4GKiJEZxmTCftQpwBGd9ihVks/<0;1>/*,[28645006/84'/0'/2']xpub6DBbzvudcQg2uk9BrxsuxCWjsYsbfPYkPahQfmTVABfJ4j8TRxUnRd5eGgEXfgPJ63xcuTV9uny7pQBFbu3XKCn9rNxcNGRaDT9BD1gkBGZ/<0;1>/*))}})#trqmzhua
   first recv: bc1p6yc7kzttzsafprr6hwsaefuyqxvee4j48zdrqt4kl9ers68mhcestwvn66
   cosigner @0: 73c5da0a [84'/0'/4']  from md1 (not independently verified)
@@ -1520,7 +1535,7 @@ CONFIRM: verify each cosigner fingerprint against your records before importing.
   cosigner @9: 28645006 [84'/0'/0']  from md1 (not independently verified)
   cosigner @10: 28645006 [84'/0'/1']  from md1 (not independently verified)
   cosigner @11: 28645006 [84'/0'/2']  from md1 (not independently verified)
-UNVERIFIED: no --from/--cosigner cross-check supplied; verify each cosigner fingerprint above against your records before importing
+UNVERIFIED: no --from/--cosigner cross-check supplied. The card states each fingerprint, and a fingerprint proves no key: a changed card can have your cosigner's fingerprint beside a stranger's key. Before importing, give each cosigner's own key card or xpub, not one copied from this card, with --cosigner @N=<mk1|xpub>, and compare the rule and the first address with ones you know
 note: stdout is watch-only — public keys only, cannot spend
 ```
 
