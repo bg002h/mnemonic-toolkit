@@ -243,21 +243,109 @@ fn a_seed_for_one_of_several_keys_keeps_the_note() {
     }
 }
 
-/// A name with a line end would write lines of its own into the setup file.
+/// A Coldcard or Jade setup file is plain text, so a line end in the name would
+/// write lines of its own. The name holds ASCII letters, digits and spaces.
 #[test]
-fn signer_setup_file_refuses_a_name_with_control_characters() {
-    for format in ["coldcard-multisig", "jade"] {
-        for name in ["x\nPolicy: 1 of 3", "a\rb", "a\u{1b}[2Jb"] {
-            let out = Command::cargo_bin("mnemonic")
-                .unwrap()
-                .args(["export-wallet", "--scheme", "wsh-sortedmulti"])
-                .args(["--threshold", "2", "--format", format])
-                .args(["--wallet-name", name])
-                .args(slots(C[2]))
-                .output()
-                .unwrap();
-            assert_eq!(out.status.code(), Some(2), "{format} {name:?}");
-            assert!(out.stdout.is_empty());
+fn signer_setup_file_takes_a_name_of_letters_digits_and_spaces() {
+    let export = |format: &str, name: Option<&str>| {
+        let mut c = Command::cargo_bin("mnemonic").unwrap();
+        c.args(["export-wallet", "--scheme", "wsh-sortedmulti"])
+            .args(["--threshold", "2", "--format", format])
+            .args(slots(C[2]));
+        if let Some(name) = name {
+            c.args(["--wallet-name", name]);
         }
+        c.output().unwrap()
+    };
+    for format in ["coldcard", "coldcard-multisig", "jade"] {
+        for (name, first) in [
+            ("x\nPolicy: 1 of 3", "U+000A"),
+            ("a\rb", "U+000D"),
+            ("a\u{1b}[2Jb", "U+001B"),
+            ("a\tb", "U+0009"),
+            ("my-vault", "'-'"),
+            ("my_vault:2", "'_'"),
+            ("Caf\u{e9}", "U+00E9"),
+            ("a\u{202e}b", "U+202E"),
+            // Past the 20 characters that the file keeps.
+            ("aaaaaaaaaaaaaaaaaaaaaaaa.", "'.'"),
+        ] {
+            let out = export(format, Some(name));
+            let err = String::from_utf8(out.stderr).unwrap();
+            assert_eq!(out.status.code(), Some(2), "{format} {name:?}: {err}");
+            assert!(out.stdout.is_empty(), "{format} {name:?}");
+            assert!(
+                err.contains(&format!(
+                    "the wallet name (--wallet-name, or the name in the imported file) has the \
+                     character {first}. The setup file of a Coldcard or Jade takes only the \
+                     letters A to Z and a to z, the digits 0 to 9 and spaces. Give another name \
+                     with --wallet-name"
+                )),
+                "{format} {name:?}: {err}"
+            );
+        }
+        let out = export(format, Some("My Vault 2"));
+        assert_eq!(out.status.code(), Some(0));
+        let file = String::from_utf8(out.stdout).unwrap();
+        assert!(file.contains("Name: My Vault 2\n"), "{file}");
+        // The program's own name has a hyphen, and stays.
+        let out = export(format, None);
+        assert_eq!(out.status.code(), Some(0));
+        let file = String::from_utf8(out.stdout).unwrap();
+        assert!(file.contains("Name: wsh-sortedmulti-0\n"), "{file}");
+    }
+}
+
+/// A file with another name is imported; only writing that name into a text
+/// setup file is refused, and JSON holds it escaped.
+#[test]
+fn an_imported_name_is_refused_only_in_a_text_setup_file() {
+    let name = "x\nPolicy: 1 of 3";
+    let file = "tests/fixtures/wallet_import/sparrow-multisig-2of3-p2wsh-sortedmulti.json";
+    let mut wallet: Value = serde_json::from_str(&std::fs::read_to_string(file).unwrap()).unwrap();
+    wallet["name"] = name.into();
+    wallet["label"] = name.into();
+    let out = Command::cargo_bin("mnemonic")
+        .unwrap()
+        .args(["import-wallet", "--format", "sparrow", "--blob", "-"])
+        .arg("--json")
+        .write_stdin(wallet.to_string())
+        .output()
+        .unwrap();
+    assert_eq!(out.status.code(), Some(0));
+    let export = |format: &str, extra: &[&str]| {
+        Command::cargo_bin("mnemonic")
+            .unwrap()
+            .args(["export-wallet", "--from-import-json", "-"])
+            .args(["--format", format])
+            .args(extra)
+            .write_stdin(out.stdout.clone())
+            .output()
+            .unwrap()
+    };
+    for format in ["coldcard-multisig", "jade"] {
+        let refused = export(format, &[]);
+        let err = String::from_utf8(refused.stderr).unwrap();
+        assert_eq!(refused.status.code(), Some(2), "{format}: {err}");
+        assert!(refused.stdout.is_empty());
+        assert!(err.contains("has the character U+000A"), "{format}: {err}");
+        let named = export(format, &["--wallet-name", "ok"]);
+        assert_eq!(named.status.code(), Some(0), "{format}");
+        let file = String::from_utf8(named.stdout).unwrap();
+        assert!(file.contains("Name: ok\n"), "{file}");
+        assert_eq!(file.matches("Policy:").count(), 1, "{file}");
+    }
+    for (format, at) in [
+        ("sparrow", "/name"),
+        ("specter", "/label"),
+        ("bip388", "/name"),
+        ("electrum", "/x1~1/label"),
+    ] {
+        let kept = export(format, &[]);
+        let err = String::from_utf8(kept.stderr).unwrap();
+        assert_eq!(kept.status.code(), Some(0), "{format}: {err}");
+        let json: Value = serde_json::from_slice(&kept.stdout).unwrap();
+        let held = json.pointer(at).and_then(Value::as_str).unwrap_or_default();
+        assert!(held.starts_with(name), "{format}: {json}");
     }
 }

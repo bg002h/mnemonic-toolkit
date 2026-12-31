@@ -606,7 +606,7 @@ fn p11d_template_autoderive_success_cells() {
     let mut failures: Vec<String> = Vec::new();
     for (src, dest, needle) in cases {
         let fixture = fixture_path(happy_path_fixture(src));
-        let res = run_export_from_import_envelope_named(&fixture, src, dest, "roundtrip-test");
+        let res = run_export_from_import_envelope_named(&fixture, src, dest, "roundtrip test");
         if res.exit_code != 0 {
             failures.push(format!(
                 "[{src} → {dest}] expected success, exit={}; stderr={}",
@@ -1007,7 +1007,9 @@ fn assert_refusal(res: &ExportResult, src: &str, dest: &str) {
 /// is no longer all-refusals. Each cell must match the equivalent direct
 /// `--scheme <derived>` invocation (SPEC §0 invariant). The 6 cells that
 /// still refuse are the 3 singlesig sources → {coldcard-multisig, jade}
-/// (multisig-only file-import surfaces); the other 34 succeed.
+/// (multisig-only file-import surfaces). The Sparrow file is named
+/// `wsh-sortedmulti-0`, which its 3 text setup files refuse for the hyphen
+/// and take with `--wallet-name`; the other 31 succeed.
 #[test]
 fn p11c_template_only_dest_matrix_post_autoderive() {
     let mut cell_count = 0;
@@ -1035,7 +1037,21 @@ fn p11c_template_only_dest_matrix_post_autoderive() {
                         res.stderr
                     ));
                 }
-            } else if res.exit_code != 0 {
+                continue;
+            }
+            let text_file = ["coldcard", "coldcard-multisig", "jade"].contains(dest);
+            let res = if *src == "sparrow" && text_file {
+                if res.exit_code != 2 || !res.stderr.contains("has the character '-'") {
+                    failures.push(format!(
+                        "[{src} → {dest}] expected the name refusal but exit={}; stderr={}",
+                        res.exit_code, res.stderr
+                    ));
+                }
+                run_export_from_import_envelope_named(&fixture, src, dest, "roundtrip test")
+            } else {
+                res
+            };
+            if res.exit_code != 0 {
                 failures.push(format!(
                     "[{src} → {dest}] expected success but exit={}; stderr={}",
                     res.exit_code, res.stderr

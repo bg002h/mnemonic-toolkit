@@ -316,20 +316,22 @@ pub(crate) fn emit_coldcard_multisig_text(inputs: &EmitInputs) -> Result<String,
         )));
     }
 
-    // Both Coldcard and Jade use the same ASCII setup file.
-    if !inputs.wallet_name.is_ascii() {
-        return Err(ToolkitError::BadInput(
-            "--wallet-name must use ASCII characters for Coldcard and Jade multisig setup files"
-                .into(),
-        ));
-    }
-    // A line end in the name would write lines of its own into the file.
-    if inputs.wallet_name.chars().any(|c| c.is_ascii_control()) {
-        return Err(ToolkitError::BadInput(
-            "the wallet name (--wallet-name, or the name in the imported file) has a line end or \
-             another control character; give a name without one with --wallet-name"
-                .into(),
-        ));
+    // Coldcard and Jade read the same plain text, one field on a line, so a line
+    // end in the name would write lines of its own. The names that the program
+    // makes itself have a hyphen, and stay.
+    let allowed = |c: char| c.is_ascii_alphanumeric() || c == ' ';
+    if inputs.wallet_name_is_non_default {
+        if let Some(c) = inputs.wallet_name.chars().find(|c| !allowed(*c)) {
+            let c = match c.is_ascii_graphic() {
+                true => format!("'{c}'"),
+                false => format!("U+{:04X}", u32::from(c)),
+            };
+            return Err(ToolkitError::BadInput(format!(
+                "the wallet name (--wallet-name, or the name in the imported file) has the \
+                 character {c}. The setup file of a Coldcard or Jade takes only the letters A to Z \
+                 and a to z, the digits 0 to 9 and spaces. Give another name with --wallet-name"
+            )));
+        }
     }
     let name: String = inputs.wallet_name.chars().take(20).collect();
 

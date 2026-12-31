@@ -431,7 +431,9 @@ fn setup_file_ascii_only() {
             .assert()
             .code(2)
             .stdout("")
-            .stderr(predicates::str::contains("ASCII"));
+            .stderr(predicates::str::contains(
+                "takes only the letters A to Z and a to z, the digits 0 to 9 and spaces",
+            ));
     }
 }
 
