@@ -63,8 +63,9 @@ for this manual. The GUI was built against:
 - `mt-cli-v0.6.0`
 - `v0.18.0` (mnemonic-engrave, for `me`)
 
-The toolkit installer installs these releases, except `mr`, which it does
-not install. Run each binary with
+The toolkit installer installs these releases, except a newer `mnemonic`,
+`md` and `mk` (see [When the installer is ahead of the GUI](#installer-ahead)) and
+`mr`, which it does not install. Run each binary with
 `--version` to compare. The GUI checks
 only before a **Run that carries a secret**: it asks the binary for
 `--version` and refuses the Run unless the binary is the expected CLI
@@ -80,6 +81,31 @@ card. The GUI's secret channels were measured
 against exactly these binaries, so an older release can misread or
 refuse the channel spellings the GUI writes (for example `ms derive
 --passphrase @env:…` before `ms` 0.20). See [Version pinning](#version-pinning).
+
+## When the installer is ahead of the GUI {#installer-ahead}
+
+The toolkit installer currently installs three CLI releases newer than this
+GUI was built against: `mnemonic-toolkit-v0.118.0` (the GUI's label reads
+`Pinned: mnemonic 0.117.0`), `descriptor-mnemonic-md-cli-v0.29.0`
+(`Pinned: md 0.28.0`) and `mk-cli-v0.25.0` (`Pinned: mk 0.24.0`).
+`--version` printing the newer number is expected, and the GUI runs it: it
+asks for the pinned version or newer. Measured with `gui-schema`: the newer
+releases have one choice that the forms do not show,
+`template-with-fingerprints` of `--md1-form` (Bundle), and take none away.
+The new releases do not read every older card: an `md1` card with keys made
+by md 0.28.0, mnemonic 0.117.0 or earlier, and an `mk1` key card made by mk
+0.23.0, mnemonic 0.115.0 or earlier. Keep your cards, and keep the earlier
+programs until new ones are made and checked. What else reads differently in
+the output panel:
+
+- **`bundle` refuses a wallet in which two keys give one public key at one
+  address** (exit 2).
+- **`restore --md1` with a card that holds its keys refuses what it does not
+  use** (exit 64), such as the search flags or an `--account`.
+- **A key card that breaks a BIP 32 key rule is refused by every command that
+  reads it** (exit 2).
+- **A new `note:` for a wallet that nobody signed** says what to compare before
+  the wallet receives coins.
 
 ## When the GUI is older than the CLI
 
