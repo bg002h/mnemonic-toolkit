@@ -487,35 +487,7 @@ fn holds_secret(text: &str) -> bool {
         .filter(|w| !w.is_empty())
         .map(|w| Zeroizing::new(w.chars().flat_map(char::to_lowercase).collect()))
         .collect();
-    // Chinese is written without blanks: there each character is a word.
-    let chinese = |c: char| matches!(c, '\u{3400}'..='\u{9fff}' | '\u{f900}'..='\u{faff}' | '\u{20000}'..='\u{3ffff}');
-    let mut characters: Vec<Zeroizing<String>> = Vec::new();
-    if words.iter().any(|w| w.contains(chinese)) {
-        for word in &words {
-            let mut joins = false;
-            for c in word.chars() {
-                if chinese(c) || !joins {
-                    characters.push(Zeroizing::new(String::with_capacity(word.len())));
-                }
-                if let Some(last) = characters.last_mut() {
-                    last.push(c);
-                }
-                joins = !chinese(c);
-            }
-        }
-    }
-    let valid = |lang: bip39::Language, phrase: &[Zeroizing<String>]| {
-        phrase.iter().all(|w| lang.find_word(w).is_some()) && {
-            let mut text = Zeroizing::new(String::with_capacity(512));
-            for word in phrase {
-                text.push_str(word);
-                text.push(' ');
-            }
-            let phrase = text.trim_end();
-            bip39::Mnemonic::parse_in(lang, phrase).is_ok()
-                || crate::electrum::validate_seed_version(phrase).is_ok()
-        }
-    };
+    let characters = each_chinese_character(&words);
     // Asked by itself: 765 of the 1626 words of the old list are not BIP-39 words.
     let old = crate::wordlists::electrum_old_words();
     let old_seed = [12, 24].iter().any(|&n| {
@@ -523,14 +495,80 @@ fn holds_secret(text: &str) -> bool {
             .windows(n)
             .any(|phrase| phrase.iter().all(|w| old.contains(w.as_str())))
     });
-    let checksum_holds = |words: &[Zeroizing<String>]| {
-        [12, 13, 15, 18, 21, 24].iter().any(|&n| {
-            words
-                .windows(n)
-                .any(|phrase| bip39::Language::ALL.iter().any(|&lang| valid(lang, phrase)))
-        })
+    old_seed
+        || words.len() >= 20
+        || holds_checked_phrase(&words, lists_of)
+        || holds_checked_phrase(&characters, lists_of)
+}
+
+/// Chinese is written without blanks: there each character is a word. None when
+/// `words` hold no Chinese.
+fn each_chinese_character(words: &[zeroize::Zeroizing<String>]) -> Vec<zeroize::Zeroizing<String>> {
+    use zeroize::Zeroizing;
+    let chinese = |c: char| matches!(c, '\u{3400}'..='\u{9fff}' | '\u{f900}'..='\u{faff}' | '\u{20000}'..='\u{3ffff}');
+    let mut characters: Vec<Zeroizing<String>> = Vec::new();
+    if words.iter().any(|w| w.contains(chinese)) {
+        for word in words {
+            let mut rest = word.as_str();
+            while let Some(c) = rest.chars().next() {
+                // One Chinese character, or the run of other letters up to the next.
+                let len = match chinese(c) {
+                    true => c.len_utf8(),
+                    false => rest.find(chinese).unwrap_or(rest.len()),
+                };
+                let (one, after) = rest.split_at(len);
+                let mut character = Zeroizing::new(String::with_capacity(len));
+                character.push_str(one);
+                characters.push(character);
+                rest = after;
+            }
+        }
+    }
+    characters
+}
+
+/// The BIP-39 lists that hold `word`, as bits in the order of `Language::ALL`.
+fn lists_of(word: &str) -> u16 {
+    use std::collections::HashMap;
+    static LISTS: std::sync::OnceLock<HashMap<&'static str, u16>> = std::sync::OnceLock::new();
+    let lists = LISTS.get_or_init(|| {
+        let mut lists = HashMap::new();
+        for (i, lang) in bip39::Language::ALL.iter().enumerate() {
+            for &word in lang.word_list() {
+                *lists.entry(word).or_insert(0) |= 1 << i;
+            }
+        }
+        lists
+    });
+    lists.get(word).copied().unwrap_or(0)
+}
+
+/// Whether 12 to 24 words in a row are a phrase of one list whose checksum
+/// holds. `lists_of` is [`lists_of`].
+fn holds_checked_phrase(
+    words: &[zeroize::Zeroizing<String>],
+    mut lists_of: impl FnMut(&str) -> u16,
+) -> bool {
+    let valid = |lang: bip39::Language, phrase: &[zeroize::Zeroizing<String>]| {
+        let mut text = zeroize::Zeroizing::new(String::with_capacity(512));
+        for word in phrase {
+            text.push_str(word);
+            text.push(' ');
+        }
+        let phrase = text.trim_end();
+        bip39::Mnemonic::parse_in(lang, phrase).is_ok()
+            || crate::electrum::validate_seed_version(phrase).is_ok()
     };
-    old_seed || words.len() >= 20 || checksum_holds(&words) || checksum_holds(&characters)
+    let held: Vec<u16> = words.iter().map(|word| lists_of(word)).collect();
+    [12, 13, 15, 18, 21, 24].iter().any(|&n| {
+        words.windows(n).zip(held.windows(n)).any(|(phrase, held)| {
+            let shared = held.iter().fold(u16::MAX, |shared, lists| shared & lists);
+            bip39::Language::ALL
+                .iter()
+                .enumerate()
+                .any(|(i, &lang)| shared & (1 << i) != 0 && valid(lang, phrase))
+        })
+    })
 }
 
 /// `text` with a `/` for each extended public key, and whether it holds another
@@ -1302,6 +1340,72 @@ pub(crate) fn canonicalize_specter(blob: &[u8]) -> Result<String, ToolkitError> 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A long text has six windows for every word, and several word lists are
+    /// searched end to end: each word is asked once which lists hold it.
+    #[test]
+    fn a_long_text_asks_the_word_lists_once_for_each_word() {
+        // Words of no list, and one word of the Chinese lists over and over.
+        for word in ["\u{9fa0}", "\u{7684}"] {
+            let words = vec![zeroize::Zeroizing::new(word.to_string()); 1000];
+            let mut asked = 0;
+            holds_checked_phrase(&words, |word| {
+                asked += 1;
+                lists_of(word)
+            });
+            assert!(asked <= words.len(), "{word}: {asked}");
+        }
+    }
+
+    #[test]
+    fn the_lists_of_a_word_are_those_that_find_it() {
+        let all = bip39::Language::ALL;
+        let found = |word: &str| {
+            let bit = |(i, lang): (usize, &bip39::Language)| {
+                u16::from(lang.find_word(word).is_some()) << i
+            };
+            all.iter().enumerate().map(bit).sum::<u16>()
+        };
+        for lang in all {
+            let list = lang.word_list();
+            for word in [list[0], list[1023], list[2047]] {
+                assert_eq!(lists_of(word), found(word), "{word}");
+                assert_ne!(lists_of(word), 0, "{word}");
+            }
+        }
+        for word in ["", "mnemonic", "\u{9fa0}"] {
+            assert_eq!(lists_of(word), found(word), "{word}");
+        }
+    }
+
+    /// Every word gets the room it takes and no more. More costs time: each
+    /// word is wiped whole, so a room of the whole run for each character of
+    /// Chinese is work in the square of its length. Less would move a growing
+    /// word and leave a copy that is not wiped.
+    #[test]
+    fn chinese_characters_take_no_more_room_than_their_text() {
+        let words: Vec<zeroize::Zeroizing<String>> = [
+            &"\u{7684}".repeat(5000),
+            "abc\u{4e00}defgh\u{5728}\u{662f}ij",
+            "savings",
+        ]
+        .into_iter()
+        .map(|w| zeroize::Zeroizing::new(w.to_string()))
+        .collect();
+        let characters = each_chinese_character(&words);
+        // 5000, then abc, one, defgh, two and ij, then the run of letters.
+        assert_eq!(characters.len(), 5000 + 6 + 1);
+        let split: Vec<&str> = characters[5000..].iter().map(|w| w.as_str()).collect();
+        assert_eq!(
+            split,
+            ["abc", "\u{4e00}", "defgh", "\u{5728}", "\u{662f}", "ij", "savings"]
+        );
+        for word in &characters {
+            assert_eq!(word.capacity(), word.len(), "{}", word.as_str());
+        }
+        let latin = [zeroize::Zeroizing::new("savings".to_string())];
+        assert!(each_chinese_character(&latin).is_empty());
+    }
 
     #[test]
     fn a_private_key_beside_a_public_one_is_not_shown() {
