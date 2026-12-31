@@ -27,9 +27,10 @@ whatever shape your spending wallet imports.
 - [`--network`](#mnemonic-export-wallet-network) — Bitcoin network (no preset: choose one)
 - [`--account`](#mnemonic-export-wallet-account) — BIP-32 account index (default 0)
 - [`--slot`](#mnemonic-export-wallet-slot) — repeating slot input (the public material)
+- [`--path-exact`](#mnemonic-export-wallet-path-exact) — take a path without its hardening marks
 - [`--format`](#mnemonic-export-wallet-format) — output format (default `bitcoin-core`)
 - [`--out`](#mnemonic-export-wallet-out) — output path for a new file (`-` = stdout, default)
-- [`--range`](#mnemonic-export-wallet-range) — Bitcoin Core `range` field (default `0,999`)
+- [`--range`](#mnemonic-export-wallet-range) — Bitcoin Core `range` field (left empty: the imported file's own range, otherwise `0,999`)
 - [`--timestamp`](#mnemonic-export-wallet-timestamp) — Bitcoin Core `timestamp` field (default `0`; rescan from genesis)
 - [`--bitcoin-core-version`](#mnemonic-export-wallet-bitcoin-core-version) — `24` or `25` (default `25`)
 - [`--taproot-internal-key`](#mnemonic-export-wallet-taproot-internal-key) — `nums` or `@N` for tr-multi-a / tr-sortedmulti-a
@@ -222,6 +223,18 @@ BIP-32 account index. Default 0; range 0..2_147_483_647. Number
 widget; no `?` help-icon. Beside `--descriptor`, which holds its own keys
 and paths, an account other than 0 is refused, as is every `--slot`.
 
+## `--path-exact` {#mnemonic-export-wallet-path-exact}
+
+Checkbox. A path that begins with 44, 45, 48, 49, 84, 86, 87, 352 or
+270028 and has no hardening mark (`h` or `'`) on the purpose, coin type,
+account (for 270028 the seat), (for 48) script type or (for 352) the step
+after the account is refused (exit 2; under 45 only the purpose counts).
+Mostly a mark was lost when the path was copied. Tick the box only when you
+know that your wallet was made on the path exactly as written. Without the
+marks it is another wallet, one that no other wallet program shows by
+itself; so never tick it only to get past the message. The box is never
+saved.
+
 ## `--slot` {#mnemonic-export-wallet-slot}
 
 The repeating slot-input flag. Same grammar as
@@ -393,7 +406,10 @@ valid value to mean stdout.
 ## `--range` {#mnemonic-export-wallet-range}
 
 Bitcoin Core `range` field as a comma-separated `start,end` pair.
-Default `0,999`. Used only for `--format bitcoin-core` (other
+The box has no fixed default. Left empty, a wallet that came from a
+Bitcoin Core file (through `--from-import-json`) keeps the range of that
+file; any other wallet gets `0,999`. A value you type, or one saved with
+the form, is sent as it stands, also when it is `0,999`. Used only for `--format bitcoin-core` (other
 formats ignore this flag).
 
 The GUI renders this as a Range widget (a single text field

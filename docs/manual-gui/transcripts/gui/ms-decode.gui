@@ -1,5 +1,5 @@
 [ ms > decode ]
-  --language  dropdown[english,japanese,korean,spanish,chinese-simplified,chinese-traditional,french,italian,czech,portuguese]  -> english
+  --language  dropdown[(none),english,japanese,korean,spanish,chinese-simplified,chinese-traditional,french,italian,czech,portuguese]  -> <empty>
   --json      checkbox  -> [ ] off
   --in        path  -> <empty> [browse:open]
   --out       path(stdio)  -> <empty> [browse:save]

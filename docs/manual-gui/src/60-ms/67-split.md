@@ -132,6 +132,7 @@ is the chosen mode, because a `--hex` card carries no language.
 - [`italian`](#ms-split-language-italian)
 - [`czech`](#ms-split-language-czech)
 - [`portuguese`](#ms-split-language-portuguese)
+- [`(none)`](#ms-split-language-)
 
 ### `english` {#ms-split-language-english}
 
@@ -176,6 +177,10 @@ See [`ms encode --language czech`](#ms-encode-language-czech).
 
 See [`ms encode --language
 portuguese`](#ms-encode-language-portuguese).
+
+### `(none)` {#ms-split-language-}
+
+Sends no `--language`; the program then uses its default, `english`. A new form presets `english`.
 
 ## `--json` {#ms-split-json}
 

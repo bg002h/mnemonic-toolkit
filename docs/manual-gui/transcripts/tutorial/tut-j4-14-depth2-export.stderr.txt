@@ -1,1 +1,2 @@
+warning: [73c5da0a/84'/0'/4'] is the taproot internal key of this wallet and alone can spend, whatever the threshold. A new wallet that shall always need the threshold takes the key that nobody holds in its place: 50929b74c1a04954b78b4b6035e97a5e078a5a0f28ec96d547bfee9ace803ac0.
 note: stdout is watch-only — public keys only, cannot spend

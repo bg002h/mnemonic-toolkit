@@ -6,6 +6,5 @@
 # Template: bip84
 # md1: 1c01
 # wallet tie: 24ce9718
-# Language: english
 note: the card names wallet 24ce9718
 warning: stdout carries private key material (can spend) — encrypt it (e.g. '| age -e ...')

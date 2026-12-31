@@ -224,6 +224,7 @@ in `spanish`.
 - [`korean`](#mnemonic-derive-child-language-korean)
 - [`portuguese`](#mnemonic-derive-child-language-portuguese)
 - [`spanish`](#mnemonic-derive-child-language-spanish)
+- [`(none)`](#mnemonic-derive-child-language-)
 
 ### `english` {#mnemonic-derive-child-language-english}
 
@@ -265,6 +266,13 @@ See [`mnemonic bundle --language portuguese`](#mnemonic-bundle-language-portugue
 
 See [`mnemonic bundle --language spanish`](#mnemonic-bundle-language-spanish).
 
+### `(none)` {#mnemonic-derive-child-language-}
+
+The preset of a new form: no `--language` is sent, and the program uses
+its default, `english`, unless the input names a language itself. A form
+that an earlier version saved still holds `english`: set it to `(none)`
+once.
+
 ## `--passphrase` {#mnemonic-derive-child-passphrase}
 
 The BIP-39 PBKDF2 passphrase used when the master is supplied
@@ -294,7 +302,7 @@ saved.
 Number of sides on the emitted die. Number widget; range
 2..4_294_967_295 (2^32-1). **Required for `--application
 dice`** (per the toolkit's run-time validator); ignored for
-other applications.
+other applications. The box is grey unless `--application` is `dice`.
 
 Common values: 6 (cubic die), 10 (decahedral), 20 (icosahedral),
 100 (percentile).

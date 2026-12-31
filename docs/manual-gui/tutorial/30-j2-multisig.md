@@ -235,6 +235,8 @@ the per-device flow above.
 
 ![GUI form (screenshot)](../figures/tutorial/tut-j2-07-bundle-all-seeds-form.png)
 
+![The same form, scrolled down (screenshot)](../figures/tutorial/tut-j2-07-bundle-all-seeds-form2.png)
+
 ![Output pane after Run (screenshot)](../figures/tutorial/tut-j2-07-bundle-all-seeds-run.png)
 
 **Output (stdout):**

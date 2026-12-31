@@ -97,6 +97,7 @@ English). The GUI renders this as a Dropdown widget.
 - [`korean`](#mnemonic-verify-nonce-language-korean)
 - [`portuguese`](#mnemonic-verify-nonce-language-portuguese)
 - [`spanish`](#mnemonic-verify-nonce-language-spanish)
+- [`(none)`](#mnemonic-verify-nonce-language-)
 
 ### `english` {#mnemonic-verify-nonce-language-english}
 
@@ -137,6 +138,13 @@ BIP-39 wordlist.
 ### `spanish` {#mnemonic-verify-nonce-language-spanish}
 
 BIP-39 wordlist.
+
+### `(none)` {#mnemonic-verify-nonce-language-}
+
+The preset of a new form: no `--language` is sent, and the program uses
+its default, `english`, unless the input names a language itself. A form
+that an earlier version saved still holds `english`: set it to `(none)`
+once.
 
 ## `--no-explain` {#mnemonic-verify-nonce-no-explain}
 
