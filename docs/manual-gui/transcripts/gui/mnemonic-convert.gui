@@ -7,7 +7,7 @@
   --scheme                   dropdown[bip44,bip49,bip84,bip86,wsh-multi,wsh-sortedmulti,sh-wsh-multi,sh-wsh-sortedmulti,tr-multi-a,tr-sortedmulti-a]  -> <empty> [disabled]
   --path                     text  -> <empty> [disabled]
   --path-exact               checkbox  -> [ ] off
-  --language                 dropdown[english,simplifiedchinese,traditionalchinese,czech,french,italian,japanese,korean,portuguese,spanish]  -> english
+  --language                 dropdown[(none),english,simplifiedchinese,traditionalchinese,czech,french,italian,japanese,korean,portuguese,spanish]  -> <empty>
   --passphrase               text  (secret) -> <masked> [reveal] [load]
   --bip38-passphrase         text  (secret) -> <masked> [reveal] [load]
   --bip38-passphrase-stdin   checkbox  (secret) -> [ ] off [disabled]

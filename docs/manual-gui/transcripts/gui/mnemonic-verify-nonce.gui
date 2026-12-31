@@ -2,7 +2,7 @@
   --from              text  (required) -> <empty>
   --passphrase        text  (secret) -> <masked> [reveal] [load]
   --passphrase-stdin  checkbox  (secret) -> [ ] off [disabled]
-  --language          dropdown[english,simplifiedchinese,traditionalchinese,czech,french,italian,japanese,korean,portuguese,spanish]  -> english
+  --language          dropdown[(none),english,simplifiedchinese,traditionalchinese,czech,french,italian,japanese,korean,portuguese,spanish]  -> <empty>
   --psbt              text  -> <empty>
   --unsigned-psbt     text  -> <empty>
   --signed-tx         text  -> <empty>

@@ -15,6 +15,5 @@
 # md1: 5a70
 # wallet tie: 06eadf6a
 # Recovery: general policy, not k-of-n (the md1 policy decides which key sets can spend); keep all 11 signing keys, any hash preimages it names, and md1 (template card).
-# Language: english
 note: the 11 key cards name wallet 06eadf6a
 note: stdout is watch-only — public keys only, cannot spend

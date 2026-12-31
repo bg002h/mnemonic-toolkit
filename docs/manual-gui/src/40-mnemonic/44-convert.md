@@ -428,6 +428,7 @@ emitting `--to phrase` output. Same 10 values as
 - [`korean`](#mnemonic-convert-language-korean)
 - [`portuguese`](#mnemonic-convert-language-portuguese)
 - [`spanish`](#mnemonic-convert-language-spanish)
+- [`(none)`](#mnemonic-convert-language-)
 
 ### `english` {#mnemonic-convert-language-english}
 
@@ -468,6 +469,13 @@ See [`mnemonic bundle --language portuguese`](#mnemonic-bundle-language-portugue
 ### `spanish` {#mnemonic-convert-language-spanish}
 
 See [`mnemonic bundle --language spanish`](#mnemonic-bundle-language-spanish).
+
+### `(none)` {#mnemonic-convert-language-}
+
+The preset of a new form: no `--language` is sent, and the program uses
+its default, `english`, unless the input names a language itself. A form
+that an earlier version saved still holds `english`: set it to `(none)`
+once.
 
 ## `--passphrase` {#mnemonic-convert-passphrase}
 
@@ -533,6 +541,7 @@ Dropdown. Electrum seed-version selector for the
 versions are explicitly refused** (per
 `crates/mnemonic-toolkit/src/cmd/convert.rs:272-286`'s
 `parse_electrum_version_arg`).
+The box is grey unless the conversion makes an Electrum phrase.
 
 ### Outline {#mnemonic-convert-electrum-version-outline}
 
@@ -551,7 +560,8 @@ Electrum's "segwit" seed-version (P2WPKH derivation).
 
 Electrum-specific wordlist (distinct from `--language` which is
 BIP-39's set). Accepts `english` plus 4 non-English options. Used
-only with `--from electrum-phrase` or `--to electrum-phrase`.
+only with `--from electrum-phrase` or `--to electrum-phrase`; the box
+is grey where no conversion reads it.
 
 ## `--script-type` {#mnemonic-convert-script-type}
 

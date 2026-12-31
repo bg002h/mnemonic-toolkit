@@ -127,6 +127,7 @@ divergence](#ms-per-tab-reference) for the rationale.
 - [`italian`](#ms-encode-language-italian)
 - [`czech`](#ms-encode-language-czech)
 - [`portuguese`](#ms-encode-language-portuguese)
+- [`(none)`](#ms-encode-language-)
 
 ### `english` {#ms-encode-language-english}
 
@@ -176,6 +177,13 @@ BIP-39 Czech wordlist.
 ### `portuguese` {#ms-encode-language-portuguese}
 
 BIP-39 Portuguese wordlist.
+
+### `(none)` {#ms-encode-language-}
+
+The preset of a new form: no `--language` is sent, and the program uses
+its default, `english`, unless the input names a language itself. A form
+that an earlier version saved still holds `english`: set it to `(none)`
+once.
 
 ## `--no-engraving-card` {#ms-encode-no-engraving-card}
 

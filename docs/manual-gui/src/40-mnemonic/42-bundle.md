@@ -27,6 +27,9 @@ longer the load-bearing element of the on-screen security model.
 >
 > **Output:** the output pane masks this verb's stdout, every run, until you tick **reveal** (see [Masked output](#secret-output-masking)); **Clear result** drops it.
 
+On Linux the form also has a box that makes a whole single-key wallet in
+one step: see [Make the wallet](#one-click-wallet).
+
 ## Outline {#mnemonic-bundle-outline}
 
 - [`--group-size`](#mnemonic-bundle-group-size) — mstring display grouping width (default 0 = unbroken; `5` for engraving blocks)
@@ -311,6 +314,7 @@ naming convention applies (`simplifiedchinese` etc., no hyphen
 - [`korean`](#mnemonic-bundle-language-korean)
 - [`portuguese`](#mnemonic-bundle-language-portuguese)
 - [`spanish`](#mnemonic-bundle-language-spanish)
+- [`(none)`](#mnemonic-bundle-language-)
 
 ### `english` {#mnemonic-bundle-language-english}
 
@@ -357,6 +361,13 @@ BIP-39 Portuguese wordlist.
 ### `spanish` {#mnemonic-bundle-language-spanish}
 
 BIP-39 Spanish wordlist.
+
+### `(none)` {#mnemonic-bundle-language-}
+
+The preset of a new form: no `--language` is sent, and the program uses
+its default, `english`, unless the input names a language itself. A form
+that an earlier version saved still holds `english`: set it to `(none)`
+once.
 
 ## `--passphrase` {#mnemonic-bundle-passphrase}
 

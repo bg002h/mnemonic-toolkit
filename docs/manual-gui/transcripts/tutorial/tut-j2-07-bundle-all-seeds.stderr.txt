@@ -8,6 +8,5 @@
 # md1: c8c3
 # wallet tie: 7ce4e0f1
 # Recovery: any 2 of 3 signing keys + md1 (template card).
-# Language: english
 note: the 3 key cards name wallet 7ce4e0f1
 warning: stdout carries private key material (can spend) — encrypt it (e.g. '| age -e ...')

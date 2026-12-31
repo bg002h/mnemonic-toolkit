@@ -166,6 +166,7 @@ renders this as a Dropdown widget.
 - [`korean`](#mnemonic-addresses-language-korean)
 - [`portuguese`](#mnemonic-addresses-language-portuguese)
 - [`spanish`](#mnemonic-addresses-language-spanish)
+- [`(none)`](#mnemonic-addresses-language-)
 
 ### `english` {#mnemonic-addresses-language-english}
 
@@ -208,6 +209,13 @@ BIP-39 Portuguese wordlist.
 ### `spanish` {#mnemonic-addresses-language-spanish}
 
 BIP-39 Spanish wordlist.
+
+### `(none)` {#mnemonic-addresses-language-}
+
+The preset of a new form: no `--language` is sent, and the program uses
+its default, `english`, unless the input names a language itself. A form
+that an earlier version saved still holds `english`: set it to `(none)`
+once.
 
 ## `--json` {#mnemonic-addresses-json}
 

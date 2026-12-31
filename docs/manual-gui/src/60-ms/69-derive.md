@@ -162,6 +162,7 @@ Dropdown widget; 10 valid values, hyphenated Chinese tokens (see
 - [`italian`](#ms-derive-language-italian)
 - [`czech`](#ms-derive-language-czech)
 - [`portuguese`](#ms-derive-language-portuguese)
+- [`(none)`](#ms-derive-language-)
 
 ### `english` {#ms-derive-language-english}
 
@@ -206,6 +207,13 @@ See [`ms encode --language czech`](#ms-encode-language-czech).
 
 See [`ms encode --language
 portuguese`](#ms-encode-language-portuguese).
+
+### `(none)` {#ms-derive-language-}
+
+The preset of a new form: no `--language` is sent, and the program uses
+its default, `english`, unless the input names a language itself. A form
+that an earlier version saved still holds `english`: set it to `(none)`
+once.
 
 ## `--json` {#ms-derive-json}
 

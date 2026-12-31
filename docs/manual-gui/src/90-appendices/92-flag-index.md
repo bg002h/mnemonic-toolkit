@@ -84,6 +84,7 @@ syntax and refusal table at the matching per-flag section.
 [`--multisig-path-family`](#mnemonic-export-wallet-multisig-path-family) ·
 [`--network`](#mnemonic-export-wallet-network) ·
 [`--out`](#mnemonic-export-wallet-out) ·
+[`--path-exact`](#mnemonic-export-wallet-path-exact) ·
 [`--range`](#mnemonic-export-wallet-range) ·
 [`--slot`](#mnemonic-export-wallet-slot) ·
 [`--taproot-internal-key`](#mnemonic-export-wallet-taproot-internal-key) ·
