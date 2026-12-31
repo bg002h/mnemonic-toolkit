@@ -18,7 +18,7 @@ use assert_cmd::Command;
 use std::io::Write;
 
 mod common;
-use common::exit::IO;
+use common::exit::{IO, NO, REFUSED};
 use common::fixture_txids;
 
 /// `mt`, offline by default: no `bitcoin-cli` on the child's `PATH`, so a
@@ -59,7 +59,7 @@ struct Stub {
 
 fn stub(arms: &str) -> Stub {
     let script = format!(
-        "#!/bin/sh\nverb=\"\"; arg1=\"\"\nwhile read -r line; do\n  if [ -z \"$verb\" ]; then verb=\"$line\"\n  elif [ -z \"$arg1\" ]; then arg1=\"$line\"\n  fi\ndone\ncase \"$verb\" in\n  getblockcount) echo 963832 ;;\n{arms}\n  getindexinfo) echo '{{\"txindex\": {{\"synced\": true, \"best_block_height\": 963832}}}}' ;;\n  getblockchaininfo) echo '{{\"chain\": \"regtest\", \"mediantime\": 1700000000}}' ;;\n  getrawtransaction) exit 5 ;;\n  *) exit 1 ;;\nesac\n"
+        "#!/bin/sh\nverb=\"\"; arg1=\"\"\nwhile read -r line; do\n  if [ -z \"$verb\" ]; then verb=\"$line\"\n  elif [ -z \"$arg1\" ]; then arg1=\"$line\"\n  fi\ndone\ncase \"$verb\" in\n  getblockcount) echo 963832 ;;\n{arms}\n  getnetworkinfo) echo '{{\"version\": 320100}}' ;;\n  signrawtransactionwithkey) echo '{{\"hex\": \"'\"$arg1\"'\", \"complete\": true}}' ;;\n  getindexinfo) echo '{{\"txindex\": {{\"synced\": true, \"best_block_height\": 963832}}}}' ;;\n  getblockchaininfo) echo '{{\"chain\": \"regtest\", \"mediantime\": 1700000000}}' ;;\n  getrawtransaction) exit 5 ;;\n  *) exit 1 ;;\nesac\n"
     );
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("bitcoin-cli");
@@ -143,9 +143,9 @@ fn bh1119_mt_c1_null_gettxout_confirmed_parent_still_dead() {
         parents_answer(CONFIRMED)
     ));
     let (rc, o, e) = run("inspect", &s, &[]);
-    assert_eq!(rc, Some(0), "{e}");
+    assert_eq!(rc, Some(NO), "{e}");
     assert!(
-        o.contains("STATUS    DEAD — an input was spent by someone else"),
+        o.contains("STATUS    DEAD — an input was spent by another transaction"),
         "{o}"
     );
 }
@@ -176,20 +176,23 @@ fn bh1119_mt_c1_failed_gettxout_inspect_json_is_indeterminate() {
     assert_eq!(v["status"], "Indeterminate", "{o}");
 }
 
-/// C1, encode: a failed `gettxout` warns and PROCEEDS (T11: the no-node path),
-/// it does not refuse with "can never be broadcast".
+/// §6b's refusal of a node that gave no answer.
+const NOT_JUDGED: &str = "§6b, signatures not checked: the node gave no usable answer";
+
+/// C1, encode: a failed `gettxout` warns, and stops because nobody judged the
+/// signatures (§6b), not with "can never be broadcast".
 #[test]
-fn bh1119_mt_c1_failed_gettxout_encode_warns_and_proceeds() {
+fn bh1119_mt_c1_failed_gettxout_encode_warns_and_stops() {
     let s = stub(&format!(
         "  gettxout) exit 1 ;;\n{}",
         parents_answer(CONFIRMED)
     ));
     let (rc, o, e) = run("encode", &s, &[]);
-    // The named stub failed a call: IO (32, exit-code spec R9), and the
-    // strings are still written; not a refusal.
-    assert_eq!(rc, Some(IO), "encode refused on a failed gettxout:\n{e}");
-    assert!(!e.contains("REFUSED"), "{e}");
-    assert!(!o.trim().is_empty(), "no strings produced");
+    // The named stub failed a call (32, exit-code spec R9), so nobody judged the
+    // signatures (8, §6b).
+    assert_eq!(rc, Some(IO | REFUSED), "{e}");
+    assert!(e.contains(NOT_JUDGED), "{e}");
+    assert!(o.is_empty(), "strings made");
     assert!(
         e.contains(ENCODE_UNANSWERED_HEADLINE),
         "warning missing:\n{e}"
@@ -247,18 +250,22 @@ fn bh1119_mt_c1_unreadable_own_tx_reply_is_not_dead() {
     assert_unanswered_inspect(&o, "an unreadable own-transaction reply");
 }
 
-/// C1, encode: same as above; encode warns and proceeds rather than telling
+/// C1, encode: same as above; encode stops for want of an answer rather than telling
 /// the operator a possibly-confirmed payment "can never be broadcast".
 #[test]
-fn bh1119_mt_c1_unreadable_own_tx_reply_encode_warns_and_proceeds() {
+fn bh1119_mt_c1_unreadable_own_tx_reply_encode_warns_and_stops() {
     let s = stub(&format!(
         "  gettxout) exit 0 ;;\n{}",
         own_and_parents_answer("not json", CONFIRMED)
     ));
     let (rc, o, e) = run("encode", &s, &[]);
-    assert_eq!(rc, Some(IO), "encode refused:\n{e}");
-    assert!(!e.contains("can never be broadcast"), "{e}");
-    assert!(!o.trim().is_empty(), "no strings produced");
+    assert_eq!(rc, Some(IO | REFUSED), "{e}");
+    assert!(e.contains(NOT_JUDGED), "{e}");
+    assert!(
+        !e.contains("this transaction can never be broadcast"),
+        "{e}"
+    );
+    assert!(o.is_empty(), "strings made");
     assert!(
         e.contains(ENCODE_UNANSWERED_HEADLINE),
         "warning missing:\n{e}"
@@ -336,7 +343,7 @@ fn bh1119_mt_i13_compact_confirmed_is_dead() {
         parents_answer(r#"{"txid":"00","confirmations":6}"#)
     ));
     let (rc, o, e) = run("inspect", &s, &[]);
-    assert_eq!(rc, Some(0), "{e}");
+    assert_eq!(rc, Some(NO), "{e}");
     assert!(o.contains("STATUS    DEAD"), "got:\n{o}");
 }
 
@@ -385,6 +392,137 @@ fn bh1119_mt_i14_chainless_reply_is_named_as_such() {
         o.contains("OUT       1 output(s)   (addresses shown as MAINNET — the node did not say which chain it is on)\n"),
         "got:\n{o}"
     );
+}
+
+// ---- mt-pending-says-not-confirmed -------------------------------------------
+
+/// mt-pending-says-not-confirmed: a node with no record of the parent has not
+/// said it is unconfirmed. Both a parent not found and one in the mempool read
+/// as what the node knows, on `inspect` and on `encode`'s report.
+#[test]
+fn mt_pending_says_not_confirmed_states_only_what_the_node_knows() {
+    const ROW: &str = "STATUS    PENDING — this node knows no confirmed parent for an input.\n          If the node is still syncing, wait and run mt again\n";
+    let mempool = format!(
+        "  gettxout) exit 0 ;;\n{}",
+        parents_answer(r#"{"txid": "00", "confirmations": 0}"#)
+    );
+    for arms in ["  gettxout) exit 0 ;;", mempool.as_str()] {
+        let s = stub(arms);
+        for verb in ["inspect", "encode"] {
+            let (rc, o, e) = run(verb, &s, &[]);
+            assert_eq!(rc, Some(0), "{verb}: {e}");
+            let report = if verb == "inspect" { o } else { e };
+            assert!(report.contains(ROW), "{verb}:\n{report}");
+            assert!(
+                !report.contains("a parent has not confirmed"),
+                "{verb}:\n{report}"
+            );
+        }
+    }
+}
+
+// ---- mt-json-no-network: --json names the chain ------------------------------
+
+/// Every `--json` document: `inspect` over the transaction, then `inspect` and
+/// `decode` over its strings, each given `args`.
+fn json_documents(s: Option<&Stub>) -> Vec<serde_json::Value> {
+    let node_args = |c: &mut Command| match s {
+        Some(s) => {
+            c.arg("--bitcoin-cli").arg(&s.path);
+        }
+        None => {
+            c.arg("--offline");
+        }
+    };
+    let raw = file_with(base()["raw_hex"].as_str().unwrap());
+    let mut enc = mt();
+    enc.args(["encode", "--quiet"]);
+    node_args(&mut enc);
+    let enc = enc.arg("--in").arg(raw.path()).output().unwrap();
+    let strings = file_with(&String::from_utf8(enc.stdout).unwrap());
+
+    [
+        ("inspect", raw.path()),
+        ("inspect", strings.path()),
+        ("decode", strings.path()),
+    ]
+    .iter()
+    .map(|(verb, path)| {
+        let mut c = mt();
+        c.args([*verb, "--json"]);
+        node_args(&mut c);
+        let out = c.arg("--in").arg(path).output().unwrap();
+        // `decode` writes its document to stderr, the hex to stdout.
+        let doc = if *verb == "decode" {
+            out.stderr
+        } else {
+            out.stdout
+        };
+        serde_json::from_slice(&doc)
+            .unwrap_or_else(|e| panic!("{verb}: {e}: {}", String::from_utf8_lossy(&doc)))
+    })
+    .collect()
+}
+
+fn out_row_warnings(doc: &serde_json::Value) -> Vec<String> {
+    doc["warnings"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|w| w.as_str().unwrap().to_string())
+        .filter(|w| w.starts_with("OUT "))
+        .collect()
+}
+
+/// mt-json-no-network: the chain the node named, in the text report's words,
+/// and no warning entry for it.
+#[test]
+fn mt_json_no_network_names_the_chain_the_node_named() {
+    for (chain, word) in [
+        ("main", "MAINNET"),
+        ("test", "testnet"),
+        ("testnet4", "testnet4"),
+        ("signet", "signet"),
+        ("regtest", "regtest"),
+    ] {
+        let s = stub(&format!(
+            "  getblockchaininfo) echo '{{\"chain\":\"{chain}\",\"mediantime\":1700000000}}' ;;\n  gettxout) exit 0 ;;"
+        ));
+        for doc in json_documents(Some(&s)) {
+            assert_eq!(doc["network"], serde_json::json!(word), "{chain}");
+            assert_eq!(out_row_warnings(&doc), Vec::<String>::new(), "{chain}");
+        }
+    }
+}
+
+/// mt-json-no-network: with no chain named, `network` is null and one warning
+/// entry is the OUT row, the last one.
+#[test]
+fn mt_json_no_network_null_warns_with_the_out_row() {
+    let unknown = stub(
+        "  getblockchaininfo) echo '{\"chain\":\"futurenet\",\"mediantime\":1700000000}' ;;\n  gettxout) exit 0 ;;",
+    );
+    for (s, row) in [
+        (
+            None,
+            "OUT       1 output(s)   (addresses shown as MAINNET — no node to ask)",
+        ),
+        (
+            Some(&unknown),
+            "OUT       1 output(s)   (addresses shown as MAINNET — the node named a chain mt does not know)",
+        ),
+    ] {
+        for doc in json_documents(s) {
+            assert!(doc.as_object().unwrap().contains_key("network"), "{doc}");
+            assert!(doc["network"].is_null(), "{doc}");
+            assert_eq!(out_row_warnings(&doc), [row], "{doc}");
+            assert_eq!(
+                doc["warnings"].as_array().unwrap().last().unwrap(),
+                row,
+                "{doc}"
+            );
+        }
+    }
 }
 
 // ---- I15: the value parsed as a JSON number, exactly ------------------------
@@ -459,7 +597,7 @@ fn bh1119_mt_i15_json_null_reply_is_null() {
         parents_answer(CONFIRMED)
     ));
     let (rc, o, e) = run("inspect", &s, &[]);
-    assert_eq!(rc, Some(0), "{e}");
+    assert_eq!(rc, Some(NO), "{e}");
     assert!(o.contains("STATUS    DEAD"), "{o}");
 }
 
@@ -490,9 +628,9 @@ fn bh1119_mt_c1_dead_input_outranks_unanswered_input() {
         parents_answer(CONFIRMED)
     ));
     let (rc, o, e) = run("inspect", &s, &[]);
-    assert_eq!(rc, Some(IO), "{e}");
+    assert_eq!(rc, Some(NO + IO), "{e}");
     assert!(
-        o.contains("STATUS    DEAD — an input was spent by someone else"),
+        o.contains("STATUS    DEAD — an input was spent by another transaction"),
         "{o}"
     );
 }
@@ -855,12 +993,14 @@ fn an_unanswered_own_recheck_is_not_dead() {
             &own[..16]
         ));
         let (rc, o, e) = run(verb, &s, &[]);
-        assert_eq!(rc, Some(IO), "{verb}: {e}");
-        assert!(!e.contains("REFUSED"), "{verb}: {e}");
         if verb == "encode" {
-            assert!(!o.trim().is_empty(), "no strings produced");
+            assert_eq!(rc, Some(IO | REFUSED), "{verb}: {e}");
+            assert!(e.contains(NOT_JUDGED), "{e}");
+            assert!(o.is_empty(), "strings made");
             assert!(e.contains(ENCODE_UNANSWERED_HEADLINE), "{e}");
         } else {
+            assert_eq!(rc, Some(IO), "{verb}: {e}");
+            assert!(!e.contains("REFUSED"), "{verb}: {e}");
             assert_unanswered_inspect(&o, "an unanswered own recheck");
         }
     }

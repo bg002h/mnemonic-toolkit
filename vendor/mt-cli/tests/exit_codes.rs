@@ -291,8 +291,8 @@ fn helper(body: &str) -> (tempfile::TempDir, String) {
 }
 
 /// Run `decode`, `inspect` and `encode` against a named `--bitcoin-cli` that
-/// fails, and assert each exits 32, still prints its output (R9: the run keeps
-/// its report and strings), and names the helper on ONE stderr line (review
+/// fails, and assert the two readers exit 32 and still print their output (R9: the
+/// run keeps its report), `encode` exits 40 and makes no strings, and each names the helper on ONE stderr line (review
 /// M3): `mt: --bitcoin-cli <path>: <reason>`.
 fn assert_named_helper_fails(cli: &str, reason: &str, why: &str) {
     let set = strings("even").join("\n");
@@ -306,10 +306,14 @@ fn assert_named_helper_fails(cli: &str, reason: &str, why: &str) {
     ] {
         let verb = argv[0];
         let (code, out, err) = run(argv, if verb == "encode" { "" } else { &set });
-        assert_eq!(code, Some(IO), "{why}, {verb}: {err}");
-        assert!(!out.is_empty(), "{why}: {verb} lost its output");
         if verb == "encode" {
-            assert!(out.starts_with("mt1"), "{why}: encode lost its strings");
+            // Nobody judged the signatures: no strings (§6b).
+            assert_eq!(code, Some(IO | REFUSED), "{why}, {verb}: {err}");
+            assert!(out.is_empty(), "{why}: encode made strings");
+            assert!(err.contains("§6b, signatures not checked: "), "{err}");
+        } else {
+            assert_eq!(code, Some(IO), "{why}, {verb}: {err}");
+            assert!(!out.is_empty(), "{why}: {verb} lost its output");
         }
         // A long TMPDIR can make the helper's own path look like a bearer:
         // 37 letters and digits, counted here and not by mt.
@@ -416,17 +420,22 @@ fn the_default_bitcoin_cli_on_path_that_fails_is_a_warning() {
     }
 }
 
-/// Review M2: `verify` never asks a node, so a named `--bitcoin-cli` there is
-/// a command-line error (64), like `--transaction` on `decode`.
+/// `verify` asks a node about the signatures, so a named `--bitcoin-cli` that does
+/// not run adds 32 there too; the report still prints, with its OK line.
 #[test]
-fn verify_refuses_a_named_bitcoin_cli() {
+fn verify_with_a_named_bitcoin_cli_that_fails_adds_32() {
     let set = strings("even").join("\n");
-    let s = common::node_stub("", &[]);
-    for cli in ["/nonexistent/bitcoin-cli", s.path().to_str().unwrap()] {
-        let (code, out, err) = run(&["verify", "--bitcoin-cli", cli], &set);
-        assert_eq!(code, Some(USAGE), "{cli}: {err}");
-        assert!(out.is_empty());
-    }
+    let (code, out, err) = run(
+        &["verify", "--bitcoin-cli", "/nonexistent/bitcoin-cli"],
+        &set,
+    );
+    assert_eq!(code, Some(IO), "{err}");
+    assert!(out.is_empty());
+    assert!(err.contains("mt verify: OK"), "{err}");
+    assert!(
+        err.contains("  signatures not checked: no bitcoind reachable.\n"),
+        "{err}"
+    );
     let (code, _, err) = run(&["verify"], &set);
     assert_eq!(code, Some(OK), "{err}");
 }
@@ -437,28 +446,29 @@ fn each_verb_help_states_its_bits() {
     for (verb, line) in [
         (
             "encode",
-            "Exit status: 0, 64 or 101, or the sum of: 1 the node proves an input spent or \
-             contradicts a value; 2 the input is invalid; 8 refused; 32 a file, device or \
+            "Exit status: 0, 64 or 101, or the sum of: 1 the node proves an input spent, \
+             contradicts a value or does not accept the signatures; 2 the input is invalid; 8 refused; 32 a file, device or \
              helper failed.",
         ),
         (
             "decode",
-            "Exit status: 0, 64 or 101, or the sum of: 2 the input is invalid; 8 refused; \
-             16 a correction was applied or a damaged copy needs re-cutting; 32 a file, \
-             device or helper failed.",
+            "Exit status: 0, 64 or 101, or the sum of: 1 the node proves an input spent; \
+             2 the input is invalid; 8 refused; 16 a correction was applied or a damaged \
+             copy needs re-cutting; 32 a file, device or helper failed.",
         ),
         (
             "verify",
             "Exit status: 0, 64 or 101, or the sum of: 1 --transaction names another \
-             transaction, or the same one with other signing data; 2 the input is invalid, \
-             or the transaction given is not signed; 8 refused; 16 a correction was applied \
-             or a damaged copy needs re-cutting; 32 a file or device failed.",
+             transaction, or the same one with other signing data, or the node does \
+             not accept the signatures; 2 the input is invalid, or the transaction given is \
+             not signed; 8 refused; 16 a correction was applied or a damaged copy needs \
+             re-cutting; 32 a file, device or helper failed.",
         ),
         (
             "inspect",
-            "Exit status: 0, 64 or 101, or the sum of: 2 the input is invalid; 8 refused; \
-             16 a correction was applied or a damaged copy needs re-cutting; 32 a file, \
-             device or helper failed.",
+            "Exit status: 0, 64 or 101, or the sum of: 1 the node proves an input spent; \
+             2 the input is invalid; 8 refused; 16 a correction was applied or a damaged \
+             copy needs re-cutting; 32 a file, device or helper failed.",
         ),
         (
             "repair",
@@ -611,8 +621,11 @@ fn a_mismatch_on_a_corrected_set_is_no_plus_repaired() {
 /// that it ran. Shell builtins only: the child's `PATH` is the stub's dir.
 fn recording_helper(marker: &std::path::Path) -> (tempfile::TempDir, String) {
     helper(&format!(
-        "#!/bin/sh\n: > '{}'\nverb=\"\"\nwhile read -r l; do [ -z \"$verb\" ] && verb=\"$l\"; done\n\
-         case \"$verb\" in getblockcount) echo 963832 ;; *) exit 1 ;; esac\n",
+        "#!/bin/sh\n: > '{}'\nread -r verb\nread -r arg\nwhile read -r _; do :; done\n\
+         case \"$verb\" in getblockcount) echo 963832 ;;\n\
+         getnetworkinfo) echo '{{\"version\": 320100}}' ;;\n\
+         signrawtransactionwithkey) echo '{{\"hex\": \"'\"$arg\"'\", \"complete\": true}}' ;;\n\
+         *) exit 1 ;; esac\n",
         marker.display()
     ))
 }
@@ -640,8 +653,10 @@ fn offline_never_runs_a_bitcoin_cli_on_path() {
         let path = d.path().to_str().unwrap();
 
         // Control: without --offline the stub on PATH IS asked.
+        // It says nothing of the coins, so `encode` stops (§6b).
         let (code, _, err) = run_with_path(path, argv, stdin);
-        assert_eq!(code, Some(OK), "mt {argv:?}: {err}");
+        let ends = if verb == "encode" { REFUSED } else { OK };
+        assert_eq!(code, Some(ends), "mt {argv:?}: {err}");
         assert!(
             marker.exists(),
             "mt {argv:?}: the control never ran the stub"
@@ -700,18 +715,23 @@ fn offline_with_a_named_bitcoin_cli_is_usage() {
     }
 }
 
-/// `verify` never asks a node, so `--offline` there is a flag accepted and
-/// ignored: usage (64), the same as `verify --bitcoin-cli`.
+/// `verify --offline` runs no `bitcoin-cli` and says so; with a named one it is a
+/// command-line error (64), as on the other verbs.
 #[test]
-fn verify_refuses_offline() {
+fn verify_takes_offline() {
     let set = strings("even").join("\n");
     let (code, out, err) = run(&["verify", "--offline"], &set);
-    assert_eq!(code, Some(USAGE), "{err}");
+    assert_eq!(code, Some(OK), "{err}");
     assert!(out.is_empty());
     assert!(
-        err.contains("--offline has no meaning for `verify`"),
+        err.contains("  signatures not checked: --offline was given.\n"),
         "{err}"
     );
+    let (code, _, err) = run(
+        &["verify", "--offline", "--bitcoin-cli", "bitcoin-cli"],
+        &set,
+    );
+    assert_eq!(code, Some(USAGE), "{err}");
 }
 
 // ── 16: a damaged copy discarded (ruling 2026-11-26, §2b item 2) ────────────
@@ -784,5 +804,26 @@ fn a_clean_duplicate_stays_ok() {
     for verb in ["decode", "verify", "inspect", "repair"] {
         let (code, _, err) = run(&[verb], &set);
         assert_eq!(code, Some(OK), "{verb}: {err}");
+    }
+}
+
+/// A plate whose coin another transaction spent is 1, and a correction is 16: the
+/// report and the hex are printed all the same.
+#[test]
+fn a_dead_plate_that_was_corrected_is_17() {
+    let v = serde_json::json!({ "raw_hex": vector("even", "raw_hex") });
+    let (own, parents) = common::fixture_txids(&v);
+    let conf: Vec<(&str, u32)> = parents.iter().map(|p| (&p[..16], 6u32)).collect();
+    assert!(!conf.iter().any(|(t, _)| own.starts_with(t)));
+    let stub = common::node_stub("", &conf);
+    let cli = stub.path().to_str().unwrap();
+    for verb in ["decode", "inspect"] {
+        let (code, out, err) = run(&[verb, "--bitcoin-cli", cli], &one_error_set());
+        assert_eq!(code, Some(NO + REPAIRED), "{verb}: {err}");
+        if verb == "decode" {
+            assert_eq!(out.trim(), v["raw_hex"].as_str().unwrap(), "{err}");
+        } else {
+            assert!(out.contains("STATUS    DEAD"), "{out}");
+        }
     }
 }

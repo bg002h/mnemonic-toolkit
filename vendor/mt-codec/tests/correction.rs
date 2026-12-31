@@ -78,7 +78,7 @@ fn corrects_one_through_four_symbols() {
 
 /// Beyond budget, it must NOT silently accept. A decoder that quietly returns
 /// mangled bytes is worse than one that refuses, because the content id is the
-/// only thing left and it is blind to the witness region.
+/// only thing left, and an incomplete set has not even that.
 #[test]
 fn refuses_beyond_the_budget() {
     let c = corpus();

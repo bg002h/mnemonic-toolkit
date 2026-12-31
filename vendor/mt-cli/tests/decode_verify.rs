@@ -357,10 +357,135 @@ fn verify_transaction_matches_and_rejects() {
     );
 }
 
-/// The txid does not cover the witness. A set whose transaction has the txid of the file given
-/// but other signatures is refused: string 5 replaced by another valid string (exit 1), and 5
-/// wrong characters in it, which correct to that same string (exit 17). The true set still
-/// matches (exit 0).
+/// mt-raw-hex-parse-blames-strings: raw hex cut short, given to `encode` or `inspect`, is
+/// refused as that input's fault. No strings exist, so none are spoken of.
+#[test]
+fn mt_raw_hex_parse_blames_strings_encode_and_inspect_name_the_input() {
+    let raw = raw_of("even");
+    let cut = tmp_with(&raw[..raw.len() - 2]);
+    for verb in ["encode", "inspect"] {
+        let out = mt().args([verb, "--in"]).arg(cut.path()).output().unwrap();
+        assert_eq!(out.status.code(), Some(INVALID), "{verb}");
+        assert!(out.stdout.is_empty(), "{verb}");
+        let err = String::from_utf8(out.stderr).unwrap();
+        let flat = err.split_whitespace().collect::<Vec<_>>().join(" ");
+        assert!(!flat.contains("reassembled"), "{verb}: {err}");
+        assert!(!flat.contains("chunk"), "{verb}: {err}");
+        assert!(
+            flat.contains("the supplied transaction does not parse")
+                && flat.contains("It may be cut short."),
+            "{verb}: {err}"
+        );
+    }
+}
+
+/// mt-verify-transaction-remedy-names-in: a `--transaction` file mt cannot read is not to be
+/// passed with `--in`, which is the flag of the strings. Three refusals name the flag: odd hex,
+/// a hex-encoded PSBT and a damaged base64 PSBT.
+#[test]
+fn mt_verify_transaction_remedy_names_in_names_transaction_instead() {
+    let f = tmp_with(&strings_of("even").join("\n"));
+    let raw = raw_of("even");
+    let odd = raw[..raw.len() - 1].to_string();
+    for given in [odd, "70736274ff0100".to_string(), "cHNidP8BAA!".to_string()] {
+        let t = tmp_with(&given);
+        let out = mt()
+            .args(["verify", "--in"])
+            .arg(f.path())
+            .arg("--transaction")
+            .arg(t.path())
+            .output()
+            .unwrap();
+        assert_eq!(out.status.code(), Some(INVALID));
+        let err = String::from_utf8(out.stderr).unwrap();
+        let flat = err.split_whitespace().collect::<Vec<_>>().join(" ");
+        assert!(flat.contains("with --transaction"), "{given}: {err}");
+        assert!(!flat.contains("--in"), "{given}: {err}");
+    }
+}
+
+/// mt-psbt-v2-remedy: a BIP-370 PSBT re-exported as it was is refused again, so the remedy
+/// names the version. A damaged version 0 PSBT keeps its remedy.
+#[test]
+fn mt_psbt_v2_remedy_says_to_export_version_0() {
+    use std::io::Write as _;
+    // BIP-370 globals: tx version 2, no inputs, no outputs, PSBT version 2.
+    let v2: &[u8] = b"psbt\xff\x01\x02\x04\x02\x00\x00\x00\x01\x04\x01\x00\x01\x05\x01\x00\x01\xfb\x04\x02\x00\x00\x00\x00";
+    // The magic and nothing after it.
+    let damaged: &[u8] = b"psbt\xff";
+    for (bytes, remedy) in [
+        (
+            v2,
+            "mt reads PSBT version 0. Export the PSBT as version 0, or pass the signed \
+             transaction as raw hex.",
+        ),
+        (damaged, "Re-export it from the wallet that built it."),
+    ] {
+        let mut f = tempfile::NamedTempFile::new().unwrap();
+        f.write_all(bytes).unwrap();
+        f.flush().unwrap();
+        let out = mt()
+            .args(["encode", "--in"])
+            .arg(f.path())
+            .output()
+            .unwrap();
+        assert_eq!(out.status.code(), Some(INVALID));
+        let err = String::from_utf8(out.stderr).unwrap();
+        let flat = err.split_whitespace().collect::<Vec<_>>().join(" ");
+        assert!(flat.contains("does not parse"), "{err}");
+        assert!(flat.contains(remedy), "{err}");
+    }
+}
+
+/// A `--transaction` input that is not a whole transaction (cut short, or a transaction ID) is
+/// a fault of that input. The strings are good, so the refusal must not blame the plates.
+#[test]
+fn verify_transaction_that_does_not_parse_does_not_blame_the_plates() {
+    let f = tmp_with(&strings_of("even").join("\n"));
+    let raw = raw_of("even");
+    let cut = raw[..raw.len() - 2].to_string();
+    let txid = "aa8dd59598806330cea898bfad8da376ee13efefe988e5318d1c68b07ba231c6".to_string();
+    for given in [cut, txid] {
+        let t = tmp_with(&given);
+        let out = mt()
+            .args(["verify", "--in"])
+            .arg(f.path())
+            .arg("--transaction")
+            .arg(t.path())
+            .output()
+            .unwrap();
+        assert_eq!(out.status.code(), Some(INVALID));
+        let err = String::from_utf8(out.stderr).unwrap();
+        let flat = err.split_whitespace().collect::<Vec<_>>().join(" ");
+        assert!(!flat.contains("two different engravings"), "got: {err}");
+        assert!(
+            flat.contains("This says nothing against the strings."),
+            "got: {err}"
+        );
+    }
+}
+
+/// The transaction of `set` with another byte in the first signature: what a second
+/// signing of the same payment looks like to `mt`.
+fn another_signing(set: &[&str]) -> bitcoin::Transaction {
+    let out = mt()
+        .args(["decode", "--offline"])
+        .write_stdin(set.join("\n"))
+        .output()
+        .unwrap();
+    let hex = String::from_utf8(out.stdout).unwrap();
+    let mut tx: bitcoin::Transaction =
+        bitcoin::consensus::encode::deserialize_hex(hex.trim()).unwrap();
+    let mut items = tx.input[0].witness.to_vec();
+    items[0][10] ^= 1;
+    tx.input[0].witness = bitcoin::Witness::from_slice(&items);
+    tx
+}
+
+/// A set of another signing has another set number, and `--transaction` refuses it by
+/// the signing data (exit 1). One string replaced by another whole string (exit 2), or 5
+/// wrong characters that correct to such a string (exit 18), is refused by the set number
+/// before the file is compared. The true set still matches (exit 0).
 #[test]
 fn verify_transaction_refuses_other_signatures_under_the_same_txid() {
     let rows = std::fs::read_to_string(concat!(
@@ -393,19 +518,28 @@ fn verify_transaction_refuses_other_signatures_under_the_same_txid() {
         s[4] = five.to_string();
         s
     };
+    let refs: Vec<&str> = set.iter().map(String::as_str).collect();
+    let other = another_signing(&refs);
+    let other = mt_codec::encode(
+        &bitcoin::consensus::serialize(&other),
+        &other.compute_wtxid().to_string(),
+    )
+    .unwrap();
+    assert_ne!(other[0][4..8], set[0][4..8], "another set number");
     for (strings, code) in [
         (set.clone(), 0),
+        (other, 1),
         (
             with(
-                "mt1p9h8jqq9qqyggpmqmhcwhuupdvnrc82rncv0zdlhp0jsdwgu52jd7vmxsve9x3w5uleqyssuvddxveqz04vy",
+                "mt1p64chqq9qqyggpmqmhcwhuupdvnrc82rncv0zdlhp0jsdwgu52jd7vmxsve9x3w5uleqyss872ftnc07uq8t",
             ),
-            1,
+            2,
         ),
         (
             with(
-                "mt1p9h8jqq9qqyggpzqmhcwhuupdvnrc82rncvzzdlhpgjsdwgu52jd7vmxsve9x3w5ujeqyssuvddxveqz04vy",
+                "mt1p64chqq9qqyggpzqmhcwhuupdvnrc82rncvzzdlhpgjsdwgu52jd7vmxsve9x3w5ujeqyss872ftnc07uq8t",
             ),
-            17,
+            18,
         ),
     ] {
         let f = tmp_with(&strings.join("\n"));
@@ -418,7 +552,7 @@ fn verify_transaction_refuses_other_signatures_under_the_same_txid() {
             .unwrap();
         let err = String::from_utf8(out.stderr).unwrap();
         assert_eq!(out.status.code(), Some(code), "{err}");
-        assert_eq!(err.contains(same), code != 0, "{err}");
+        assert_eq!(err.contains(same), code == 1, "{err}");
         assert_eq!(
             err.contains("matches, on the full txid"),
             code == 0,
@@ -445,17 +579,7 @@ fn verify_transaction_refuses_other_signatures_in_a_psbt() {
         .unwrap()
         .split(',')
         .collect();
-    let mut other = set.clone();
-    other[4] =
-        "mt1p9h8jqq9qqyggpmqmhcwhuupdvnrc82rncv0zdlhp0jsdwgu52jd7vmxsve9x3w5uleqyssuvddxveqz04vy";
-    let out = mt()
-        .args(["decode", "--offline"])
-        .write_stdin(other.join("\n"))
-        .output()
-        .unwrap();
-    let hex = String::from_utf8(out.stdout).unwrap();
-    let mut tx: bitcoin::Transaction =
-        bitcoin::consensus::encode::deserialize_hex(hex.trim()).unwrap();
+    let mut tx = another_signing(&set);
     let witnesses: Vec<_> = tx
         .input
         .iter_mut()
@@ -551,11 +675,15 @@ fn der(n: u8) -> Vec<u8> {
 
 /// `mt encode` over `engraved`, then `mt verify --transaction` over `given`: the exit
 /// code, and stderr with its line breaks taken out. `damage` puts one wrong character
-/// in the first string.
+/// in the first string. The keys and scripts are made up, so a node says that all is
+/// well with what is engraved (§8.6 c).
 fn verify_against(engraved: &str, given: &str, damage: bool) -> (Option<i32>, String) {
     let f = tmp_with(engraved);
+    let node = common::node_stub("", &[]);
     let out = mt()
-        .args(["encode", "--offline", "--in"])
+        .args(["encode", "--bitcoin-cli"])
+        .arg(node.path())
+        .arg("--in")
         .arg(f.path())
         .output()
         .unwrap();
@@ -688,8 +816,6 @@ fn verify_transaction_names_the_input_whose_witness_differs() {
     ]
     .concat();
     let branch = |b: Vec<u8>| (vec![], vec![der(0x21), b, script.clone()]);
-    let multi = [&[0x52][..], &push(&public), &push(&public), &[0x52, 0xae]].concat();
-    let two_of_two = |b: Vec<u8>| (vec![], vec![vec![], der(0x21), b, multi.clone()]);
     let leaf = [push(&[0x44; 32]), vec![0xac]].concat();
     let tap = |first: u8| {
         let control = [&[first][..], &[0x55; 32]].concat();
@@ -728,12 +854,6 @@ fn verify_transaction_names_the_input_whose_witness_differs() {
             "input 0",
         ),
         (
-            "one signature of two",
-            vec![two_of_two(der(0x31))],
-            vec![two_of_two(vec![])],
-            "input 0",
-        ),
-        (
             "taproot, another control block",
             vec![tap(0xc0)],
             vec![tap(0xc1)],
@@ -758,8 +878,8 @@ fn verify_transaction_names_the_input_whose_witness_differs() {
     }
 }
 
-/// §1.1: `verify` never asks a node, so it runs on an air-gapped machine. Forcing
-/// the offline path must change nothing.
+/// §1.1: `verify` judges the strings without a node, so it runs on an air-gapped
+/// machine. `--offline` changes only the reason why the signatures were not checked.
 #[test]
 fn verify_never_needs_a_node() {
     let f = tmp_with(&strings_of("even").join("\n"));
@@ -771,17 +891,18 @@ fn verify_never_needs_a_node() {
     let without = mt()
         .args(["verify", "--in"])
         .arg(f.path())
-        .env("PATH", "/nonexistent")
+        .arg("--offline")
         .output()
         .unwrap();
     assert_eq!(
-        with.status.success(),
-        without.status.success(),
-        "verify behaved differently with no bitcoin-cli on PATH"
+        (with.status.code(), without.status.code()),
+        (Some(0), Some(0))
     );
+    let said = |o: &std::process::Output| String::from_utf8(o.stderr.clone()).unwrap();
     assert_eq!(
-        with.stderr, without.stderr,
-        "verify's output depended on a node"
+        said(&with).replace("no bitcoind reachable", "--offline was given"),
+        said(&without),
+        "verify's verdict on the strings depended on a node"
     );
 }
 
@@ -801,6 +922,128 @@ fn damage(s: &str, positions: &[usize]) -> String {
 /// and whether it says so: the point of cutting a second plate is that the
 /// better one gets used, and "first one wins" would report the margin of
 /// whichever the operator happened to type first.
+/// mt-verify-transaction-given-strings: `--transaction` given mt's own output
+/// says which flag takes what, and each way out it prints works.
+#[test]
+fn mt_verify_transaction_given_strings() {
+    let strings = strings_of("even").join("\n") + "\n";
+    let set = tmp_with(&strings);
+    let signed = tmp_with(&raw_of("even"));
+    let record = {
+        let out = mt()
+            .args(["encode", "--qr", "--offline"])
+            .write_stdin(raw_of("even"))
+            .output()
+            .unwrap();
+        String::from_utf8(out.stdout).unwrap()
+    };
+    assert!(record.starts_with("tx:"), "{record}");
+
+    for (given, first, last) in [
+        (
+            strings.as_str(),
+            "These are mt1 strings, not a transaction.",
+            "Give the strings with --in, and the signed transaction with --transaction.",
+        ),
+        (
+            record.as_str(),
+            "This is a tx: record, not a transaction.",
+            "Give the signed transaction with --transaction.",
+        ),
+    ] {
+        let file = tmp_with(given);
+        let by_path = mt()
+            .args(["verify", "--in"])
+            .arg(set.path())
+            .arg("--transaction")
+            .arg(file.path())
+            .output()
+            .unwrap();
+        let by_stdin = mt()
+            .args(["verify", "--transaction", "-", "--in"])
+            .arg(set.path())
+            .write_stdin(given.to_string())
+            .output()
+            .unwrap();
+        for out in [by_path, by_stdin] {
+            let err = String::from_utf8(out.stderr).unwrap();
+            assert_eq!(out.status.code(), Some(INVALID), "{err}");
+            assert!(out.stdout.is_empty());
+            let flat = err.split_whitespace().collect::<Vec<_>>().join(" ");
+            assert_eq!(
+                flat,
+                format!("mt verify: REFUSED — §8.2e, {first} {last}"),
+                "{err}"
+            );
+        }
+    }
+
+    // The way out: the strings with --in, the signed transaction with
+    // --transaction.
+    let out = mt()
+        .args(["verify", "--in"])
+        .arg(set.path())
+        .arg("--transaction")
+        .arg(signed.path())
+        .output()
+        .unwrap();
+    let err = String::from_utf8(out.stderr).unwrap();
+    assert_eq!(out.status.code(), Some(OK), "{err}");
+    assert!(err.contains("--transaction matches"), "{err}");
+}
+
+/// mt-txid-0x-prefix: a txid behind `0x` gets the answer the bare one gets, and is
+/// to be given to Bitcoin Core without it.
+#[test]
+fn mt_txid_0x_prefix() {
+    let txid = "4f".repeat(32);
+    for verb in ["encode", "inspect", "decode", "verify"] {
+        let answer = |given: String| {
+            let out = mt().arg(verb).write_stdin(given).output().unwrap();
+            (
+                out.status.code(),
+                out.stdout,
+                String::from_utf8(out.stderr).unwrap(),
+            )
+        };
+        let bare = answer(format!("{txid}\n"));
+        assert!(
+            bare.2.contains("this is a transaction ID"),
+            "{verb}: {}",
+            bare.2
+        );
+        for prefix in ["0x", "0X"] {
+            let mut with = answer(format!("{prefix}{txid}\n"));
+            let sentence = "  Leave out the 0x in front: bitcoin-cli does not take it.\n  \n";
+            assert_eq!(with.2.matches(sentence).count(), 1, "{verb}: {}", with.2);
+            with.2 = with.2.replace(sentence, "");
+            assert_eq!(with, bare, "{verb} {prefix}");
+        }
+    }
+}
+
+#[test]
+fn mt_duplicate_block_discarded_plate() {
+    let s = strings_of("even");
+    let mut lines = s.clone();
+    lines.push(damage(&s[2], &[45]));
+
+    let f = tmp_with(&lines.join("\n"));
+    for verb in ["verify", "repair"] {
+        let out = mt().args([verb, "--in"]).arg(f.path()).output().unwrap();
+        let err = String::from_utf8(out.stderr).unwrap();
+        assert!(
+            err.contains(
+                "  Both carry the same payload, so nothing is ambiguous. mt kept the\n  \
+                 healthier copy — but the plate mt left out has 3 corrections\n  \
+                 left before it is unrecoverable, and it is the one to re-cut.\n"
+            ),
+            "{verb}: {err}"
+        );
+        assert!(!err.contains("discarded plate"), "{verb}: {err}");
+    }
+}
+
 #[test]
 fn a_duplicate_keeps_the_healthier_copy_and_says_which_it_dropped() {
     let s = strings_of("even");
@@ -1059,8 +1302,8 @@ fn verify_refuses_a_set_that_does_not_re_derive_its_id() {
     // enough to be split by it.
     let flat = err.split_whitespace().collect::<Vec<_>>().join(" ");
     assert!(
-        flat.contains("does NOT prove every byte"),
-        "the honest limit is missing — the txid does not cover the witness: {err}"
+        flat.contains("covers every byte, signatures included"),
+        "what the set number covers is missing: {err}"
     );
 }
 
@@ -1184,14 +1427,14 @@ fn the_failure_report_says_so_when_there_is_nothing_to_rank() {
         err.split_whitespace()
             .collect::<Vec<_>>()
             .join(" ")
-            .contains("No chunk needed any correction"),
+            .contains("No string needed a correction this time."),
         "an unranked failure printed a ranking heading: {err}"
     );
     assert!(
         err.split_whitespace()
             .collect::<Vec<_>>()
             .join(" ")
-            .contains("two different transactions"),
+            .contains("check that they are of one engraving."),
         "the remaining explanation is not named: {err}"
     );
 }
@@ -2079,4 +2322,50 @@ fn decode_has_no_out_flag() {
         err.contains("unexpected argument '--out'"),
         "clap must not know it: {err}"
     );
+}
+
+// ── `verify` does not look at the coins, and says so ────────────────────────
+
+const COINS_NOT_CHECKED: &str = "  NOT CHECKED: whether the coins are still unspent.\n  \
+     A plate is worthless once one of its coins is spent in another transaction.\n  \
+     Run mt inspect on the same strings: it asks your node, or lists the coins to\n  \
+     look up.\n";
+
+#[test]
+fn verify_says_that_the_coins_were_not_checked() {
+    let set = tmp_with(&strings_of("even").join("\n"));
+    let right = tmp_with(&raw_of("even"));
+    let run = |transaction: Option<&std::path::Path>| {
+        let mut c = mt();
+        c.args(["verify", "--in"]).arg(set.path());
+        if let Some(t) = transaction {
+            c.arg("--transaction").arg(t);
+        }
+        let o = c.output().unwrap();
+        (o.status.code(), String::from_utf8(o.stderr).unwrap())
+    };
+
+    // After the line about the signatures, with an empty line between.
+    const SIGNATURES: &str = "  signatures not checked: no bitcoind reachable.\n";
+    let (code, err) = run(None);
+    assert_eq!(code, Some(OK), "{err}");
+    assert_eq!(err.matches(COINS_NOT_CHECKED).count(), 1, "{err}");
+    let between = format!("{SIGNATURES}\n{COINS_NOT_CHECKED}\n");
+    assert!(err.contains(&between), "{err}");
+    assert!(!err.contains("\n\n\n"), "{err}");
+
+    // With the file the match line stays last.
+    let (code, err) = run(Some(right.path()));
+    assert_eq!(code, Some(OK), "{err}");
+    assert_eq!(err.matches(COINS_NOT_CHECKED).count(), 1, "{err}");
+    let want =
+        format!("{SIGNATURES}\n{COINS_NOT_CHECKED}\n  --transaction matches, on the full txid.\n");
+    assert!(err.ends_with(&want), "{err}");
+    assert!(!err.contains("\n\n\n"), "{err}");
+
+    // A refused run does not print it.
+    let other = tmp_with(&raw_of("uneven"));
+    let (code, err) = run(Some(other.path()));
+    assert_ne!(code, Some(OK), "{err}");
+    assert!(!err.contains("still unspent"), "{err}");
 }

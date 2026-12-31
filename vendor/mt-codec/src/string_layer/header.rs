@@ -28,7 +28,7 @@ use crate::error::{Error, Result};
 pub struct ChunkHeader {
     /// Wire-format generation. 5 bits.
     pub version: u8,
-    /// Top 20 bits of the transaction's txid, in its display form (§10.13 c).
+    /// Top 20 bits of the transaction's wtxid, in its display form (§10.13 c).
     pub chunk_set_id: u32,
     /// How many chunks the set has. Stored on the wire as `count − 1`.
     pub count: usize,
@@ -120,7 +120,8 @@ impl ChunkHeader {
     ///
     /// This is what `--elide-prefix` drops from every string after the first,
     /// and what `mt encode` prints as the `PREFIX` row so an operator can tell
-    /// which engravings belong together **by eye, without decoding**.
+    /// plates of two transactions apart **by eye, without decoding**. It comes
+    /// from the wtxid: two signings of one transaction have two.
     pub fn invariant_prefix(self) -> [u8; crate::consts::INVARIANT_PREFIX_SYMBOLS] {
         let all = self.to_symbols();
         let mut out = [0u8; crate::consts::INVARIANT_PREFIX_SYMBOLS];

@@ -42,6 +42,10 @@ name = "argv_accept_warn"
 path = "tests/argv_accept_warn.rs"
 
 [[test]]
+name = "bare_multisig_signed"
+path = "tests/bare_multisig_signed.rs"
+
+[[test]]
 name = "bh1119_mt20_review_rows"
 path = "tests/bh1119_mt20_review_rows.rs"
 
@@ -78,6 +82,10 @@ name = "encode"
 path = "tests/encode.rs"
 
 [[test]]
+name = "encode_warnings"
+path = "tests/encode_warnings.rs"
+
+[[test]]
 name = "exit_codes"
 path = "tests/exit_codes.rs"
 
@@ -110,12 +118,24 @@ name = "lib_repair"
 path = "tests/lib_repair.rs"
 
 [[test]]
+name = "lib_repair_argv_warned"
+path = "tests/lib_repair_argv_warned.rs"
+
+[[test]]
 name = "locktime"
 path = "tests/locktime.rs"
 
 [[test]]
+name = "misread_l_in_data"
+path = "tests/misread_l_in_data.rs"
+
+[[test]]
 name = "node_tristate"
 path = "tests/node_tristate.rs"
+
+[[test]]
+name = "parent"
+path = "tests/parent.rs"
 
 [[test]]
 name = "prefix_corrected"
@@ -124,6 +144,14 @@ path = "tests/prefix_corrected.rs"
 [[test]]
 name = "printed_remedies"
 path = "tests/printed_remedies.rs"
+
+[[test]]
+name = "printed_ways_on"
+path = "tests/printed_ways_on.rs"
+
+[[test]]
+name = "random_signed"
+path = "tests/random_signed.rs"
 
 [[test]]
 name = "raw_one_element"
@@ -142,6 +170,34 @@ name = "repair"
 path = "tests/repair.rs"
 
 [[test]]
+name = "satisfaction_warning"
+path = "tests/satisfaction_warning.rs"
+
+[[test]]
+name = "script_limits"
+path = "tests/script_limits.rs"
+
+[[test]]
+name = "signatures_by_script"
+path = "tests/signatures_by_script.rs"
+
+[[test]]
+name = "signatures_checked"
+path = "tests/signatures_checked.rs"
+
+[[test]]
+name = "signed_copy"
+path = "tests/signed_copy.rs"
+
+[[test]]
+name = "signed_judged"
+path = "tests/signed_judged.rs"
+
+[[test]]
+name = "signing_data_limits"
+path = "tests/signing_data_limits.rs"
+
+[[test]]
 name = "stdio_contract"
 path = "tests/stdio_contract.rs"
 
@@ -158,12 +214,20 @@ name = "tx_validity"
 path = "tests/tx_validity.rs"
 
 [[test]]
+name = "unread_character"
+path = "tests/unread_character.rs"
+
+[[test]]
 name = "verdict_notice"
 path = "tests/verdict_notice.rs"
 
 [[test]]
 name = "versioning"
 path = "tests/versioning.rs"
+
+[[test]]
+name = "warned_in_every_verb"
+path = "tests/warned_in_every_verb.rs"
 
 [dependencies]
 bitcoin = "0.32"
@@ -175,7 +239,7 @@ version = "4"
 features = ["derive"]
 
 [dependencies.mt-codec]
-version = "0.5.0"
+version = "0.6.0"
 path = "../mt-codec"
 
 [dev-dependencies]

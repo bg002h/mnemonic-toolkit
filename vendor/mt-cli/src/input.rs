@@ -35,6 +35,36 @@ const PSBT_MAGIC: &[u8] = b"psbt\xff";
 /// RECOGNISED by decoding (T23).
 pub(crate) const PSBT_BASE64_STEM: &str = "cHNidP";
 
+/// A file in UTF-16, which `>` makes in Windows PowerShell 5.1: named, with the way
+/// on. It begins with a byte order mark, as no PSBT, hex or `mt1` string does.
+/// `command` is the call that reads the converted text.
+pub fn utf16_guard(raw: &[u8], verb: &str, command: &str) -> Result<(), Refusal> {
+    if !raw.starts_with(&[0xff, 0xfe]) && !raw.starts_with(&[0xfe, 0xff]) {
+        return Ok(());
+    }
+    Err(Refusal::new(
+        Exit::INVALID,
+        verb,
+        "§8.2e",
+        "the input is UTF-16 text",
+        "mt reads UTF-8. Windows PowerShell 5.1 writes UTF-16 with `>`. Convert it on \
+         the way, with your file's name in place of tx.txt.",
+    )
+    .with_verbatim(format!(
+        "iconv -f UTF-16 -t UTF-8 tx.txt | {command}\n\n\
+         or in Windows PowerShell:\n\n\
+         Get-Content tx.txt | {command}"
+    )))
+}
+
+/// Take a UTF-8 byte order mark off the front, as some editors write it.
+pub fn without_mark(mut raw: Vec<u8>) -> Vec<u8> {
+    if raw.starts_with(&[0xef, 0xbb, 0xbf]) {
+        raw.drain(..3);
+    }
+    raw
+}
+
 /// Sniff, in the order §8.2e rules.
 pub fn sniff(raw: &[u8]) -> Result<Input, Refusal> {
     // 1. Trim leading/trailing whitespace including CRLF. NOT interior — see below.
@@ -103,6 +133,32 @@ pub fn sniff(raw: &[u8]) -> Result<Input, Refusal> {
     unreachable!("recognised_guard(false, ..) returns Err")
 }
 
+/// `mt verify --transaction` given mt's own output, `mt1` strings or a `tx:`
+/// record: the operator ran `verify`, so this says which flag takes what. Run
+/// before [`sniff`], whose words for both are `encode`'s. Nothing is echoed.
+pub fn transaction_flag_guard(raw: &[u8]) -> Result<(), Refusal> {
+    let Ok(text) = core::str::from_utf8(trim_outer(raw)) else {
+        return Ok(());
+    };
+    let text: String = text.chars().filter(|c| !c.is_whitespace()).collect();
+    let lower = text.to_ascii_lowercase();
+    // `--in` of `verify` takes no `tx:` record, so it is not offered for one.
+    let (verdict, way_out) = if lower.starts_with("mt1") {
+        (
+            "These are mt1 strings, not a transaction.",
+            "Give the strings with --in, and the signed transaction with --transaction.",
+        )
+    } else if lower.starts_with("tx:") {
+        (
+            "This is a tx: record, not a transaction.",
+            "Give the signed transaction with --transaction.",
+        )
+    } else {
+        return Ok(());
+    };
+    Err(Refusal::new(Exit::INVALID, "verify", "§8.2e", verdict, "").with_remedy(way_out))
+}
+
 /// §8.2e's genuinely ambiguous input: **valid hex AND a PSBT.**
 ///
 /// The refusal must name the REAL problem — telling someone *"invalid
@@ -146,12 +202,13 @@ pub fn recognised_guard(matched: bool, bytes: &[u8]) -> Result<(), Refusal> {
 /// §8.2e step 4: name what was seen. Never a bare "invalid input" — an operator
 /// who cannot tell *what* mt thought it received cannot fix it.
 fn unrecognised(bytes: &[u8]) -> Refusal {
-    let head: String = bytes
-        .iter()
-        .take(8)
-        .map(|b| format!("{b:02x}"))
-        .collect::<Vec<_>>()
-        .join(" ");
+    let seen = if bytes.iter().all(u8::is_ascii_whitespace) {
+        "This input is empty."
+    } else if std::str::from_utf8(bytes).is_ok_and(|t| !t.contains('\0')) {
+        "This input is text and none of these. mt does not show it, since it could be a secret."
+    } else {
+        "This input is binary data and none of these. mt does not show it, since it could be a secret."
+    };
     Refusal::new(
         Exit::INVALID,
         "encode",
@@ -162,8 +219,7 @@ fn unrecognised(bytes: &[u8]) -> Refusal {
         ),
         format!(
             "mt accepts a binary PSBT (magic `psbt\\xff`), a base64 PSBT (beginning \
-             `cHNidP`), or a raw signed transaction as hex. This input begins {head} \
-             and matches none of them."
+             `cHNidP`), or a raw signed transaction as hex. {seen}"
         ),
     )
     .with_remedy("Check the file is the one you meant, and pass it with --in.")
@@ -420,11 +476,15 @@ mod tests {
 
     #[test]
     fn unrecognised_input_names_what_was_seen() {
-        let r = sniff(b"\x01\x02\x03not-anything").unwrap_err();
-        assert!(
-            r.mechanism.contains("01 02 03"),
-            "refusal does not show the bytes"
-        );
+        for (bytes, seen) in [
+            (&b"\x01\x02\x00not-anything"[..], "binary data"),
+            (b"not-anything", "text"),
+            (b" \n", "This input is empty."),
+        ] {
+            let r = sniff(bytes).unwrap_err();
+            assert!(r.mechanism.contains(seen), "{}", r.mechanism);
+            assert!(!r.mechanism.contains("01 02"), "{}", r.mechanism);
+        }
     }
 
     fn base64_encode(bytes: &[u8]) -> String {

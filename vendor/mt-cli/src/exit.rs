@@ -40,6 +40,17 @@ signal. Otherwise the sum (1 to 63) of: 1 a check said no; 2 an input is invalid
 result before trusting it; 8 refused (network mismatch, secret on the command line, unsafe \
 output); 16 a correction was applied; 32 a file, device or helper failed.";
 
+/// What ends the root `--help`: which of the legend's examples of 8 `mt` has, then
+/// the legend, which stays last and word for word (R11).
+pub fn root_help_tail() -> String {
+    format!(
+        "Of the reasons for 8 below, mt has unsafe output: a file that others can read or that \
+         is also the input. encode gives 8 also where no Bitcoin Core could check the \
+         signatures and --offline was not given. mt has no network check, and it takes a \
+         transaction given on the command line, with a warning.\n\n{LEGEND}"
+    )
+}
+
 /// An exit status: a set of the six combinable bits, or one of the codes that
 /// never combine (usage, internal).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]

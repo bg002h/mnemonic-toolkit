@@ -685,9 +685,13 @@ fn stdio_r62_encode_cannot_read_the_in_file() {
 fn stdio_r63_verify_cannot_read_the_transaction_file() {
     let r = row("R63");
     assert_eq!(r.code, Some(IO), "{}", r.err);
-    assert_eq!(
-        r.err,
-        "mt verify: REFUSED — §1.1, cannot read the --transaction file\n\n  No such file or directory (os error 2)\n"
+    // The strings' own file is readable by others here, which is said first.
+    assert!(
+        r.err.ends_with(
+            "mt verify: REFUSED — §1.1, cannot read the --transaction file\n\n  No such file or directory (os error 2)\n"
+        ),
+        "{}",
+        r.err
     );
 }
 

@@ -119,9 +119,9 @@ docker run --rm --network=none \
       --config '"'"'source."git+https://github.com/bg002h/mnemonic-secret?rev=59a84ccf63331c391e2ef6c0e61ccd5037c26066".git="https://github.com/bg002h/mnemonic-secret"'"'"' \
       --config '"'"'source."git+https://github.com/bg002h/mnemonic-secret?rev=59a84ccf63331c391e2ef6c0e61ccd5037c26066".rev="59a84ccf63331c391e2ef6c0e61ccd5037c26066"'"'"' \
       --config '"'"'source."git+https://github.com/bg002h/mnemonic-secret?rev=59a84ccf63331c391e2ef6c0e61ccd5037c26066".replace-with="vendored-sources"'"'"' \
-      --config '"'"'source."git+https://github.com/bg002h/mnemonic-transaction?rev=d8a55238b0d5756de56bf970798c4b94f2b3c7bb".git="https://github.com/bg002h/mnemonic-transaction"'"'"' \
-      --config '"'"'source."git+https://github.com/bg002h/mnemonic-transaction?rev=d8a55238b0d5756de56bf970798c4b94f2b3c7bb".rev="d8a55238b0d5756de56bf970798c4b94f2b3c7bb"'"'"' \
-      --config '"'"'source."git+https://github.com/bg002h/mnemonic-transaction?rev=d8a55238b0d5756de56bf970798c4b94f2b3c7bb".replace-with="vendored-sources"'"'"' \
+      --config '"'"'source."git+https://github.com/bg002h/mnemonic-transaction?rev=4cbe6bc347b4d7c6bb7fe2996566ed2c044c98bf".git="https://github.com/bg002h/mnemonic-transaction"'"'"' \
+      --config '"'"'source."git+https://github.com/bg002h/mnemonic-transaction?rev=4cbe6bc347b4d7c6bb7fe2996566ed2c044c98bf".rev="4cbe6bc347b4d7c6bb7fe2996566ed2c044c98bf"'"'"' \
+      --config '"'"'source."git+https://github.com/bg002h/mnemonic-transaction?rev=4cbe6bc347b4d7c6bb7fe2996566ed2c044c98bf".replace-with="vendored-sources"'"'"' \
       --config '"'"'source."git+https://github.com/bg002h/mnemonic-key?rev=44898969f5382f6eed90d444801f523ad7e2e36f".git="https://github.com/bg002h/mnemonic-key"'"'"' \
       --config '"'"'source."git+https://github.com/bg002h/mnemonic-key?rev=44898969f5382f6eed90d444801f523ad7e2e36f".rev="44898969f5382f6eed90d444801f523ad7e2e36f"'"'"' \
       --config '"'"'source."git+https://github.com/bg002h/mnemonic-key?rev=44898969f5382f6eed90d444801f523ad7e2e36f".replace-with="vendored-sources"'"'"' \
@@ -423,9 +423,9 @@ cross build --locked --offline --release \
   --config 'source."git+https://github.com/bg002h/mnemonic-secret?rev=59a84ccf63331c391e2ef6c0e61ccd5037c26066".git="https://github.com/bg002h/mnemonic-secret"' \
   --config 'source."git+https://github.com/bg002h/mnemonic-secret?rev=59a84ccf63331c391e2ef6c0e61ccd5037c26066".rev="59a84ccf63331c391e2ef6c0e61ccd5037c26066"' \
   --config 'source."git+https://github.com/bg002h/mnemonic-secret?rev=59a84ccf63331c391e2ef6c0e61ccd5037c26066".replace-with="vendored-sources"' \
-  --config 'source."git+https://github.com/bg002h/mnemonic-transaction?rev=d8a55238b0d5756de56bf970798c4b94f2b3c7bb".git="https://github.com/bg002h/mnemonic-transaction"' \
-  --config 'source."git+https://github.com/bg002h/mnemonic-transaction?rev=d8a55238b0d5756de56bf970798c4b94f2b3c7bb".rev="d8a55238b0d5756de56bf970798c4b94f2b3c7bb"' \
-  --config 'source."git+https://github.com/bg002h/mnemonic-transaction?rev=d8a55238b0d5756de56bf970798c4b94f2b3c7bb".replace-with="vendored-sources"' \
+  --config 'source."git+https://github.com/bg002h/mnemonic-transaction?rev=4cbe6bc347b4d7c6bb7fe2996566ed2c044c98bf".git="https://github.com/bg002h/mnemonic-transaction"' \
+  --config 'source."git+https://github.com/bg002h/mnemonic-transaction?rev=4cbe6bc347b4d7c6bb7fe2996566ed2c044c98bf".rev="4cbe6bc347b4d7c6bb7fe2996566ed2c044c98bf"' \
+  --config 'source."git+https://github.com/bg002h/mnemonic-transaction?rev=4cbe6bc347b4d7c6bb7fe2996566ed2c044c98bf".replace-with="vendored-sources"' \
   --config 'source."git+https://github.com/bg002h/mnemonic-key?rev=44898969f5382f6eed90d444801f523ad7e2e36f".git="https://github.com/bg002h/mnemonic-key"' \
   --config 'source."git+https://github.com/bg002h/mnemonic-key?rev=44898969f5382f6eed90d444801f523ad7e2e36f".rev="44898969f5382f6eed90d444801f523ad7e2e36f"' \
   --config 'source."git+https://github.com/bg002h/mnemonic-key?rev=44898969f5382f6eed90d444801f523ad7e2e36f".replace-with="vendored-sources"' \

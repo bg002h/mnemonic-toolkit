@@ -5,7 +5,7 @@
 //! [`run`] is `SPEC_mt_v0_1.md` decision 1f, unchanged. What the binary keeps
 //! in statics (the exit bits it has noted, whether stdout has failed, the
 //! first write error) is per call here, so two calls in one process share
-//! nothing. The facts the binary's pre-main probe measures arrive in
+//! nothing but the mark that a program may set with [`set_argv_warned`]. The facts the binary's pre-main probe measures arrive in
 //! [`RepairIo`] as values, and the caller prints the one write-failure line,
 //! under its own name, after everything else ([`RepairOutcome`]).
 //!
@@ -25,6 +25,8 @@ use crate::exit::Exit;
 use crate::refusal::Refusal;
 use crate::{blocks, read_strings, validate};
 use mt_codec::string_layer::pipeline;
+
+pub use crate::refusal::set_argv_warned;
 
 /// The self-name `mt` itself passes.
 pub const MT_REPAIR: &str = "mt repair";
@@ -206,6 +208,12 @@ pub fn run(mut req: RepairRequest, io: &mut RepairIo<'_>) -> RepairOutcome {
                 .strip_suffix(" repair")
                 .unwrap_or(req.self_name)
                 .to_string();
+            // A command to follow as printed is this program's own.
+            if req.self_name != MT_REPAIR {
+                refusal.verbatim = refusal
+                    .verbatim
+                    .map(|v| v.replace("| mt repair", &format!("| {} --mt1", req.self_name)));
+            }
             let _ = call.io.stderr.write_all(refusal.to_string().as_bytes());
             refusal.class
         }
@@ -284,6 +292,7 @@ fn repair(
             None => mnemonic_io_lib::write::Endpoint::Stdout,
         },
         input_endpoint(input.as_deref(), material.is_some(), stdin_dash),
+        "--in",
     )?;
     // §8.2h where `encode` judges it (stdout redirected), but BEFORE reading,
     // so it is 8 alone.
@@ -348,8 +357,17 @@ fn repair(
         pipeline::decode_partial(&read.strings).map_err(|e| explain_failure(&read, VERB, &e))?;
     partial_unreadable_guard(&set, &read, VERB)?;
     padding_guard(&set.chunks, VERB)?;
+    let mut findings = Vec::new();
+    // Of the whole transaction, where no string is missing.
+    let mut signed_copy = None;
+    let mut money = Vec::new();
     if let Some(bytes) = set.bytes() {
         content_id_guard(&bytes, &set.chunks, VERB)?;
+        findings = crate::cli::signature_findings(&bytes, &[]);
+        if let Ok(tx) = bitcoin::consensus::deserialize::<bitcoin::Transaction>(&bytes) {
+            signed_copy = Some(crate::report::signed_copy(&tx));
+            money = crate::validate::money_warnings(&tx);
+        }
     }
 
     // Every check passed: only now is the bit noted.
@@ -370,6 +388,20 @@ fn repair(
     if !notices.is_empty() && !notices.ends_with(b"\n\n") {
         notices.push(b'\n');
     }
+    // The set number passes a wrong correction 1 time in a million, and a part of a
+    // set has no such check. This number shows it, to one who has the plate's.
+    if let Some(n) = signed_copy {
+        let _ = writeln!(
+            notices,
+            "SIGNED COPY {n}\n  Compare it with that line on the plate, if there is one. If it differs,\n  \
+             these strings are not from that plate, or a string is wrong.\n"
+        );
+    }
+    // Each ends with its own newline; one more sets it off from what follows.
+    for w in &money {
+        let _ = writeln!(notices, "{w}");
+    }
+    crate::cli::say_findings(&findings, |_| false, &mut notices);
     let _ = call.io.stderr.write_all(&notices);
 
     // The canonical strings (each one `is_canonical`, by `padding_guard`), in
@@ -611,15 +643,15 @@ fn repair_notice(
         if damaged_dups.len() == 1 {
             let _ = writeln!(
                 out,
-                "  No printed string needed correction. mt discarded a damaged copy of\n  \
-                 {} and printed the copy that needed none: re-cut the discarded plate.",
+                "  No printed string needed correction. mt left out a damaged copy of\n  \
+                 {} and printed the copy that needed none: re-cut the plate mt left out.",
                 chunk_list(&damaged_dups)
             );
         } else {
             let _ = writeln!(
                 out,
-                "  No printed string needed correction. mt discarded damaged copies of\n  \
-                 {} and printed the copies that needed none: re-cut the discarded plates.",
+                "  No printed string needed correction. mt left out damaged copies of\n  \
+                 {} and printed the copies that needed none: re-cut the plates mt left out.",
                 chunk_list(&damaged_dups)
             );
         }
@@ -716,8 +748,8 @@ fn repair_notice(
         let _ = writeln!(
             out,
             "  These strings are CORRECTED, not verified. BCH repaired {k} chunk{}. A string\n  \
-             damaged in more than 4 places can be \"repaired\" into a different valid string,\n  \
-             and the id check does not cover the witness (the signatures).",
+             damaged in more than 4 places can be \"repaired\" into a different valid string:\n  \
+             the id check finds that, all but 1 time in a million.",
             if k == 1 { "" } else { "s" }
         );
     }

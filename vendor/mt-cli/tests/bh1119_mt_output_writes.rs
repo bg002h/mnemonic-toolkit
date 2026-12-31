@@ -35,7 +35,8 @@ const MECH_OUT: &str = "They are one file (the same path, a symlink, a hard link
      writing the output would replace the input mt is reading.";
 const MECH_STDOUT: &str = "They are one file (the same path, a symlink, a hard link or a redirected stream), so \
      the output would go into the file mt reads its input from. A > redirect empties that \
-     file before mt starts, so check that it still holds what you expect.";
+     file before mt starts and a >> redirect appends to it, so check that it still holds what \
+     you expect.";
 const REMEDY: &str = "Write to a new name.";
 
 fn bin() -> PathBuf {
@@ -193,7 +194,7 @@ fn bh1119_mt_c2_encode_stdout_full_exits_1() {
     let (_d, tx) = even_hex_file();
     let o = run(mt()
         .env("PATH", NO_NODE_PATH)
-        .args(["encode", "--in"])
+        .args(["encode", "--offline", "--in"])
         .arg(&tx)
         .stdout(full()));
     assert_write_failure(&o, FULL);
@@ -204,7 +205,7 @@ fn bh1119_mt_c2_encode_qr_stdout_full_exits_1() {
     let (_d, tx) = even_hex_file();
     let o = run(mt()
         .env("PATH", NO_NODE_PATH)
-        .args(["encode", "--qr", "--in"])
+        .args(["encode", "--offline", "--qr", "--in"])
         .arg(&tx)
         .stdout(full()));
     assert_write_failure(&o, FULL);
@@ -376,6 +377,7 @@ fn bh1119_mt_c3_failed_replacement_keeps_the_previous_file() {
         d.path(),
         &[
             "encode".as_ref(),
+            "--offline".as_ref(),
             "--in".as_ref(),
             relative(&d, &tx).as_os_str(),
             "--out".as_ref(),
@@ -401,6 +403,7 @@ fn bh1119_mt_c3_failed_replacement_says_the_file_is_unchanged() {
         d.path(),
         &[
             "encode".as_ref(),
+            "--offline".as_ref(),
             "--in".as_ref(),
             relative(&d, &tx).as_os_str(),
             "--out".as_ref(),
@@ -425,6 +428,7 @@ fn bh1119_mt_c3_failed_new_file_leaves_nothing() {
         d.path(),
         &[
             "encode".as_ref(),
+            "--offline".as_ref(),
             "--in".as_ref(),
             relative(&d, &tx).as_os_str(),
             "--out".as_ref(),
@@ -453,7 +457,7 @@ fn bh1119_mt_c3_missing_directory_says_nothing_was_written() {
     let out = d.path().join("no-such-dir").join("strings.txt");
     let o = run(mt()
         .current_dir(d.path())
-        .args(["encode", "--in"])
+        .args(["encode", "--offline", "--in"])
         .arg(relative(&d, &tx))
         .arg("--out")
         .arg(relative(&d, &out)));
@@ -472,7 +476,7 @@ fn bh1119_mt_c3_device_target_names_no_state() {
     let (_d, tx) = even_hex_file();
     let o = run(mt()
         .env("PATH", NO_NODE_PATH)
-        .args(["encode", "--in"])
+        .args(["encode", "--offline", "--in"])
         .arg(&tx)
         .args(["--out", "/dev/full"]));
     let e = err(&o);
@@ -511,7 +515,7 @@ fn consumers_old_io_lib_fifo_guard() {
             .open(&fifo)
             .unwrap();
         let o = run(mt()
-            .args(["encode", "--in"])
+            .args(["encode", "--offline", "--in"])
             .arg(&tx)
             .arg("--out")
             .arg(&fifo));
@@ -555,7 +559,7 @@ fn bh1119_mt_c3_stdio_alias_onto_a_file_names_no_state() {
         .arg("bash")
         .arg(bin())
         .env("NO_NODE_PATH", NO_NODE_PATH)
-        .args(["encode", "--in"])
+        .args(["encode", "--offline", "--in"])
         .arg(&tx)
         .args(["--out", "/dev/stdout"])
         .stdout(append_to(&s)));
@@ -585,7 +589,7 @@ fn bh1119_mt_c3_successful_replacement_writes_0600_and_says_so() {
     std::fs::set_permissions(&out, std::fs::Permissions::from_mode(0o644)).unwrap();
     let o = run(mt()
         .env("PATH", NO_NODE_PATH)
-        .args(["encode", "--in"])
+        .args(["encode", "--offline", "--in"])
         .arg(&tx)
         .arg("--out")
         .arg(&out));
@@ -594,7 +598,7 @@ fn bh1119_mt_c3_successful_replacement_writes_0600_and_says_so() {
     assert!(e.contains("went into"), "stderr:\n{e}");
     let piped = run(mt()
         .env("PATH", NO_NODE_PATH)
-        .args(["encode", "--in"])
+        .args(["encode", "--offline", "--in"])
         .arg(&tx));
     assert_eq!(std::fs::read(&out).unwrap(), piped.stdout);
     let mode = std::fs::metadata(&out).unwrap().permissions().mode() & 0o777;
@@ -675,7 +679,7 @@ fn bh1119_mt_i4_encode_out_equals_stdin_replaced() {
     let (_d, tx) = even_hex_file();
     let o = run(mt()
         .env("PATH", NO_NODE_PATH)
-        .args(["encode", "--out"])
+        .args(["encode", "--offline", "--out"])
         .arg(&tx)
         .stdin(read_from(&tx)));
     let e = err(&o);
@@ -794,7 +798,7 @@ fn bh1119_mt_i4_distinct_out_is_written() {
     let out = d.path().join("strings.txt");
     let o = run(mt()
         .env("PATH", NO_NODE_PATH)
-        .args(["encode", "--in"])
+        .args(["encode", "--offline", "--in"])
         .arg(&tx)
         .arg("--out")
         .arg(&out));
@@ -888,7 +892,7 @@ fn closed_stdout_adds_io_with_the_line() {
     for args in [
         vec![a("decode"), a("--in"), s.into()],
         vec![a("decode"), a("--json"), a("--in"), s.into()],
-        vec![a("encode"), a("--in"), tx.into()],
+        vec![a("encode"), a("--offline"), a("--in"), tx.into()],
         vec![a("inspect"), a("--in"), s.into()],
         vec![a("--help")],
         vec![a("--version")],
@@ -908,6 +912,7 @@ fn closed_stdout_with_out_file_succeeds_and_nothing_goes_astray() {
     let out = d.path().join("strings.txt");
     let o = run_stdout_closed(&[
         "encode".as_ref(),
+        "--offline".as_ref(),
         "--in".as_ref(),
         tx.as_os_str(),
         "--out".as_ref(),

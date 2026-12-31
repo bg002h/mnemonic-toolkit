@@ -213,7 +213,7 @@ fn accepted(r: &Run) {
 
 /// `--qr` output: one `tx:` record, the canonical transaction hex.
 fn qr(input: &[u8]) -> Run {
-    run("encode", &["--qr"], input)
+    run("encode", &["--offline", "--qr"], input)
 }
 
 fn record_of(raw: &str) -> String {
@@ -226,7 +226,7 @@ fn even_plus_ab_strings() -> String {
     let mut bytes = hex(&even_hex());
     let tx: bitcoin::Transaction = bitcoin::consensus::deserialize(&bytes).unwrap();
     bytes.push(0xab);
-    mt_codec::string_layer::pipeline::encode(&bytes, &tx.compute_txid().to_string())
+    mt_codec::string_layer::pipeline::encode(&bytes, &tx.compute_wtxid().to_string())
         .unwrap()
         .iter()
         .map(|s| s.clone() + "\n")
@@ -432,7 +432,7 @@ fn bh1119_mt_i2_verify_refuses_two_psbts_as_transaction_file() {
     // p5's transaction as a set, so only the supplied file is at fault.
     let strings = mt()
         .env("PATH", "/nonexistent")
-        .args(["encode"])
+        .args(["encode", "--offline"])
         .write_stdin(raw_hex())
         .output()
         .unwrap();
@@ -481,9 +481,9 @@ fn bh1119_mt_i2_encode_reads_unpadded_base64() {
 fn bh1119_mt_i20_encode_reads_base64_with_long_first_key() {
     let text = b64(&long_key_psbt());
     assert!(text.starts_with("cHNidP9"), "{}", &text[..8]);
-    let bin = run("encode", &[], &long_key_psbt());
+    let bin = run("encode", &["--offline"], &long_key_psbt());
     accepted(&bin);
-    let r = run("encode", &[], text.as_bytes());
+    let r = run("encode", &["--offline"], text.as_bytes());
     accepted(&r);
     assert_eq!(r.stdout, bin.stdout, "base64 and binary of one PSBT differ");
     assert_eq!(qr(text.as_bytes()).stdout, record_of(&raw_hex()));
@@ -514,11 +514,11 @@ fn bh1119_mt_i20_argv_classifier_warns_and_reads_long_key_base64() {
     let text = b64(&long_key_psbt());
     let out = mt()
         .env("PATH", "/nonexistent")
-        .args(["encode", &text])
+        .args(["encode", &text, "--offline"])
         .output()
         .unwrap();
     let stderr = String::from_utf8_lossy(&out.stderr);
-    let control = run("encode", &[], text.as_bytes());
+    let control = run("encode", &["--offline"], text.as_bytes());
     assert_ne!(out.status.code(), Some(REFUSED), "{stderr}");
     assert_eq!(out.status.code(), control.code, "{stderr}");
     assert_eq!(String::from_utf8_lossy(&out.stdout), control.stdout);

@@ -1,0 +1,1306 @@
+{
+ "source": "mnemonic-transaction scripts/gen-bare-multisig-signed.py",
+ "node": "/Satoshi:31.1.0/",
+ "keys": "hardened children of the BIP-32 test vector 1 master key, regtest",
+ "rule": "crates/mt-cli/src/validate.rs, bare_script_sig_not_fully_signed",
+ "signed": "a block holding the transaction is valid to the node",
+ "script_sig_alone": "what the input says without the script it spends: signed, not_signed, or cannot_tell",
+ "input": "the input the row and its script_pubkey are about, 0 where absent",
+ "random": {
+  "seed": 20261225,
+  "compared": 600,
+  "kept": "every 5th"
+ },
+ "vectors": [
+  {
+   "name": "bare_1_of_1",
+   "signed": true,
+   "script_pubkey": "5121035a784662a4a20a65bf6aab9ae98a6c068a81c52e4b032c0fb5400c706cfccc5651ae",
+   "testmempoolaccept": true,
+   "hex": "0200000001bdb609511593aa83ecc5b25143f0d0a28a38e39b46546d69f70bd91adbeedf3900000000490047304402200fc97bf0145cdb21bf7fd6b6869220f66b6a592a6c3147a23767b62b07abe41a022049216a853a50fa014ad7e295a47666f365a45cdeca499e3805beace64653c82301fdffffff01905f010000000000160014846226e063cfabc76f5e38bcbb6a8c267e22266e00000000",
+   "script_sig_alone": "cannot_tell",
+   "script_sig_items": 2
+  },
+  {
+   "name": "bare_1_of_2",
+   "signed": true,
+   "script_pubkey": "5121035a784662a4a20a65bf6aab9ae98a6c068a81c52e4b032c0fb5400c706cfccc56210338b91904e0fea043ee1ea3429cad94b4b6f0eacc1ff3db5e5e2b0483b29570dc52ae",
+   "testmempoolaccept": true,
+   "hex": "0200000001bdb609511593aa83ecc5b25143f0d0a28a38e39b46546d69f70bd91adbeedf390100000049004730440220130e0011d62afaf1f42261d958272e984011d672a5e4be45442ff9a9452f20ad02203092aa01d01875eba8d9f595df923830463f1c5441120d28c196d2bea1f0c48e01fdffffff01905f010000000000160014846226e063cfabc76f5e38bcbb6a8c267e22266e00000000",
+   "script_sig_alone": "cannot_tell",
+   "script_sig_items": 2
+  },
+  {
+   "name": "bare_2_of_2",
+   "signed": true,
+   "script_pubkey": "5221035a784662a4a20a65bf6aab9ae98a6c068a81c52e4b032c0fb5400c706cfccc56210338b91904e0fea043ee1ea3429cad94b4b6f0eacc1ff3db5e5e2b0483b29570dc52ae",
+   "testmempoolaccept": true,
+   "hex": "0200000001bdb609511593aa83ecc5b25143f0d0a28a38e39b46546d69f70bd91adbeedf39020000009100473044022077fe34e2d5cdcf25debd62c1467357cfa591bc04015fb21bbcc22dfb887afe280220621e256a207c466fe957a4e495d4859dd6c757c773f7b773fe4a01209d9dec600147304402205c9e001e60e48b344dcbded7a22ef388a6ac29ae4ccdd18cadefa359d7b2c96d02202bdf85172e624b7ca920441ed3f44863bd9cc060e7501347b95d3cf36516533401fdffffff01905f010000000000160014846226e063cfabc76f5e38bcbb6a8c267e22266e00000000",
+   "script_sig_alone": "cannot_tell",
+   "script_sig_items": 3
+  },
+  {
+   "name": "bare_1_of_3",
+   "signed": true,
+   "script_pubkey": "5121035a784662a4a20a65bf6aab9ae98a6c068a81c52e4b032c0fb5400c706cfccc56210338b91904e0fea043ee1ea3429cad94b4b6f0eacc1ff3db5e5e2b0483b29570dc21031532e76a08a5625f2a09085debb984e5ee5ea482e92b02fcdc0d5e80b9f7411e53ae",
+   "testmempoolaccept": true,
+   "hex": "0200000001bdb609511593aa83ecc5b25143f0d0a28a38e39b46546d69f70bd91adbeedf3903000000490047304402204cb57a17de8acade7dd796130e9023fee3f4bca9f60d002070ebcb49dd0b6c69022060d77b4142e22e7d91d3f87863b87720f245f815da4220df8058008f48b45f4f01fdffffff01905f010000000000160014846226e063cfabc76f5e38bcbb6a8c267e22266e00000000",
+   "script_sig_alone": "cannot_tell",
+   "script_sig_items": 2
+  },
+  {
+   "name": "bare_2_of_3",
+   "signed": true,
+   "script_pubkey": "5221035a784662a4a20a65bf6aab9ae98a6c068a81c52e4b032c0fb5400c706cfccc56210338b91904e0fea043ee1ea3429cad94b4b6f0eacc1ff3db5e5e2b0483b29570dc21031532e76a08a5625f2a09085debb984e5ee5ea482e92b02fcdc0d5e80b9f7411e53ae",
+   "testmempoolaccept": true,
+   "hex": "0200000001bdb609511593aa83ecc5b25143f0d0a28a38e39b46546d69f70bd91adbeedf3904000000910047304402207b5eecc722e106ccfd3f8df06121950b5d81a2a3f08ada65399d72a27bafc3e502203f65768d35d2bdbe867b9b726d65e5205a6b8b133f6855522d8959471ab2aee60147304402205831f034678824d0e67f47bd02bc37e3e096894634d86a55ae9b776dc63c41a102200f4d7471c5f93f34331486b0495380fc751005bde8c8724d5f3b919bd5c9257501fdffffff01905f010000000000160014846226e063cfabc76f5e38bcbb6a8c267e22266e00000000",
+   "script_sig_alone": "cannot_tell",
+   "script_sig_items": 3
+  },
+  {
+   "name": "bare_3_of_3",
+   "signed": true,
+   "script_pubkey": "5321035a784662a4a20a65bf6aab9ae98a6c068a81c52e4b032c0fb5400c706cfccc56210338b91904e0fea043ee1ea3429cad94b4b6f0eacc1ff3db5e5e2b0483b29570dc21031532e76a08a5625f2a09085debb984e5ee5ea482e92b02fcdc0d5e80b9f7411e53ae",
+   "testmempoolaccept": true,
+   "hex": "0200000001bdb609511593aa83ecc5b25143f0d0a28a38e39b46546d69f70bd91adbeedf3905000000d900473044022076a845daeb851023ab68e81d401acda1e134f57933972363a87a7752a09c232702203fd5a1917e858c65ef8ae9ecf287eadab047cc489063ce7256d157f1faf6d1680147304402207cb0df45877c51ae3f68ff26ca7289441a578dc18d8f967c01e1572697399791022028710b5aec0213c6d56e4914245cfba96b26166c6d1bbfcbbb08d58854915b280147304402207ab36040dd879638b2c3f01c8c84333c3e5d19dcd7ec43b76a6da3c08957b1f50220653f95adb1f7378066719b590fc9318b094b781f92ae5d966b2096b17f99931f01fdffffff01905f010000000000160014846226e063cfabc76f5e38bcbb6a8c267e22266e00000000",
+   "script_sig_alone": "cannot_tell",
+   "script_sig_items": 4
+  },
+  {
+   "name": "bare_2_of_2_first_signature_only",
+   "signed": false,
+   "script_pubkey": "5221035a784662a4a20a65bf6aab9ae98a6c068a81c52e4b032c0fb5400c706cfccc56210338b91904e0fea043ee1ea3429cad94b4b6f0eacc1ff3db5e5e2b0483b29570dc52ae",
+   "testmempoolaccept": false,
+   "hex": "0200000001bdb609511593aa83ecc5b25143f0d0a28a38e39b46546d69f70bd91adbeedf39060000004a0047304402203c265ab8a002aa661402c29f7ccb6f6dd095f805da13cbeb0d95299415919fd7022014367cedfcd95c1fdaf3e305a3b3806d143df3ebac40f8ecab59e4748dabb41a0100fdffffff01905f010000000000160014846226e063cfabc76f5e38bcbb6a8c267e22266e00000000",
+   "script_sig_alone": "not_signed",
+   "reject_reason": "mempool-script-verify-flag-failed (Signature must be zero for failed CHECK(MULTI)SIG operation)",
+   "script_sig_items": 3
+  },
+  {
+   "name": "bare_2_of_2_second_signature_only",
+   "signed": false,
+   "script_pubkey": "5221035a784662a4a20a65bf6aab9ae98a6c068a81c52e4b032c0fb5400c706cfccc56210338b91904e0fea043ee1ea3429cad94b4b6f0eacc1ff3db5e5e2b0483b29570dc52ae",
+   "testmempoolaccept": false,
+   "hex": "0200000001bdb609511593aa83ecc5b25143f0d0a28a38e39b46546d69f70bd91adbeedf39070000004a00473044022005687b4832f7c2171907e7ac7c035e290e479ea85423ded561fb4458a4082dbd02201462c21d506d81032077a4a22856567a16be680ae9435c6e0f34cd7e4a40986b0100fdffffff01905f010000000000160014846226e063cfabc76f5e38bcbb6a8c267e22266e00000000",
+   "script_sig_alone": "not_signed",
+   "reject_reason": "mempool-script-verify-flag-failed (Signature must be zero for failed CHECK(MULTI)SIG operation)",
+   "script_sig_items": 3
+  },
+  {
+   "name": "bare_2_of_3_one_signature",
+   "signed": false,
+   "script_pubkey": "5221035a784662a4a20a65bf6aab9ae98a6c068a81c52e4b032c0fb5400c706cfccc56210338b91904e0fea043ee1ea3429cad94b4b6f0eacc1ff3db5e5e2b0483b29570dc21031532e76a08a5625f2a09085debb984e5ee5ea482e92b02fcdc0d5e80b9f7411e53ae",
+   "testmempoolaccept": false,
+   "hex": "0200000001bdb609511593aa83ecc5b25143f0d0a28a38e39b46546d69f70bd91adbeedf39080000004a004730440220139e69ef709cfaacc5c62e34d0c15210d171e1cf4dc9a02bdee4658b62c6722102205d127b18532ede6dfc9fdeb4bfca5cdd5730d27d0dbbe68b19f96b0d532abfc00100fdffffff01905f010000000000160014846226e063cfabc76f5e38bcbb6a8c267e22266e00000000",
+   "script_sig_alone": "not_signed",
+   "reject_reason": "mempool-script-verify-flag-failed (Signature must be zero for failed CHECK(MULTI)SIG operation)",
+   "script_sig_items": 3
+  },
+  {
+   "name": "bare_3_of_3_one_signature",
+   "signed": false,
+   "script_pubkey": "5321035a784662a4a20a65bf6aab9ae98a6c068a81c52e4b032c0fb5400c706cfccc56210338b91904e0fea043ee1ea3429cad94b4b6f0eacc1ff3db5e5e2b0483b29570dc21031532e76a08a5625f2a09085debb984e5ee5ea482e92b02fcdc0d5e80b9f7411e53ae",
+   "testmempoolaccept": false,
+   "hex": "0200000001bdb609511593aa83ecc5b25143f0d0a28a38e39b46546d69f70bd91adbeedf39090000004a0047304402200c1fa23703988404e0994e94943baf2477ce4cb7d6ce60f4d76650e09c03b2c1022043c384b7e7c302984804c939ebe511b8f1150cd45c50e4c68fda06831b0dca890100fdffffff01905f010000000000160014846226e063cfabc76f5e38bcbb6a8c267e22266e00000000",
+   "script_sig_alone": "not_signed",
+   "reject_reason": "mempool-script-verify-flag-failed (Operation not valid with the current stack size)",
+   "script_sig_items": 3
+  },
+  {
+   "name": "bare_3_of_3_two_signatures",
+   "signed": false,
+   "script_pubkey": "5321035a784662a4a20a65bf6aab9ae98a6c068a81c52e4b032c0fb5400c706cfccc56210338b91904e0fea043ee1ea3429cad94b4b6f0eacc1ff3db5e5e2b0483b29570dc21031532e76a08a5625f2a09085debb984e5ee5ea482e92b02fcdc0d5e80b9f7411e53ae",
+   "testmempoolaccept": false,
+   "hex": "0200000001bdb609511593aa83ecc5b25143f0d0a28a38e39b46546d69f70bd91adbeedf390a0000009200473044022041b00c8e8b29e5891bde2360e5f35227285b78b80f2e921f471aeb0fd863d14802202bee61ee0fe2624d2b5a27edb4290c7d280eceead529030dc5130a7d58d8e2b10147304402207d4a1d1d97af989e65cce737b6a064b4415f57c5982b2f60863398375f94105202205a723387e5836f44b53a4a780963e55784f5f088d19c1dd16b170c2d12c009e40100fdffffff01905f010000000000160014846226e063cfabc76f5e38bcbb6a8c267e22266e00000000",
+   "script_sig_alone": "not_signed",
+   "reject_reason": "mempool-script-verify-flag-failed (Signature must be zero for failed CHECK(MULTI)SIG operation)",
+   "script_sig_items": 4
+  },
+  {
+   "name": "bare_1_of_2_no_signature",
+   "signed": false,
+   "script_pubkey": "5121035a784662a4a20a65bf6aab9ae98a6c068a81c52e4b032c0fb5400c706cfccc56210338b91904e0fea043ee1ea3429cad94b4b6f0eacc1ff3db5e5e2b0483b29570dc52ae",
+   "testmempoolaccept": false,
+   "hex": "0200000001bdb609511593aa83ecc5b25143f0d0a28a38e39b46546d69f70bd91adbeedf390b000000020000fdffffff01905f010000000000160014846226e063cfabc76f5e38bcbb6a8c267e22266e00000000",
+   "script_sig_alone": "not_signed",
+   "reject_reason": "mempool-script-verify-flag-failed (Script evaluated without error but finished with a false/empty top stack element)",
+   "script_sig_items": 2
+  },
+  {
+   "name": "bare_2_of_3_no_signature",
+   "signed": false,
+   "script_pubkey": "5221035a784662a4a20a65bf6aab9ae98a6c068a81c52e4b032c0fb5400c706cfccc56210338b91904e0fea043ee1ea3429cad94b4b6f0eacc1ff3db5e5e2b0483b29570dc21031532e76a08a5625f2a09085debb984e5ee5ea482e92b02fcdc0d5e80b9f7411e53ae",
+   "testmempoolaccept": false,
+   "hex": "0200000001bdb609511593aa83ecc5b25143f0d0a28a38e39b46546d69f70bd91adbeedf390c000000020000fdffffff01905f010000000000160014846226e063cfabc76f5e38bcbb6a8c267e22266e00000000",
+   "script_sig_alone": "not_signed",
+   "reject_reason": "mempool-script-verify-flag-failed (Operation not valid with the current stack size)",
+   "script_sig_items": 2
+  },
+  {
+   "name": "p2pk",
+   "signed": true,
+   "script_pubkey": "21035a784662a4a20a65bf6aab9ae98a6c068a81c52e4b032c0fb5400c706cfccc56ac",
+   "testmempoolaccept": true,
+   "hex": "0200000001bdb609511593aa83ecc5b25143f0d0a28a38e39b46546d69f70bd91adbeedf390d0000004847304402205967c489971b4f26aa19bee2d51eea6993e198357304391cbd9c3a6f6a3fc5480220131468486f3211684b462e8be1c99eb45a1386bdf1d77be4e45edf828238410501fdffffff01905f010000000000160014846226e063cfabc76f5e38bcbb6a8c267e22266e00000000",
+   "script_sig_alone": "signed"
+  },
+  {
+   "name": "p2pkh",
+   "signed": true,
+   "script_pubkey": "76a9145c1bd648ed23aa5fd50ba52b2457c11e9e80a6a788ac",
+   "testmempoolaccept": true,
+   "hex": "0200000001bdb609511593aa83ecc5b25143f0d0a28a38e39b46546d69f70bd91adbeedf390e0000006a47304402201486bc52c730452a034086d891a414a8194accd4a5d088c6e03d565b8a76cc6402206625c016d058637c6ad1cc45f41d733d66b459d14e7403a2eac7c8461728fa650121035a784662a4a20a65bf6aab9ae98a6c068a81c52e4b032c0fb5400c706cfccc56fdffffff01905f010000000000160014846226e063cfabc76f5e38bcbb6a8c267e22266e00000000",
+   "script_sig_alone": "signed"
+  },
+  {
+   "name": "bare_op_not_op_verify_signature_op_0",
+   "signed": true,
+   "script_pubkey": "916921035a784662a4a20a65bf6aab9ae98a6c068a81c52e4b032c0fb5400c706cfccc56ac",
+   "testmempoolaccept": false,
+   "hex": "0200000001bdb609511593aa83ecc5b25143f0d0a28a38e39b46546d69f70bd91adbeedf390f0000004947304402205b405d5d7eb8aa824ec4de1156bc9cface42943174166081fe06a27f1d9cc42a02203e5f712bff5522475bcf72089478e29713848ef4317cb87cb1397f7b3ada8a0a0100fdffffff01905f010000000000160014846226e063cfabc76f5e38bcbb6a8c267e22266e00000000",
+   "script_sig_alone": "signed",
+   "reject_reason": "bad-txns-nonstandard-inputs"
+  },
+  {
+   "name": "p2sh_if_signature_op_0",
+   "signed": true,
+   "script_pubkey": "a914d4dbc78e4427d54983a6f7176f6bc06f9f6ce3cd87",
+   "testmempoolaccept": true,
+   "hex": "0200000001bdb609511593aa83ecc5b25143f0d0a28a38e39b46546d69f70bd91adbeedf391000000093483045022100c5f97959c8dfa2ab686016e009c5383895bc35e3c916d7cfeda751671b005ffa02202437d38fbd78462201608e0d2b3801b9dcd1ffd1492ff5e4051de225801a4e130100486321035a784662a4a20a65bf6aab9ae98a6c068a81c52e4b032c0fb5400c706cfccc5667210338b91904e0fea043ee1ea3429cad94b4b6f0eacc1ff3db5e5e2b0483b29570dc68acfdffffff01905f010000000000160014846226e063cfabc76f5e38bcbb6a8c267e22266e00000000",
+   "script_sig_alone": "signed"
+  },
+  {
+   "name": "p2sh_if_multisig_dummy_signature_op_0",
+   "signed": true,
+   "script_pubkey": "a914e94c8598c9f4bd01547d5770c7318312fb3dfbbd87",
+   "testmempoolaccept": true,
+   "hex": "0200000001bdb609511593aa83ecc5b25143f0d0a28a38e39b46546d69f70bd91adbeedf3911000000ba004830450221008fedc31608b84ce54c1179e11d3089295067b1da4df1c0c8fd2f690d19bf4e47022027b3c35b780d1fe3882d0b33da59a5ee58cd49ff194a7d76554014ff381e655401004c6d6321035a784662a4a20a65bf6aab9ae98a6c068a81c52e4b032c0fb5400c706cfccc56ac6751210338b91904e0fea043ee1ea3429cad94b4b6f0eacc1ff3db5e5e2b0483b29570dc21031532e76a08a5625f2a09085debb984e5ee5ea482e92b02fcdc0d5e80b9f7411e52ae68fdffffff01905f010000000000160014846226e063cfabc76f5e38bcbb6a8c267e22266e00000000",
+   "script_sig_alone": "signed"
+  },
+  {
+   "name": "p2wsh_if_multisig_dummy_signature_empty",
+   "signed": true,
+   "script_pubkey": "0020129df31816c3bb04f8e99234a8e6ee5ea1268756ee64585babca79fc083b45c0",
+   "testmempoolaccept": true,
+   "hex": "02000000000101bdb609511593aa83ecc5b25143f0d0a28a38e39b46546d69f70bd91adbeedf391200000000fdffffff01905f010000000000160014846226e063cfabc76f5e38bcbb6a8c267e22266e0400483045022100bec2094455f6186e2105e1d503f1e62860b10b6045fbe75f68010462fd3819c302200952e035b5eb23e6efa49f92cd162898dd53e4e2fa2e3bb76693db993410418301006d6321035a784662a4a20a65bf6aab9ae98a6c068a81c52e4b032c0fb5400c706cfccc56ac6751210338b91904e0fea043ee1ea3429cad94b4b6f0eacc1ff3db5e5e2b0483b29570dc21031532e76a08a5625f2a09085debb984e5ee5ea482e92b02fcdc0d5e80b9f7411e52ae6800000000",
+   "script_sig_alone": "signed"
+  },
+  {
+   "name": "p2sh_p2wsh_if_multisig_dummy_signature_empty",
+   "signed": true,
+   "script_pubkey": "a91468ae6ce733d1af4f05e9307ca11c4af082dcff7187",
+   "testmempoolaccept": true,
+   "hex": "02000000000101bdb609511593aa83ecc5b25143f0d0a28a38e39b46546d69f70bd91adbeedf391300000023220020129df31816c3bb04f8e99234a8e6ee5ea1268756ee64585babca79fc083b45c0fdffffff01905f010000000000160014846226e063cfabc76f5e38bcbb6a8c267e22266e0400483045022100e848ce67f0e7b283f98855c0bfa01a39bec3877502bea62bf283414c7179ad5b022027d5c86e6b80364cde1bd5d44a61391b0810cd2243f993482a7b0fed70e9c8d001006d6321035a784662a4a20a65bf6aab9ae98a6c068a81c52e4b032c0fb5400c706cfccc56ac6751210338b91904e0fea043ee1ea3429cad94b4b6f0eacc1ff3db5e5e2b0483b29570dc21031532e76a08a5625f2a09085debb984e5ee5ea482e92b02fcdc0d5e80b9f7411e52ae6800000000",
+   "script_sig_alone": "signed"
+  },
+  {
+   "name": "random_000_1_of_3_signatures_0",
+   "signed": false,
+   "script_pubkey": "512103ce116883688cd49a63e0963eb066bb262170bc18cfa752a64ba1fadb0970a7a4210338b91904e0fea043ee1ea3429cad94b4b6f0eacc1ff3db5e5e2b0483b29570dc21020594d71f3fe89e62405fb9933608960cb3e6abe3debe3c662cfd31eadf8cac5253ae",
+   "testmempoolaccept": false,
+   "hex": "0200000001bdb609511593aa83ecc5b25143f0d0a28a38e39b46546d69f70bd91adbeedf3914000000020000fdffffff01905f010000000000160014846226e063cfabc76f5e38bcbb6a8c267e22266e00000000",
+   "script_sig_alone": "not_signed",
+   "reject_reason": "mempool-script-verify-flag-failed (Script evaluated without error but finished with a false/empty top stack element)"
+  },
+  {
+   "name": "random_005_2_of_3_signatures_1",
+   "signed": false,
+   "script_pubkey": "5221031532e76a08a5625f2a09085debb984e5ee5ea482e92b02fcdc0d5e80b9f7411e210242a746e56072df5bbbd02c71499f0bc11a7cd5d42fcdced5a67e1b01369689cf2102e0ae7205acc5ee752be44a1b94b0ea78abcee2d6a55ce9155b94e66764ef3b6053ae",
+   "testmempoolaccept": false,
+   "hex": "0200000001bdb609511593aa83ecc5b25143f0d0a28a38e39b46546d69f70bd91adbeedf39190000004a0047304402206f3ffb6c7fb883f254457d484cb27fe6d1f21f33dabf63e99e713c29003fd50302200eb24a42e302916b89a0456cfe23fbbc71e9a6415a54bcd92fafb802f90937090100fdffffff01905f010000000000160014846226e063cfabc76f5e38bcbb6a8c267e22266e00000000",
+   "script_sig_alone": "not_signed",
+   "reject_reason": "mempool-script-verify-flag-failed (Signature must be zero for failed CHECK(MULTI)SIG operation)"
+  },
+  {
+   "name": "random_010_2_of_2_signatures_1",
+   "signed": false,
+   "script_pubkey": "52210242a746e56072df5bbbd02c71499f0bc11a7cd5d42fcdced5a67e1b01369689cf2102a14d7340028522e12ffad09c4921796843aa9d1666ae4fbfce9222618b89252752ae",
+   "testmempoolaccept": false,
+   "hex": "0200000001bdb609511593aa83ecc5b25143f0d0a28a38e39b46546d69f70bd91adbeedf391e0000004a0047304402200102097864d340ee5b79b055bae89c71ae3d89842c8e1195b95154d323f58ce5022053f7614e60347d1821fe73fbabc47f889f090820f30f4320da40366fb31e821c0100fdffffff01905f010000000000160014846226e063cfabc76f5e38bcbb6a8c267e22266e00000000",
+   "script_sig_alone": "not_signed",
+   "reject_reason": "mempool-script-verify-flag-failed (Signature must be zero for failed CHECK(MULTI)SIG operation)"
+  },
+  {
+   "name": "random_015_2_of_2_signatures_1",
+   "signed": false,
+   "script_pubkey": "522102a14d7340028522e12ffad09c4921796843aa9d1666ae4fbfce9222618b892527210338b91904e0fea043ee1ea3429cad94b4b6f0eacc1ff3db5e5e2b0483b29570dc52ae",
+   "testmempoolaccept": false,
+   "hex": "0200000001bdb609511593aa83ecc5b25143f0d0a28a38e39b46546d69f70bd91adbeedf39230000004a00473044022072b8e1ef2414130505e619f32ca2f0a9f82159e1e58d3d3e3c239534c685cdc202205ea95defc69b02765f4ba16a19f0593efcc4e6686ca61cf4baa3cace193e618f0100fdffffff01905f010000000000160014846226e063cfabc76f5e38bcbb6a8c267e22266e00000000",
+   "script_sig_alone": "not_signed",
+   "reject_reason": "mempool-script-verify-flag-failed (Signature must be zero for failed CHECK(MULTI)SIG operation)"
+  },
+  {
+   "name": "random_020_2_of_3_signatures_2",
+   "signed": true,
+   "script_pubkey": "52210276d896c55c7870b4052b3b8f65e4ed6a7a331c8c7acf95f2398eb69e9ca8656b2102c2a84c8bb24af9aa49c76884d2a942a20781d2133e10b7d65c23e8ffc998f864210338b91904e0fea043ee1ea3429cad94b4b6f0eacc1ff3db5e5e2b0483b29570dc53ae",
+   "testmempoolaccept": true,
+   "hex": "0200000001bdb609511593aa83ecc5b25143f0d0a28a38e39b46546d69f70bd91adbeedf39280000009100473044022060d5aea56f9253e3fd3dfd550b8e30ba400832414ffb368c415a2e2fa14bdaf30220019e10065bb58e808735ea75b6935ec31c8acee97f9cfa3b46d38e7e99216edf0147304402203f0f8771ba14a8c13ccf5572a14aa2bcb4b0a85764c8b0739a37c4a35408de3002201b065267bc79987c65db42d866833b0ac5667dcab831b8e599f26afb50e4c0b701fdffffff01905f010000000000160014846226e063cfabc76f5e38bcbb6a8c267e22266e00000000",
+   "script_sig_alone": "cannot_tell"
+  },
+  {
+   "name": "random_025_3_of_3_signatures_3",
+   "signed": true,
+   "script_pubkey": "532102958bb05c47f446ab40a947f51f4b354866afb4129fbf5fb82d7565486cfa63d6210276d896c55c7870b4052b3b8f65e4ed6a7a331c8c7acf95f2398eb69e9ca8656b210242a746e56072df5bbbd02c71499f0bc11a7cd5d42fcdced5a67e1b01369689cf53ae",
+   "testmempoolaccept": true,
+   "hex": "0200000001bdb609511593aa83ecc5b25143f0d0a28a38e39b46546d69f70bd91adbeedf392d000000d90047304402204542450623af80c860a3b2e39b4ba06fde9b7a62e23a81c78c79758271aa530402203ff22612bdacaf6ca50891f121f09d53c6b78247e945fb5551b409e825318fac0147304402201527d038a96ae17b5b53b57a4733b9cdafcb602c411e07b024f214bcb699172a022003dda16cb1684bf0d32c3b4b65d1bbb120faf18ac5f7b80688ddbefa0923fb5f0147304402201475234978dfe9c6bf270f237db15d7143e32447e781b3e28340fcd4ca3853e1022041394cbf7f27f08ae4a8fd94a560a16b5c7c8330c13bf162090c9958a043300b01fdffffff01905f010000000000160014846226e063cfabc76f5e38bcbb6a8c267e22266e00000000",
+   "script_sig_alone": "cannot_tell"
+  },
+  {
+   "name": "random_030_3_of_3_signatures_2",
+   "signed": false,
+   "script_pubkey": "532102e0ae7205acc5ee752be44a1b94b0ea78abcee2d6a55ce9155b94e66764ef3b60210338b91904e0fea043ee1ea3429cad94b4b6f0eacc1ff3db5e5e2b0483b29570dc210276d896c55c7870b4052b3b8f65e4ed6a7a331c8c7acf95f2398eb69e9ca8656b53ae",
+   "testmempoolaccept": false,
+   "hex": "0200000001bdb609511593aa83ecc5b25143f0d0a28a38e39b46546d69f70bd91adbeedf3932000000920047304402204f932a57221180dc70f24e14e5d841706730db19b5221f817c80d0ebd5bae84002202fdb6ed04a8e50c683911b4e53d3e82f4fa4dd45078c653d4d59b824035d129d01473044022073fa88be9e01b52bf2d79f37715f3d7502ec78c6d6f064b01d7bdb66eb1d103a02203acd531d94ddae66ccd61167911c343748b3a24a374821b2aa5d43956d68558a0100fdffffff01905f010000000000160014846226e063cfabc76f5e38bcbb6a8c267e22266e00000000",
+   "script_sig_alone": "not_signed",
+   "reject_reason": "mempool-script-verify-flag-failed (Signature must be zero for failed CHECK(MULTI)SIG operation)"
+  },
+  {
+   "name": "random_035_3_of_3_signatures_2",
+   "signed": false,
+   "script_pubkey": "532102958bb05c47f446ab40a947f51f4b354866afb4129fbf5fb82d7565486cfa63d6210242a746e56072df5bbbd02c71499f0bc11a7cd5d42fcdced5a67e1b01369689cf210338b91904e0fea043ee1ea3429cad94b4b6f0eacc1ff3db5e5e2b0483b29570dc53ae",
+   "testmempoolaccept": false,
+   "hex": "0200000001bdb609511593aa83ecc5b25143f0d0a28a38e39b46546d69f70bd91adbeedf3937000000920047304402207645f25acf1d99459a787f0dec6090b3fcecf05af3671eb8ac21d5a5214bfea202204c672fb168035e7053bf441795edbdca114e7fb2098a125418c22ff603ea57e9014730440220749034d343f935f61721216ee8d1d5e6312a19722c716465bff2beddb911278a022034ceb4a7cbc857ab7f170b04928553e43219e7861805d885aee8f1f9a8f9ac5d0100fdffffff01905f010000000000160014846226e063cfabc76f5e38bcbb6a8c267e22266e00000000",
+   "script_sig_alone": "not_signed",
+   "reject_reason": "mempool-script-verify-flag-failed (Signature must be zero for failed CHECK(MULTI)SIG operation)"
+  },
+  {
+   "name": "random_040_2_of_3_signatures_0",
+   "signed": false,
+   "script_pubkey": "522102958bb05c47f446ab40a947f51f4b354866afb4129fbf5fb82d7565486cfa63d621020594d71f3fe89e62405fb9933608960cb3e6abe3debe3c662cfd31eadf8cac522102a14d7340028522e12ffad09c4921796843aa9d1666ae4fbfce9222618b89252753ae",
+   "testmempoolaccept": false,
+   "hex": "0200000001bdb609511593aa83ecc5b25143f0d0a28a38e39b46546d69f70bd91adbeedf393c000000020000fdffffff01905f010000000000160014846226e063cfabc76f5e38bcbb6a8c267e22266e00000000",
+   "script_sig_alone": "not_signed",
+   "reject_reason": "mempool-script-verify-flag-failed (Operation not valid with the current stack size)"
+  },
+  {
+   "name": "random_045_1_of_1_signatures_1",
+   "signed": true,
+   "script_pubkey": "512103db7efdebd684914b4062e439a1a7be54f554908e1162f6cfa8216cab558d8c8e51ae",
+   "testmempoolaccept": true,
+   "hex": "0200000001bdb609511593aa83ecc5b25143f0d0a28a38e39b46546d69f70bd91adbeedf394100000049004730440220165509a2df374e80361f2c93da5d955120e0467b3d9dfc103b9d3f6ff8ff1d7c02202ed5e705f44421bf4b362ed200c220c05648856e93b317e3a73c96d3a0ef5ea501fdffffff01905f010000000000160014846226e063cfabc76f5e38bcbb6a8c267e22266e00000000",
+   "script_sig_alone": "cannot_tell"
+  },
+  {
+   "name": "random_050_2_of_2_signatures_2",
+   "signed": true,
+   "script_pubkey": "52210276d896c55c7870b4052b3b8f65e4ed6a7a331c8c7acf95f2398eb69e9ca8656b2102958bb05c47f446ab40a947f51f4b354866afb4129fbf5fb82d7565486cfa63d652ae",
+   "testmempoolaccept": true,
+   "hex": "0200000001bdb609511593aa83ecc5b25143f0d0a28a38e39b46546d69f70bd91adbeedf39460000009100473044022017a3e1508f27a7e27daa6bca7ee5fbebfa057348431b7ab8e69318f76b3cc4ff02206be95212eec16d34ec88a4f1d462afb3d7f2021a58d6e04057bb52b6d6007b7e014730440220188f7b49445d6c95944327f576ea56f7641521ce40818831270de0dd9c0f4b4f02206d171eacad2e4b7f3d38d38448c4d5bcb4f4ccbefdc49fc584cb2bfc9693f58101fdffffff01905f010000000000160014846226e063cfabc76f5e38bcbb6a8c267e22266e00000000",
+   "script_sig_alone": "cannot_tell"
+  },
+  {
+   "name": "random_055_2_of_3_signatures_0",
+   "signed": false,
+   "script_pubkey": "5221020594d71f3fe89e62405fb9933608960cb3e6abe3debe3c662cfd31eadf8cac522102958bb05c47f446ab40a947f51f4b354866afb4129fbf5fb82d7565486cfa63d62102a14d7340028522e12ffad09c4921796843aa9d1666ae4fbfce9222618b89252753ae",
+   "testmempoolaccept": false,
+   "hex": "0200000001bdb609511593aa83ecc5b25143f0d0a28a38e39b46546d69f70bd91adbeedf394b000000020000fdffffff01905f010000000000160014846226e063cfabc76f5e38bcbb6a8c267e22266e00000000",
+   "script_sig_alone": "not_signed",
+   "reject_reason": "mempool-script-verify-flag-failed (Operation not valid with the current stack size)"
+  },
+  {
+   "name": "random_060_1_of_2_signatures_0",
+   "signed": false,
+   "script_pubkey": "5121031532e76a08a5625f2a09085debb984e5ee5ea482e92b02fcdc0d5e80b9f7411e21035a784662a4a20a65bf6aab9ae98a6c068a81c52e4b032c0fb5400c706cfccc5652ae",
+   "testmempoolaccept": false,
+   "hex": "0200000001bdb609511593aa83ecc5b25143f0d0a28a38e39b46546d69f70bd91adbeedf3950000000020000fdffffff01905f010000000000160014846226e063cfabc76f5e38bcbb6a8c267e22266e00000000",
+   "script_sig_alone": "not_signed",
+   "reject_reason": "mempool-script-verify-flag-failed (Script evaluated without error but finished with a false/empty top stack element)"
+  },
+  {
+   "name": "random_065_1_of_3_signatures_0",
+   "signed": false,
+   "script_pubkey": "51210242a746e56072df5bbbd02c71499f0bc11a7cd5d42fcdced5a67e1b01369689cf2102e0ae7205acc5ee752be44a1b94b0ea78abcee2d6a55ce9155b94e66764ef3b602103db7efdebd684914b4062e439a1a7be54f554908e1162f6cfa8216cab558d8c8e53ae",
+   "testmempoolaccept": false,
+   "hex": "0200000001bdb609511593aa83ecc5b25143f0d0a28a38e39b46546d69f70bd91adbeedf3955000000020000fdffffff01905f010000000000160014846226e063cfabc76f5e38bcbb6a8c267e22266e00000000",
+   "script_sig_alone": "not_signed",
+   "reject_reason": "mempool-script-verify-flag-failed (Script evaluated without error but finished with a false/empty top stack element)"
+  },
+  {
+   "name": "random_070_1_of_2_signatures_0",
+   "signed": false,
+   "script_pubkey": "5121035a784662a4a20a65bf6aab9ae98a6c068a81c52e4b032c0fb5400c706cfccc5621031532e76a08a5625f2a09085debb984e5ee5ea482e92b02fcdc0d5e80b9f7411e52ae",
+   "testmempoolaccept": false,
+   "hex": "0200000001bdb609511593aa83ecc5b25143f0d0a28a38e39b46546d69f70bd91adbeedf395a000000020000fdffffff01905f010000000000160014846226e063cfabc76f5e38bcbb6a8c267e22266e00000000",
+   "script_sig_alone": "not_signed",
+   "reject_reason": "mempool-script-verify-flag-failed (Script evaluated without error but finished with a false/empty top stack element)"
+  },
+  {
+   "name": "random_075_2_of_2_signatures_2",
+   "signed": true,
+   "script_pubkey": "522102c2a84c8bb24af9aa49c76884d2a942a20781d2133e10b7d65c23e8ffc998f8642102e0ae7205acc5ee752be44a1b94b0ea78abcee2d6a55ce9155b94e66764ef3b6052ae",
+   "testmempoolaccept": true,
+   "hex": "0200000001bdb609511593aa83ecc5b25143f0d0a28a38e39b46546d69f70bd91adbeedf395f00000091004730440220188fb731572b528debcc81dff648e9a0fa545ba7796e1fc10a1765a00eab2a820220556b7fa655c9e3b7c57bdb68be9407bf66ed46d366994ef762aa9e145b809b8a0147304402204812f382508835ab17e17c9e304c1b69e4ff4ae4d611315454e6eba5d263b88b02206d74fb85d3874f61ea07d47a30c94e61210b16c16b7674bc5e947e2178fe847d01fdffffff01905f010000000000160014846226e063cfabc76f5e38bcbb6a8c267e22266e00000000",
+   "script_sig_alone": "cannot_tell"
+  },
+  {
+   "name": "random_080_2_of_3_signatures_2",
+   "signed": true,
+   "script_pubkey": "5221020594d71f3fe89e62405fb9933608960cb3e6abe3debe3c662cfd31eadf8cac52210338b91904e0fea043ee1ea3429cad94b4b6f0eacc1ff3db5e5e2b0483b29570dc210276d896c55c7870b4052b3b8f65e4ed6a7a331c8c7acf95f2398eb69e9ca8656b53ae",
+   "testmempoolaccept": true,
+   "hex": "0200000001bdb609511593aa83ecc5b25143f0d0a28a38e39b46546d69f70bd91adbeedf396400000091004730440220610225432b47a029042a3260ec2920ed356ce169d6b82cd61e03fd9bfd44f7f20220170f426c3e6826ef155012e5d2219fe84d47dc38bf4c55167e942a469007ce12014730440220095cb6afa52eb89fdc10ec1076a3e307b03b5e3d04ea90277c25fa6540d7165002204072640969cf95a0a9f33cc9b1f16fe1333a082f9e4f58b141d385adf94d755401fdffffff01905f010000000000160014846226e063cfabc76f5e38bcbb6a8c267e22266e00000000",
+   "script_sig_alone": "cannot_tell"
+  },
+  {
+   "name": "random_085_2_of_2_signatures_2",
+   "signed": true,
+   "script_pubkey": "5221020594d71f3fe89e62405fb9933608960cb3e6abe3debe3c662cfd31eadf8cac52210338b91904e0fea043ee1ea3429cad94b4b6f0eacc1ff3db5e5e2b0483b29570dc52ae",
+   "testmempoolaccept": true,
+   "hex": "0200000001bdb609511593aa83ecc5b25143f0d0a28a38e39b46546d69f70bd91adbeedf39690000009100473044022068b1b7ade9b6b05e2acbcdeb8333423bcea7bb95a1cc3ce7ef424e844cf5bbcb02201112eb3b03e98a10b3fbdbca1a42b744d941f5fa1e5d229ba9f4aa86d639d4ff0147304402202c432d333b93de24cfba5e48bff3001d739ee0935440485d58189b457c670549022039376d2ef40c3a0703de4cb194beecc07e15d50400c033dbfc9df5624a286cba01fdffffff01905f010000000000160014846226e063cfabc76f5e38bcbb6a8c267e22266e00000000",
+   "script_sig_alone": "cannot_tell"
+  },
+  {
+   "name": "random_090_2_of_3_signatures_1",
+   "signed": false,
+   "script_pubkey": "522102a14d7340028522e12ffad09c4921796843aa9d1666ae4fbfce9222618b8925272103ce116883688cd49a63e0963eb066bb262170bc18cfa752a64ba1fadb0970a7a42102e0ae7205acc5ee752be44a1b94b0ea78abcee2d6a55ce9155b94e66764ef3b6053ae",
+   "testmempoolaccept": false,
+   "hex": "0200000001bdb609511593aa83ecc5b25143f0d0a28a38e39b46546d69f70bd91adbeedf396e0000004a0047304402205caa4f65edc8966b03998dcf2a08b9d7ce4378b913a541d3670d7f5326748e2b022059281af9cf90489b5308c65bd119237d34ff90bc1681dece689cd44645adbdbf0100fdffffff01905f010000000000160014846226e063cfabc76f5e38bcbb6a8c267e22266e00000000",
+   "script_sig_alone": "not_signed",
+   "reject_reason": "mempool-script-verify-flag-failed (Signature must be zero for failed CHECK(MULTI)SIG operation)"
+  },
+  {
+   "name": "random_095_2_of_3_signatures_0",
+   "signed": false,
+   "script_pubkey": "522103db7efdebd684914b4062e439a1a7be54f554908e1162f6cfa8216cab558d8c8e2102a14d7340028522e12ffad09c4921796843aa9d1666ae4fbfce9222618b892527210242a746e56072df5bbbd02c71499f0bc11a7cd5d42fcdced5a67e1b01369689cf53ae",
+   "testmempoolaccept": false,
+   "hex": "0200000001bdb609511593aa83ecc5b25143f0d0a28a38e39b46546d69f70bd91adbeedf3973000000020000fdffffff01905f010000000000160014846226e063cfabc76f5e38bcbb6a8c267e22266e00000000",
+   "script_sig_alone": "not_signed",
+   "reject_reason": "mempool-script-verify-flag-failed (Operation not valid with the current stack size)"
+  },
+  {
+   "name": "random_100_1_of_2_signatures_1",
+   "signed": true,
+   "script_pubkey": "512102e0ae7205acc5ee752be44a1b94b0ea78abcee2d6a55ce9155b94e66764ef3b602102958bb05c47f446ab40a947f51f4b354866afb4129fbf5fb82d7565486cfa63d652ae",
+   "testmempoolaccept": true,
+   "hex": "0200000001bdb609511593aa83ecc5b25143f0d0a28a38e39b46546d69f70bd91adbeedf397800000049004730440220634fd2bfd8e05d3e56ae54e7ad3f292ad69a7853d4618ee8260f953d03ff65dd0220761cdcefb1c836bef294de95835966fb31b147fee84511dfe7ac6e7e3eefd97801fdffffff01905f010000000000160014846226e063cfabc76f5e38bcbb6a8c267e22266e00000000",
+   "script_sig_alone": "cannot_tell"
+  },
+  {
+   "name": "random_105_2_of_2_signatures_0",
+   "signed": false,
+   "script_pubkey": "52210338b91904e0fea043ee1ea3429cad94b4b6f0eacc1ff3db5e5e2b0483b29570dc210242a746e56072df5bbbd02c71499f0bc11a7cd5d42fcdced5a67e1b01369689cf52ae",
+   "testmempoolaccept": false,
+   "hex": "0200000001bdb609511593aa83ecc5b25143f0d0a28a38e39b46546d69f70bd91adbeedf397d000000020000fdffffff01905f010000000000160014846226e063cfabc76f5e38bcbb6a8c267e22266e00000000",
+   "script_sig_alone": "not_signed",
+   "reject_reason": "mempool-script-verify-flag-failed (Operation not valid with the current stack size)"
+  },
+  {
+   "name": "random_110_2_of_3_signatures_2",
+   "signed": true,
+   "script_pubkey": "5221031532e76a08a5625f2a09085debb984e5ee5ea482e92b02fcdc0d5e80b9f7411e21035a784662a4a20a65bf6aab9ae98a6c068a81c52e4b032c0fb5400c706cfccc562102e0ae7205acc5ee752be44a1b94b0ea78abcee2d6a55ce9155b94e66764ef3b6053ae",
+   "testmempoolaccept": true,
+   "hex": "0200000001bdb609511593aa83ecc5b25143f0d0a28a38e39b46546d69f70bd91adbeedf3982000000910047304402200556f35f9cdf9757bb07cabbdbb29f934cc4ba0c2167f1390a2db6c4f5618de102202d0b9efbb5bc1f4531a143d5c593b51bb0c4f8265728744a59c7f55895b0c57b014730440220533b02d30a4cb950667aa23d758f5134357e5f6fd5a238dbd1874b946aa26dec022062235f94639aa5b775cf3d7a978769b2ac12f85d8844d938583bb29e0450258b01fdffffff01905f010000000000160014846226e063cfabc76f5e38bcbb6a8c267e22266e00000000",
+   "script_sig_alone": "cannot_tell"
+  },
+  {
+   "name": "random_115_2_of_2_signatures_0",
+   "signed": false,
+   "script_pubkey": "52210242a746e56072df5bbbd02c71499f0bc11a7cd5d42fcdced5a67e1b01369689cf2103db7efdebd684914b4062e439a1a7be54f554908e1162f6cfa8216cab558d8c8e52ae",
+   "testmempoolaccept": false,
+   "hex": "0200000001bdb609511593aa83ecc5b25143f0d0a28a38e39b46546d69f70bd91adbeedf3987000000020000fdffffff01905f010000000000160014846226e063cfabc76f5e38bcbb6a8c267e22266e00000000",
+   "script_sig_alone": "not_signed",
+   "reject_reason": "mempool-script-verify-flag-failed (Operation not valid with the current stack size)"
+  },
+  {
+   "name": "random_120_3_of_3_signatures_3",
+   "signed": true,
+   "script_pubkey": "532102a14d7340028522e12ffad09c4921796843aa9d1666ae4fbfce9222618b8925272103ce116883688cd49a63e0963eb066bb262170bc18cfa752a64ba1fadb0970a7a42103db7efdebd684914b4062e439a1a7be54f554908e1162f6cfa8216cab558d8c8e53ae",
+   "testmempoolaccept": true,
+   "hex": "0200000001bdb609511593aa83ecc5b25143f0d0a28a38e39b46546d69f70bd91adbeedf398c000000d9004730440220332c89d3a3034501bd886e595cd5b7891e9df415ce830c09f2e3bec7064ea2490220671d563ca366bbee8ac18d25f78e7ccddcd4a498ae9a8a0d1c4a61a385e470790147304402202c09c2b2802da3d9bf3602a7d08da601b188899547f94e8756ce97eeec8f5dc502206476dfbf7dd55b91a2aacc77cf84de18f09bba6a84827ccae8efe65e40803bc601473044022033adb1f8f102490c3cfa8e11196d262401bddf19d132ebdf31d319fc65a8009c02205c8451060b3626b8ed31a6f2bd208350dae7c449457b717cb366cc1c89c4389001fdffffff01905f010000000000160014846226e063cfabc76f5e38bcbb6a8c267e22266e00000000",
+   "script_sig_alone": "cannot_tell"
+  },
+  {
+   "name": "random_125_1_of_2_signatures_1",
+   "signed": true,
+   "script_pubkey": "5121035a784662a4a20a65bf6aab9ae98a6c068a81c52e4b032c0fb5400c706cfccc562102958bb05c47f446ab40a947f51f4b354866afb4129fbf5fb82d7565486cfa63d652ae",
+   "testmempoolaccept": true,
+   "hex": "0200000001bdb609511593aa83ecc5b25143f0d0a28a38e39b46546d69f70bd91adbeedf3991000000490047304402201c257e66f812c501b550aeb3a4bacc845891f6c0af890c65e2c86b81e98c449602202ad4941e048e53deb78ba2af2126bc582ace4f73baa8cc9cf1d39a5a8b8b11d101fdffffff01905f010000000000160014846226e063cfabc76f5e38bcbb6a8c267e22266e00000000",
+   "script_sig_alone": "cannot_tell"
+  },
+  {
+   "name": "random_130_3_of_3_signatures_1",
+   "signed": false,
+   "script_pubkey": "532102a14d7340028522e12ffad09c4921796843aa9d1666ae4fbfce9222618b8925272103db7efdebd684914b4062e439a1a7be54f554908e1162f6cfa8216cab558d8c8e2102e0ae7205acc5ee752be44a1b94b0ea78abcee2d6a55ce9155b94e66764ef3b6053ae",
+   "testmempoolaccept": false,
+   "hex": "0200000001bdb609511593aa83ecc5b25143f0d0a28a38e39b46546d69f70bd91adbeedf39960000004a004730440220590fa7945fb13b00c367e79280767388759037fba1b86ce5d20bd6ae4f82448e02201f29b69ffcf2e65aa2fc0e1c61a89d621f5bdcd33630b28efeed14b01a87e4920100fdffffff01905f010000000000160014846226e063cfabc76f5e38bcbb6a8c267e22266e00000000",
+   "script_sig_alone": "not_signed",
+   "reject_reason": "mempool-script-verify-flag-failed (Operation not valid with the current stack size)"
+  },
+  {
+   "name": "random_135_2_of_2_signatures_0",
+   "signed": false,
+   "script_pubkey": "52210338b91904e0fea043ee1ea3429cad94b4b6f0eacc1ff3db5e5e2b0483b29570dc2103db7efdebd684914b4062e439a1a7be54f554908e1162f6cfa8216cab558d8c8e52ae",
+   "testmempoolaccept": false,
+   "hex": "0200000001bdb609511593aa83ecc5b25143f0d0a28a38e39b46546d69f70bd91adbeedf399b000000020000fdffffff01905f010000000000160014846226e063cfabc76f5e38bcbb6a8c267e22266e00000000",
+   "script_sig_alone": "not_signed",
+   "reject_reason": "mempool-script-verify-flag-failed (Operation not valid with the current stack size)"
+  },
+  {
+   "name": "random_140_2_of_2_signatures_1",
+   "signed": false,
+   "script_pubkey": "522102e0ae7205acc5ee752be44a1b94b0ea78abcee2d6a55ce9155b94e66764ef3b60210338b91904e0fea043ee1ea3429cad94b4b6f0eacc1ff3db5e5e2b0483b29570dc52ae",
+   "testmempoolaccept": false,
+   "hex": "0200000001bdb609511593aa83ecc5b25143f0d0a28a38e39b46546d69f70bd91adbeedf39a00000004a0047304402206937ae23f58558033ff30ced30338138e3b9735c9d49de7a5a82e4ab9345d8fe02204f20f7c7c25b04403cf1c26ca8f556c5d5a9dd06a65b8d5923c7c7b33dedf1bd0100fdffffff01905f010000000000160014846226e063cfabc76f5e38bcbb6a8c267e22266e00000000",
+   "script_sig_alone": "not_signed",
+   "reject_reason": "mempool-script-verify-flag-failed (Signature must be zero for failed CHECK(MULTI)SIG operation)"
+  },
+  {
+   "name": "random_145_2_of_2_signatures_0",
+   "signed": false,
+   "script_pubkey": "5221035a784662a4a20a65bf6aab9ae98a6c068a81c52e4b032c0fb5400c706cfccc562102e0ae7205acc5ee752be44a1b94b0ea78abcee2d6a55ce9155b94e66764ef3b6052ae",
+   "testmempoolaccept": false,
+   "hex": "0200000001bdb609511593aa83ecc5b25143f0d0a28a38e39b46546d69f70bd91adbeedf39a5000000020000fdffffff01905f010000000000160014846226e063cfabc76f5e38bcbb6a8c267e22266e00000000",
+   "script_sig_alone": "not_signed",
+   "reject_reason": "mempool-script-verify-flag-failed (Operation not valid with the current stack size)"
+  },
+  {
+   "name": "random_150_1_of_2_signatures_1",
+   "signed": true,
+   "script_pubkey": "5121035a784662a4a20a65bf6aab9ae98a6c068a81c52e4b032c0fb5400c706cfccc5621020594d71f3fe89e62405fb9933608960cb3e6abe3debe3c662cfd31eadf8cac5252ae",
+   "testmempoolaccept": true,
+   "hex": "0200000001bdb609511593aa83ecc5b25143f0d0a28a38e39b46546d69f70bd91adbeedf39aa00000049004730440220021ff31144e1fa34f08700373004cb89b9f622ce42a0f334a03738ec574b98800220405697768089463063eed5496c2d1d9ddf9917837b9a65fe5edff08d599673ce01fdffffff01905f010000000000160014846226e063cfabc76f5e38bcbb6a8c267e22266e00000000",
+   "script_sig_alone": "cannot_tell"
+  },
+  {
+   "name": "random_155_1_of_1_signatures_0",
+   "signed": false,
+   "script_pubkey": "512103db7efdebd684914b4062e439a1a7be54f554908e1162f6cfa8216cab558d8c8e51ae",
+   "testmempoolaccept": false,
+   "hex": "0200000001bdb609511593aa83ecc5b25143f0d0a28a38e39b46546d69f70bd91adbeedf39af000000020000fdffffff01905f010000000000160014846226e063cfabc76f5e38bcbb6a8c267e22266e00000000",
+   "script_sig_alone": "not_signed",
+   "reject_reason": "mempool-script-verify-flag-failed (Script evaluated without error but finished with a false/empty top stack element)"
+  },
+  {
+   "name": "random_160_2_of_3_signatures_1",
+   "signed": false,
+   "script_pubkey": "522103db7efdebd684914b4062e439a1a7be54f554908e1162f6cfa8216cab558d8c8e210338b91904e0fea043ee1ea3429cad94b4b6f0eacc1ff3db5e5e2b0483b29570dc2102c2a84c8bb24af9aa49c76884d2a942a20781d2133e10b7d65c23e8ffc998f86453ae",
+   "testmempoolaccept": false,
+   "hex": "0200000001bdb609511593aa83ecc5b25143f0d0a28a38e39b46546d69f70bd91adbeedf39b40000004a0047304402200a22fb72be652bc86bb683bf3ed6926ba8fbee3765f0598688405b970c91fd4b02206b220d07149c84b5f80c0115586fa00343571f4a708e15668bff8b4b61587f320100fdffffff01905f010000000000160014846226e063cfabc76f5e38bcbb6a8c267e22266e00000000",
+   "script_sig_alone": "not_signed",
+   "reject_reason": "mempool-script-verify-flag-failed (Signature must be zero for failed CHECK(MULTI)SIG operation)"
+  },
+  {
+   "name": "random_165_3_of_3_signatures_0",
+   "signed": false,
+   "script_pubkey": "53210276d896c55c7870b4052b3b8f65e4ed6a7a331c8c7acf95f2398eb69e9ca8656b2103ce116883688cd49a63e0963eb066bb262170bc18cfa752a64ba1fadb0970a7a421031532e76a08a5625f2a09085debb984e5ee5ea482e92b02fcdc0d5e80b9f7411e53ae",
+   "testmempoolaccept": false,
+   "hex": "0200000001bdb609511593aa83ecc5b25143f0d0a28a38e39b46546d69f70bd91adbeedf39b900000003000000fdffffff01905f010000000000160014846226e063cfabc76f5e38bcbb6a8c267e22266e00000000",
+   "script_sig_alone": "not_signed",
+   "reject_reason": "mempool-script-verify-flag-failed (Operation not valid with the current stack size)"
+  },
+  {
+   "name": "random_170_2_of_2_signatures_2",
+   "signed": true,
+   "script_pubkey": "5221020594d71f3fe89e62405fb9933608960cb3e6abe3debe3c662cfd31eadf8cac522102a14d7340028522e12ffad09c4921796843aa9d1666ae4fbfce9222618b89252752ae",
+   "testmempoolaccept": true,
+   "hex": "0200000001bdb609511593aa83ecc5b25143f0d0a28a38e39b46546d69f70bd91adbeedf39be00000091004730440220255840eecfc441eed51f4842ac23aa6590dbc03a8055a8edb2ed15b2f930072e0220279c5da8917a4ecff6de7b1a036f811e2dfc5111ed185541e27b49a705965137014730440220691d6eefc5c5de31afe6aed68b31eb92ddb51895d2bee04fd5078e1d9d3fda53022002ff739f8185002fd36c7fee0926552915a90825fe0e48b64551cea2eaed5d5f01fdffffff01905f010000000000160014846226e063cfabc76f5e38bcbb6a8c267e22266e00000000",
+   "script_sig_alone": "cannot_tell"
+  },
+  {
+   "name": "random_175_1_of_1_signatures_0",
+   "signed": false,
+   "script_pubkey": "5121020594d71f3fe89e62405fb9933608960cb3e6abe3debe3c662cfd31eadf8cac5251ae",
+   "testmempoolaccept": false,
+   "hex": "0200000001bdb609511593aa83ecc5b25143f0d0a28a38e39b46546d69f70bd91adbeedf39c3000000020000fdffffff01905f010000000000160014846226e063cfabc76f5e38bcbb6a8c267e22266e00000000",
+   "script_sig_alone": "not_signed",
+   "reject_reason": "mempool-script-verify-flag-failed (Script evaluated without error but finished with a false/empty top stack element)"
+  },
+  {
+   "name": "random_180_2_of_3_signatures_1",
+   "signed": false,
+   "script_pubkey": "5221020594d71f3fe89e62405fb9933608960cb3e6abe3debe3c662cfd31eadf8cac5221031532e76a08a5625f2a09085debb984e5ee5ea482e92b02fcdc0d5e80b9f7411e2102a14d7340028522e12ffad09c4921796843aa9d1666ae4fbfce9222618b89252753ae",
+   "testmempoolaccept": false,
+   "hex": "0200000001bdb609511593aa83ecc5b25143f0d0a28a38e39b46546d69f70bd91adbeedf39c80000004a0047304402203c31717acedbd12b724157ba52b78f849a562a7437e2aa33db943caf31b68d0a022015a7886547348c15bf48cc8f4754407e0449c28b0853ab42ab26d11bf334c7270100fdffffff01905f010000000000160014846226e063cfabc76f5e38bcbb6a8c267e22266e00000000",
+   "script_sig_alone": "not_signed",
+   "reject_reason": "mempool-script-verify-flag-failed (Signature must be zero for failed CHECK(MULTI)SIG operation)"
+  },
+  {
+   "name": "random_185_3_of_3_signatures_3",
+   "signed": true,
+   "script_pubkey": "532103db7efdebd684914b4062e439a1a7be54f554908e1162f6cfa8216cab558d8c8e210242a746e56072df5bbbd02c71499f0bc11a7cd5d42fcdced5a67e1b01369689cf21020594d71f3fe89e62405fb9933608960cb3e6abe3debe3c662cfd31eadf8cac5253ae",
+   "testmempoolaccept": true,
+   "hex": "0200000001bdb609511593aa83ecc5b25143f0d0a28a38e39b46546d69f70bd91adbeedf39cd000000d90047304402204164b5144b3e3956d136f3582c1587fc1eaaa3946e2bd9196ff8b2d2b5a5baea02200323c60a65e6481e132056e7c5ede2c8ae29662d8cd08eb0744e2b700b9cc3550147304402207b2de6476ceab468e554856862df469315ab2f99e64a4b732ecc166a0f6699de022045b9bc7e281a3326fb8e929094af74fbebfc0eaa9baa69011bdc3d7884715fb101473044022011c9452906f79743f978e77d31bf86780878c230c72cca28edaeede30d2922ac0220507b07a7e4f189108b44bacfd200eff9c18dc2a1e54752cb8afc4c285380bb4e01fdffffff01905f010000000000160014846226e063cfabc76f5e38bcbb6a8c267e22266e00000000",
+   "script_sig_alone": "cannot_tell"
+  },
+  {
+   "name": "random_190_2_of_2_signatures_2",
+   "signed": true,
+   "script_pubkey": "5221031532e76a08a5625f2a09085debb984e5ee5ea482e92b02fcdc0d5e80b9f7411e21020594d71f3fe89e62405fb9933608960cb3e6abe3debe3c662cfd31eadf8cac5252ae",
+   "testmempoolaccept": true,
+   "hex": "0200000001bdb609511593aa83ecc5b25143f0d0a28a38e39b46546d69f70bd91adbeedf39d20000009100473044022021a5dba54bdf90e43af3c7d00012bd62b33c2423cd1180bd945ce7ece461214f022020f44f663541f77a6cee8760d986cecda9bc1d968d56eb1efd40fcc69246e64a01473044022059da5833f042f8ccb18893838d20b1426dae3727f81dfa019c0f20bce62697ba022013aaa0b4c3deb49bd3509e3fd59a114dab8f3c1d8b8cc767abb64876ea4ece2f01fdffffff01905f010000000000160014846226e063cfabc76f5e38bcbb6a8c267e22266e00000000",
+   "script_sig_alone": "cannot_tell"
+  },
+  {
+   "name": "random_195_3_of_3_signatures_2",
+   "signed": false,
+   "script_pubkey": "532102c2a84c8bb24af9aa49c76884d2a942a20781d2133e10b7d65c23e8ffc998f864210338b91904e0fea043ee1ea3429cad94b4b6f0eacc1ff3db5e5e2b0483b29570dc2103db7efdebd684914b4062e439a1a7be54f554908e1162f6cfa8216cab558d8c8e53ae",
+   "testmempoolaccept": false,
+   "hex": "0200000001bdb609511593aa83ecc5b25143f0d0a28a38e39b46546d69f70bd91adbeedf39d70000009200473044022072261a27b253c107e2da7ba2fc5d9da5ba2ed51628e297080101ba9766b17dd402204c2093686559c8e9f4f6a8aa39d667dded00056de38e0fc629228d2f575885f90147304402204f241752bce4f8ab96cc809bfd033a177374be21dcf19cb3f370e36fcdadf41b02202ddfc1065bda0e19cab8043f726f023840d16979bb251d787c155d5e8d1e95030100fdffffff01905f010000000000160014846226e063cfabc76f5e38bcbb6a8c267e22266e00000000",
+   "script_sig_alone": "not_signed",
+   "reject_reason": "mempool-script-verify-flag-failed (Signature must be zero for failed CHECK(MULTI)SIG operation)"
+  },
+  {
+   "name": "random_200_1_of_1_signatures_1",
+   "signed": true,
+   "script_pubkey": "512103ce116883688cd49a63e0963eb066bb262170bc18cfa752a64ba1fadb0970a7a451ae",
+   "testmempoolaccept": true,
+   "hex": "0200000001bdb609511593aa83ecc5b25143f0d0a28a38e39b46546d69f70bd91adbeedf39dc00000049004730440220094751a67e85faa0fa46ddd619c2115b47d7771e6a3d68d75f772e96943f181502206614389b39e9e143a9420828e6adc5e29ddc65f4c58c733cf50911116d98c76f01fdffffff01905f010000000000160014846226e063cfabc76f5e38bcbb6a8c267e22266e00000000",
+   "script_sig_alone": "cannot_tell"
+  },
+  {
+   "name": "random_205_1_of_2_signatures_0",
+   "signed": false,
+   "script_pubkey": "512102e0ae7205acc5ee752be44a1b94b0ea78abcee2d6a55ce9155b94e66764ef3b60210276d896c55c7870b4052b3b8f65e4ed6a7a331c8c7acf95f2398eb69e9ca8656b52ae",
+   "testmempoolaccept": false,
+   "hex": "0200000001bdb609511593aa83ecc5b25143f0d0a28a38e39b46546d69f70bd91adbeedf39e1000000020000fdffffff01905f010000000000160014846226e063cfabc76f5e38bcbb6a8c267e22266e00000000",
+   "script_sig_alone": "not_signed",
+   "reject_reason": "mempool-script-verify-flag-failed (Script evaluated without error but finished with a false/empty top stack element)"
+  },
+  {
+   "name": "random_210_2_of_3_signatures_1",
+   "signed": false,
+   "script_pubkey": "5221020594d71f3fe89e62405fb9933608960cb3e6abe3debe3c662cfd31eadf8cac522102e0ae7205acc5ee752be44a1b94b0ea78abcee2d6a55ce9155b94e66764ef3b602102958bb05c47f446ab40a947f51f4b354866afb4129fbf5fb82d7565486cfa63d653ae",
+   "testmempoolaccept": false,
+   "hex": "0200000001bdb609511593aa83ecc5b25143f0d0a28a38e39b46546d69f70bd91adbeedf39e60000004a0047304402203d07f0f73f1f306b3fd48de06c593f9e2e3b6b18170817ed94a41b71589d86aa02200a59f8d13e6acf8338d8ba819866b99600cc5d6e732e96b9577c0c1928f7afdf0100fdffffff01905f010000000000160014846226e063cfabc76f5e38bcbb6a8c267e22266e00000000",
+   "script_sig_alone": "not_signed",
+   "reject_reason": "mempool-script-verify-flag-failed (Signature must be zero for failed CHECK(MULTI)SIG operation)"
+  },
+  {
+   "name": "random_215_2_of_2_signatures_0",
+   "signed": false,
+   "script_pubkey": "522102958bb05c47f446ab40a947f51f4b354866afb4129fbf5fb82d7565486cfa63d62103db7efdebd684914b4062e439a1a7be54f554908e1162f6cfa8216cab558d8c8e52ae",
+   "testmempoolaccept": false,
+   "hex": "0200000001bdb609511593aa83ecc5b25143f0d0a28a38e39b46546d69f70bd91adbeedf39eb000000020000fdffffff01905f010000000000160014846226e063cfabc76f5e38bcbb6a8c267e22266e00000000",
+   "script_sig_alone": "not_signed",
+   "reject_reason": "mempool-script-verify-flag-failed (Operation not valid with the current stack size)"
+  },
+  {
+   "name": "random_220_1_of_1_signatures_0",
+   "signed": false,
+   "script_pubkey": "512102a14d7340028522e12ffad09c4921796843aa9d1666ae4fbfce9222618b89252751ae",
+   "testmempoolaccept": false,
+   "hex": "0200000001bdb609511593aa83ecc5b25143f0d0a28a38e39b46546d69f70bd91adbeedf39f0000000020000fdffffff01905f010000000000160014846226e063cfabc76f5e38bcbb6a8c267e22266e00000000",
+   "script_sig_alone": "not_signed",
+   "reject_reason": "mempool-script-verify-flag-failed (Script evaluated without error but finished with a false/empty top stack element)"
+  },
+  {
+   "name": "random_225_3_of_3_signatures_3",
+   "signed": true,
+   "script_pubkey": "532102a14d7340028522e12ffad09c4921796843aa9d1666ae4fbfce9222618b8925272103ce116883688cd49a63e0963eb066bb262170bc18cfa752a64ba1fadb0970a7a42102c2a84c8bb24af9aa49c76884d2a942a20781d2133e10b7d65c23e8ffc998f86453ae",
+   "testmempoolaccept": true,
+   "hex": "0200000001bdb609511593aa83ecc5b25143f0d0a28a38e39b46546d69f70bd91adbeedf39f5000000d900473044022061988b2415051ae2ba0546e10424cad96777981210daa16357df35997498444802207ada2dc27200f7a25c6692ecc8a4fdebc4b45c92fcbe32b184e7c0722a0f8b4e014730440220287c50378f46b0ef8e7a0a30ab3999dff6f5599902faf41f726c950395d2c40702200fbd1135eaaee307ae64b3b08e7f8b02affc29e5037436d5e93c9abdf3bb4b4d0147304402207f501abab78a8f9d92a136924680b0463938cae8e81c7ce8e42a510d42e15c12022044a1cb115e9ac99d53c38108720da1b8ad8ff1a7c485842b8f84e3d777cd479b01fdffffff01905f010000000000160014846226e063cfabc76f5e38bcbb6a8c267e22266e00000000",
+   "script_sig_alone": "cannot_tell"
+  },
+  {
+   "name": "random_230_1_of_2_signatures_0",
+   "signed": false,
+   "script_pubkey": "512102e0ae7205acc5ee752be44a1b94b0ea78abcee2d6a55ce9155b94e66764ef3b602102a14d7340028522e12ffad09c4921796843aa9d1666ae4fbfce9222618b89252752ae",
+   "testmempoolaccept": false,
+   "hex": "0200000001bdb609511593aa83ecc5b25143f0d0a28a38e39b46546d69f70bd91adbeedf39fa000000020000fdffffff01905f010000000000160014846226e063cfabc76f5e38bcbb6a8c267e22266e00000000",
+   "script_sig_alone": "not_signed",
+   "reject_reason": "mempool-script-verify-flag-failed (Script evaluated without error but finished with a false/empty top stack element)"
+  },
+  {
+   "name": "random_235_1_of_2_signatures_1",
+   "signed": true,
+   "script_pubkey": "512102e0ae7205acc5ee752be44a1b94b0ea78abcee2d6a55ce9155b94e66764ef3b6021020594d71f3fe89e62405fb9933608960cb3e6abe3debe3c662cfd31eadf8cac5252ae",
+   "testmempoolaccept": true,
+   "hex": "0200000001bdb609511593aa83ecc5b25143f0d0a28a38e39b46546d69f70bd91adbeedf39ff000000490047304402201ab763bd68ca923655229bac527fd7c69569664d32a57ef6e79acef88fef643f02202e234517754058da68b2cdf17d78674467272fcea50ea2ad9fdfba6ad404d6fd01fdffffff01905f010000000000160014846226e063cfabc76f5e38bcbb6a8c267e22266e00000000",
+   "script_sig_alone": "cannot_tell"
+  },
+  {
+   "name": "random_240_3_of_3_signatures_0",
+   "signed": false,
+   "script_pubkey": "5321031532e76a08a5625f2a09085debb984e5ee5ea482e92b02fcdc0d5e80b9f7411e2102958bb05c47f446ab40a947f51f4b354866afb4129fbf5fb82d7565486cfa63d621035a784662a4a20a65bf6aab9ae98a6c068a81c52e4b032c0fb5400c706cfccc5653ae",
+   "testmempoolaccept": false,
+   "hex": "0200000001bdb609511593aa83ecc5b25143f0d0a28a38e39b46546d69f70bd91adbeedf390401000003000000fdffffff01905f010000000000160014846226e063cfabc76f5e38bcbb6a8c267e22266e00000000",
+   "script_sig_alone": "not_signed",
+   "reject_reason": "mempool-script-verify-flag-failed (Operation not valid with the current stack size)"
+  },
+  {
+   "name": "random_245_1_of_3_signatures_0",
+   "signed": false,
+   "script_pubkey": "5121020594d71f3fe89e62405fb9933608960cb3e6abe3debe3c662cfd31eadf8cac52210338b91904e0fea043ee1ea3429cad94b4b6f0eacc1ff3db5e5e2b0483b29570dc2103ce116883688cd49a63e0963eb066bb262170bc18cfa752a64ba1fadb0970a7a453ae",
+   "testmempoolaccept": false,
+   "hex": "0200000001bdb609511593aa83ecc5b25143f0d0a28a38e39b46546d69f70bd91adbeedf3909010000020000fdffffff01905f010000000000160014846226e063cfabc76f5e38bcbb6a8c267e22266e00000000",
+   "script_sig_alone": "not_signed",
+   "reject_reason": "mempool-script-verify-flag-failed (Script evaluated without error but finished with a false/empty top stack element)"
+  },
+  {
+   "name": "random_250_2_of_3_signatures_2",
+   "signed": true,
+   "script_pubkey": "522102e0ae7205acc5ee752be44a1b94b0ea78abcee2d6a55ce9155b94e66764ef3b60210242a746e56072df5bbbd02c71499f0bc11a7cd5d42fcdced5a67e1b01369689cf2103ce116883688cd49a63e0963eb066bb262170bc18cfa752a64ba1fadb0970a7a453ae",
+   "testmempoolaccept": true,
+   "hex": "0200000001bdb609511593aa83ecc5b25143f0d0a28a38e39b46546d69f70bd91adbeedf390e0100009100473044022056e37cf4aabda9a02d6000399678d46fec88cbb8797f08934167b2128b07e60302206459c62e386b36db7af547ad7234b0d835927c9cb9516119e8158b5f517809620147304402205a08ff5436b2f3485404c917342cead6c14c555512969542c7a4346cf49dd37602206f44a843c2b1774b5f3d6d79b203006885da8a027aff578a1bf8e073d5b9df6501fdffffff01905f010000000000160014846226e063cfabc76f5e38bcbb6a8c267e22266e00000000",
+   "script_sig_alone": "cannot_tell"
+  },
+  {
+   "name": "random_255_1_of_1_signatures_0",
+   "signed": false,
+   "script_pubkey": "5121035a784662a4a20a65bf6aab9ae98a6c068a81c52e4b032c0fb5400c706cfccc5651ae",
+   "testmempoolaccept": false,
+   "hex": "0200000001bdb609511593aa83ecc5b25143f0d0a28a38e39b46546d69f70bd91adbeedf3913010000020000fdffffff01905f010000000000160014846226e063cfabc76f5e38bcbb6a8c267e22266e00000000",
+   "script_sig_alone": "not_signed",
+   "reject_reason": "mempool-script-verify-flag-failed (Script evaluated without error but finished with a false/empty top stack element)"
+  },
+  {
+   "name": "random_260_2_of_3_signatures_2",
+   "signed": true,
+   "script_pubkey": "52210242a746e56072df5bbbd02c71499f0bc11a7cd5d42fcdced5a67e1b01369689cf21031532e76a08a5625f2a09085debb984e5ee5ea482e92b02fcdc0d5e80b9f7411e210338b91904e0fea043ee1ea3429cad94b4b6f0eacc1ff3db5e5e2b0483b29570dc53ae",
+   "testmempoolaccept": true,
+   "hex": "0200000001bdb609511593aa83ecc5b25143f0d0a28a38e39b46546d69f70bd91adbeedf3918010000910047304402205f684e2d8503ac5ab76acb819d7f9a25a4adc1488be4f8f231f3d117fb92e0f302203bf72cca457955a28914ff6fc922c860911998a349ade49270e902e979d53cd0014730440220556c705ab926b7b153b4ac4cda12063e8c1212207b5b1844547bfae66e2f7fe7022006f05da3b2af9fd91305c8c3a6819fc51a730ac3fbcb884926f8c5f334da538f01fdffffff01905f010000000000160014846226e063cfabc76f5e38bcbb6a8c267e22266e00000000",
+   "script_sig_alone": "cannot_tell"
+  },
+  {
+   "name": "random_265_1_of_1_signatures_0",
+   "signed": false,
+   "script_pubkey": "51210276d896c55c7870b4052b3b8f65e4ed6a7a331c8c7acf95f2398eb69e9ca8656b51ae",
+   "testmempoolaccept": false,
+   "hex": "0200000001bdb609511593aa83ecc5b25143f0d0a28a38e39b46546d69f70bd91adbeedf391d010000020000fdffffff01905f010000000000160014846226e063cfabc76f5e38bcbb6a8c267e22266e00000000",
+   "script_sig_alone": "not_signed",
+   "reject_reason": "mempool-script-verify-flag-failed (Script evaluated without error but finished with a false/empty top stack element)"
+  },
+  {
+   "name": "random_270_1_of_2_signatures_0",
+   "signed": false,
+   "script_pubkey": "512102e0ae7205acc5ee752be44a1b94b0ea78abcee2d6a55ce9155b94e66764ef3b60210338b91904e0fea043ee1ea3429cad94b4b6f0eacc1ff3db5e5e2b0483b29570dc52ae",
+   "testmempoolaccept": false,
+   "hex": "0200000001bdb609511593aa83ecc5b25143f0d0a28a38e39b46546d69f70bd91adbeedf3922010000020000fdffffff01905f010000000000160014846226e063cfabc76f5e38bcbb6a8c267e22266e00000000",
+   "script_sig_alone": "not_signed",
+   "reject_reason": "mempool-script-verify-flag-failed (Script evaluated without error but finished with a false/empty top stack element)"
+  },
+  {
+   "name": "random_275_1_of_3_signatures_1",
+   "signed": true,
+   "script_pubkey": "512103ce116883688cd49a63e0963eb066bb262170bc18cfa752a64ba1fadb0970a7a4210242a746e56072df5bbbd02c71499f0bc11a7cd5d42fcdced5a67e1b01369689cf2102c2a84c8bb24af9aa49c76884d2a942a20781d2133e10b7d65c23e8ffc998f86453ae",
+   "testmempoolaccept": true,
+   "hex": "0200000001bdb609511593aa83ecc5b25143f0d0a28a38e39b46546d69f70bd91adbeedf3927010000490047304402203086352bc90c9e6c3a9db76902407086fc463ff808e41ba79f2bc553f5d5c2bf022064ac9022a9b6c2ffb0de8717394f6db48d4d3f16895531b09c9afdc22ee6369f01fdffffff01905f010000000000160014846226e063cfabc76f5e38bcbb6a8c267e22266e00000000",
+   "script_sig_alone": "cannot_tell"
+  },
+  {
+   "name": "random_280_2_of_3_signatures_2",
+   "signed": true,
+   "script_pubkey": "522103db7efdebd684914b4062e439a1a7be54f554908e1162f6cfa8216cab558d8c8e21020594d71f3fe89e62405fb9933608960cb3e6abe3debe3c662cfd31eadf8cac522102a14d7340028522e12ffad09c4921796843aa9d1666ae4fbfce9222618b89252753ae",
+   "testmempoolaccept": true,
+   "hex": "0200000001bdb609511593aa83ecc5b25143f0d0a28a38e39b46546d69f70bd91adbeedf392c010000910047304402204b5cef52186bb33a6c35e29efb443b08167f81958da96bc2ec83975fd68f6ef802201b6b753c09677d7b2f365b0336eb9a0f61df9a0a8c049a9f189bb3effeb05f290147304402204cf269c07667da5082a711acb8ff7fed09ba5c30e5d11052b9da187421c0382e0220256c0a32431cc7df33a29eca04a6366f8ec9678a962c4b50574f29bc668ba61301fdffffff01905f010000000000160014846226e063cfabc76f5e38bcbb6a8c267e22266e00000000",
+   "script_sig_alone": "cannot_tell"
+  },
+  {
+   "name": "random_285_2_of_2_signatures_2",
+   "signed": true,
+   "script_pubkey": "522103ce116883688cd49a63e0963eb066bb262170bc18cfa752a64ba1fadb0970a7a4210338b91904e0fea043ee1ea3429cad94b4b6f0eacc1ff3db5e5e2b0483b29570dc52ae",
+   "testmempoolaccept": true,
+   "hex": "0200000001bdb609511593aa83ecc5b25143f0d0a28a38e39b46546d69f70bd91adbeedf39310100009100473044022022cd42d8be43a3440d218f2e416342f80a577886e379bf27ff69efb692a4066c022053fc3b5c44e5fd37b52094584bf1df0f2fac597b880a29faa221e77c0c7012d801473044022057838fea0bfeda1a10379f090f6d11c56be7b071f1e46dacd3035ade48f9f13002206496e6e5161f10c7067ad528a91fa30e9ed70e93fa162c5821c68811a374160b01fdffffff01905f010000000000160014846226e063cfabc76f5e38bcbb6a8c267e22266e00000000",
+   "script_sig_alone": "cannot_tell"
+  },
+  {
+   "name": "random_290_2_of_2_signatures_2",
+   "signed": true,
+   "script_pubkey": "522103db7efdebd684914b4062e439a1a7be54f554908e1162f6cfa8216cab558d8c8e2103ce116883688cd49a63e0963eb066bb262170bc18cfa752a64ba1fadb0970a7a452ae",
+   "testmempoolaccept": true,
+   "hex": "0200000001bdb609511593aa83ecc5b25143f0d0a28a38e39b46546d69f70bd91adbeedf3936010000910047304402207008de5d80a87a510b5c887c391d98470849eb4950b8de92c6d2122699f59f5a02200c37026f504fa7690e455033e4d3df9bffb17e6590a697304d60c6444f639a3a01473044022011ac749961d53805f5ca822e39189ea4fb9d45b2fd88401adf812925568e1a5b0220241eb857d6f079938a109c53e4f37a9f99c820f6e3034ae0ab6d8ba8360f4a6301fdffffff01905f010000000000160014846226e063cfabc76f5e38bcbb6a8c267e22266e00000000",
+   "script_sig_alone": "cannot_tell"
+  },
+  {
+   "name": "random_295_1_of_1_signatures_0",
+   "signed": false,
+   "script_pubkey": "5121031532e76a08a5625f2a09085debb984e5ee5ea482e92b02fcdc0d5e80b9f7411e51ae",
+   "testmempoolaccept": false,
+   "hex": "0200000001bdb609511593aa83ecc5b25143f0d0a28a38e39b46546d69f70bd91adbeedf393b010000020000fdffffff01905f010000000000160014846226e063cfabc76f5e38bcbb6a8c267e22266e00000000",
+   "script_sig_alone": "not_signed",
+   "reject_reason": "mempool-script-verify-flag-failed (Script evaluated without error but finished with a false/empty top stack element)"
+  },
+  {
+   "name": "random_300_2_of_2_signatures_0",
+   "signed": false,
+   "script_pubkey": "52210338b91904e0fea043ee1ea3429cad94b4b6f0eacc1ff3db5e5e2b0483b29570dc210276d896c55c7870b4052b3b8f65e4ed6a7a331c8c7acf95f2398eb69e9ca8656b52ae",
+   "testmempoolaccept": false,
+   "hex": "0200000001bdb609511593aa83ecc5b25143f0d0a28a38e39b46546d69f70bd91adbeedf3940010000020000fdffffff01905f010000000000160014846226e063cfabc76f5e38bcbb6a8c267e22266e00000000",
+   "script_sig_alone": "not_signed",
+   "reject_reason": "mempool-script-verify-flag-failed (Operation not valid with the current stack size)"
+  },
+  {
+   "name": "random_305_1_of_2_signatures_1",
+   "signed": true,
+   "script_pubkey": "512102e0ae7205acc5ee752be44a1b94b0ea78abcee2d6a55ce9155b94e66764ef3b602103db7efdebd684914b4062e439a1a7be54f554908e1162f6cfa8216cab558d8c8e52ae",
+   "testmempoolaccept": true,
+   "hex": "0200000001bdb609511593aa83ecc5b25143f0d0a28a38e39b46546d69f70bd91adbeedf394501000049004730440220281774d318f36078492b6810505e53dd3f79113ed1d0525b4a4badeae1d7e8f302202c58038c84fa2933d0bbc41de305892084f13d5821fa504875a8aad28c2ad60201fdffffff01905f010000000000160014846226e063cfabc76f5e38bcbb6a8c267e22266e00000000",
+   "script_sig_alone": "cannot_tell"
+  },
+  {
+   "name": "random_310_2_of_2_signatures_0",
+   "signed": false,
+   "script_pubkey": "5221035a784662a4a20a65bf6aab9ae98a6c068a81c52e4b032c0fb5400c706cfccc562102958bb05c47f446ab40a947f51f4b354866afb4129fbf5fb82d7565486cfa63d652ae",
+   "testmempoolaccept": false,
+   "hex": "0200000001bdb609511593aa83ecc5b25143f0d0a28a38e39b46546d69f70bd91adbeedf394a010000020000fdffffff01905f010000000000160014846226e063cfabc76f5e38bcbb6a8c267e22266e00000000",
+   "script_sig_alone": "not_signed",
+   "reject_reason": "mempool-script-verify-flag-failed (Operation not valid with the current stack size)"
+  },
+  {
+   "name": "random_315_2_of_2_signatures_2",
+   "signed": true,
+   "script_pubkey": "522103db7efdebd684914b4062e439a1a7be54f554908e1162f6cfa8216cab558d8c8e210338b91904e0fea043ee1ea3429cad94b4b6f0eacc1ff3db5e5e2b0483b29570dc52ae",
+   "testmempoolaccept": true,
+   "hex": "0200000001bdb609511593aa83ecc5b25143f0d0a28a38e39b46546d69f70bd91adbeedf394f010000910047304402206c1478b5ced000160acc0fc40f74ea8c271eaaa0f3d8c2eda87b3c39b78d161d02206bcb49fca7715d32e79975d7d5f5e42e95c4fc457dd15db2fe305a0d186f29000147304402200ced38f2d102ad22e2c389ffb656ca8efea00033a3cdc907a8b6c79f8d426c2b022061c10b48f83edefd73587afac2db9eca16149fdea04367319b929ce848ba73c801fdffffff01905f010000000000160014846226e063cfabc76f5e38bcbb6a8c267e22266e00000000",
+   "script_sig_alone": "cannot_tell"
+  },
+  {
+   "name": "random_320_1_of_3_signatures_1",
+   "signed": true,
+   "script_pubkey": "5121020594d71f3fe89e62405fb9933608960cb3e6abe3debe3c662cfd31eadf8cac522103db7efdebd684914b4062e439a1a7be54f554908e1162f6cfa8216cab558d8c8e2102958bb05c47f446ab40a947f51f4b354866afb4129fbf5fb82d7565486cfa63d653ae",
+   "testmempoolaccept": true,
+   "hex": "0200000001bdb609511593aa83ecc5b25143f0d0a28a38e39b46546d69f70bd91adbeedf3954010000490047304402206eabd7f7ecf30ff184e89fe053d35c41a0fdf74ca7127c2ded24b83aa41f17a902204a5f4924d631c0380b39ecf991ed5e3df75ce9d3edba8f6d8543cd976600e25401fdffffff01905f010000000000160014846226e063cfabc76f5e38bcbb6a8c267e22266e00000000",
+   "script_sig_alone": "cannot_tell"
+  },
+  {
+   "name": "random_325_3_of_3_signatures_1",
+   "signed": false,
+   "script_pubkey": "53210276d896c55c7870b4052b3b8f65e4ed6a7a331c8c7acf95f2398eb69e9ca8656b21020594d71f3fe89e62405fb9933608960cb3e6abe3debe3c662cfd31eadf8cac522102958bb05c47f446ab40a947f51f4b354866afb4129fbf5fb82d7565486cfa63d653ae",
+   "testmempoolaccept": false,
+   "hex": "0200000001bdb609511593aa83ecc5b25143f0d0a28a38e39b46546d69f70bd91adbeedf39590100004a00473044022021e98b47b72177be2e5402115f896040c3218941a74f2d28fbca25d9c044056e02201ee7198ebab9d8b791ffc9a39db97879848674d43fe572c46b1d7323860d75c90100fdffffff01905f010000000000160014846226e063cfabc76f5e38bcbb6a8c267e22266e00000000",
+   "script_sig_alone": "not_signed",
+   "reject_reason": "mempool-script-verify-flag-failed (Operation not valid with the current stack size)"
+  },
+  {
+   "name": "random_330_1_of_1_signatures_0",
+   "signed": false,
+   "script_pubkey": "512102958bb05c47f446ab40a947f51f4b354866afb4129fbf5fb82d7565486cfa63d651ae",
+   "testmempoolaccept": false,
+   "hex": "0200000001bdb609511593aa83ecc5b25143f0d0a28a38e39b46546d69f70bd91adbeedf395e010000020000fdffffff01905f010000000000160014846226e063cfabc76f5e38bcbb6a8c267e22266e00000000",
+   "script_sig_alone": "not_signed",
+   "reject_reason": "mempool-script-verify-flag-failed (Script evaluated without error but finished with a false/empty top stack element)"
+  },
+  {
+   "name": "random_335_2_of_3_signatures_1",
+   "signed": false,
+   "script_pubkey": "522103ce116883688cd49a63e0963eb066bb262170bc18cfa752a64ba1fadb0970a7a4210242a746e56072df5bbbd02c71499f0bc11a7cd5d42fcdced5a67e1b01369689cf21020594d71f3fe89e62405fb9933608960cb3e6abe3debe3c662cfd31eadf8cac5253ae",
+   "testmempoolaccept": false,
+   "hex": "0200000001bdb609511593aa83ecc5b25143f0d0a28a38e39b46546d69f70bd91adbeedf39630100004a004730440220209b200648e3245aea05f214d2c31f7c41a418f2f19ee62ba2e458d62ecfe26b0220196884dcf3209f20bc42a4227644c04d0f9c727ab3c5fe02094e4e258bded72a0100fdffffff01905f010000000000160014846226e063cfabc76f5e38bcbb6a8c267e22266e00000000",
+   "script_sig_alone": "not_signed",
+   "reject_reason": "mempool-script-verify-flag-failed (Signature must be zero for failed CHECK(MULTI)SIG operation)"
+  },
+  {
+   "name": "random_340_2_of_3_signatures_0",
+   "signed": false,
+   "script_pubkey": "52210338b91904e0fea043ee1ea3429cad94b4b6f0eacc1ff3db5e5e2b0483b29570dc2103ce116883688cd49a63e0963eb066bb262170bc18cfa752a64ba1fadb0970a7a42102a14d7340028522e12ffad09c4921796843aa9d1666ae4fbfce9222618b89252753ae",
+   "testmempoolaccept": false,
+   "hex": "0200000001bdb609511593aa83ecc5b25143f0d0a28a38e39b46546d69f70bd91adbeedf3968010000020000fdffffff01905f010000000000160014846226e063cfabc76f5e38bcbb6a8c267e22266e00000000",
+   "script_sig_alone": "not_signed",
+   "reject_reason": "mempool-script-verify-flag-failed (Operation not valid with the current stack size)"
+  },
+  {
+   "name": "random_345_1_of_1_signatures_1",
+   "signed": true,
+   "script_pubkey": "512102a14d7340028522e12ffad09c4921796843aa9d1666ae4fbfce9222618b89252751ae",
+   "testmempoolaccept": true,
+   "hex": "0200000001bdb609511593aa83ecc5b25143f0d0a28a38e39b46546d69f70bd91adbeedf396d010000490047304402206a14989b1ef810f78670dbf3ecda96bf5d43d2e75c81507b6178347937f5892702201977a974dfdd5c4a1fcc371917f951651c27d13ed605b341e475f5cec32f7cc701fdffffff01905f010000000000160014846226e063cfabc76f5e38bcbb6a8c267e22266e00000000",
+   "script_sig_alone": "cannot_tell"
+  },
+  {
+   "name": "random_350_1_of_2_signatures_0",
+   "signed": false,
+   "script_pubkey": "51210276d896c55c7870b4052b3b8f65e4ed6a7a331c8c7acf95f2398eb69e9ca8656b2102c2a84c8bb24af9aa49c76884d2a942a20781d2133e10b7d65c23e8ffc998f86452ae",
+   "testmempoolaccept": false,
+   "hex": "0200000001bdb609511593aa83ecc5b25143f0d0a28a38e39b46546d69f70bd91adbeedf3972010000020000fdffffff01905f010000000000160014846226e063cfabc76f5e38bcbb6a8c267e22266e00000000",
+   "script_sig_alone": "not_signed",
+   "reject_reason": "mempool-script-verify-flag-failed (Script evaluated without error but finished with a false/empty top stack element)"
+  },
+  {
+   "name": "random_355_1_of_3_signatures_1",
+   "signed": true,
+   "script_pubkey": "51210242a746e56072df5bbbd02c71499f0bc11a7cd5d42fcdced5a67e1b01369689cf2103db7efdebd684914b4062e439a1a7be54f554908e1162f6cfa8216cab558d8c8e2102958bb05c47f446ab40a947f51f4b354866afb4129fbf5fb82d7565486cfa63d653ae",
+   "testmempoolaccept": true,
+   "hex": "0200000001bdb609511593aa83ecc5b25143f0d0a28a38e39b46546d69f70bd91adbeedf3977010000490047304402204b2a7de3a3a43065c1c9f0a454e38d41f981b6e96bb6b7c5048eb0218288a1da022031dd3bf40351c69f4b6ba6306fffdcf9ca8111e77b32f5b768cf972e2c99bfff01fdffffff01905f010000000000160014846226e063cfabc76f5e38bcbb6a8c267e22266e00000000",
+   "script_sig_alone": "cannot_tell"
+  },
+  {
+   "name": "random_360_3_of_3_signatures_3",
+   "signed": true,
+   "script_pubkey": "5321035a784662a4a20a65bf6aab9ae98a6c068a81c52e4b032c0fb5400c706cfccc5621031532e76a08a5625f2a09085debb984e5ee5ea482e92b02fcdc0d5e80b9f7411e210276d896c55c7870b4052b3b8f65e4ed6a7a331c8c7acf95f2398eb69e9ca8656b53ae",
+   "testmempoolaccept": true,
+   "hex": "0200000001bdb609511593aa83ecc5b25143f0d0a28a38e39b46546d69f70bd91adbeedf397c010000d90047304402201f350c84df0ec8ed6c166148c30cfe2cb993e0f7ad17d23c76fdee47c8c0c53c022078c8c758090a515541d773c389edcbd8ddb73ba365c91b6e85b00fb530d092800147304402204dc139ee3c8f4ba5d7bb98e7fb1fe88b1de2434ed078ef210caa999d03b6d9d702207be8df26b5a065bdfafcba84ed2ad4d00697b5226ec142b5ddf4ff3d9c0cee41014730440220659115e81e6c989a6f85edf30abe02102e4caa839dbbd18d8fc63ed41d8839e30220089e549173435e1d372cf3f5f7286d5dfc11dd8cb94e0b32cd6a29144a98254a01fdffffff01905f010000000000160014846226e063cfabc76f5e38bcbb6a8c267e22266e00000000",
+   "script_sig_alone": "cannot_tell"
+  },
+  {
+   "name": "random_365_2_of_2_signatures_0",
+   "signed": false,
+   "script_pubkey": "522103ce116883688cd49a63e0963eb066bb262170bc18cfa752a64ba1fadb0970a7a421035a784662a4a20a65bf6aab9ae98a6c068a81c52e4b032c0fb5400c706cfccc5652ae",
+   "testmempoolaccept": false,
+   "hex": "0200000001bdb609511593aa83ecc5b25143f0d0a28a38e39b46546d69f70bd91adbeedf3981010000020000fdffffff01905f010000000000160014846226e063cfabc76f5e38bcbb6a8c267e22266e00000000",
+   "script_sig_alone": "not_signed",
+   "reject_reason": "mempool-script-verify-flag-failed (Operation not valid with the current stack size)"
+  },
+  {
+   "name": "random_370_2_of_3_signatures_2",
+   "signed": true,
+   "script_pubkey": "522102a14d7340028522e12ffad09c4921796843aa9d1666ae4fbfce9222618b8925272103ce116883688cd49a63e0963eb066bb262170bc18cfa752a64ba1fadb0970a7a421020594d71f3fe89e62405fb9933608960cb3e6abe3debe3c662cfd31eadf8cac5253ae",
+   "testmempoolaccept": true,
+   "hex": "0200000001bdb609511593aa83ecc5b25143f0d0a28a38e39b46546d69f70bd91adbeedf39860100009100473044022056f33689077b72b53c02978593af415c3a65690124b09ba9a710d1f9e10b7b690220395af3aa2bf76c4b77abd1b9b6b65b73fccd73d2d40d4f5022786f2f268e9f1d01473044022018b2ab1124686eaeb9898b172373a48f5b1526f1d1dfa4ece31d20499af971b002207ea7012bbaad24e36c1bdcfdcd5f80cc022e5709d380eedec58e7523929b28ca01fdffffff01905f010000000000160014846226e063cfabc76f5e38bcbb6a8c267e22266e00000000",
+   "script_sig_alone": "cannot_tell"
+  },
+  {
+   "name": "random_375_2_of_2_signatures_0",
+   "signed": false,
+   "script_pubkey": "52210276d896c55c7870b4052b3b8f65e4ed6a7a331c8c7acf95f2398eb69e9ca8656b2102a14d7340028522e12ffad09c4921796843aa9d1666ae4fbfce9222618b89252752ae",
+   "testmempoolaccept": false,
+   "hex": "0200000001bdb609511593aa83ecc5b25143f0d0a28a38e39b46546d69f70bd91adbeedf398b010000020000fdffffff01905f010000000000160014846226e063cfabc76f5e38bcbb6a8c267e22266e00000000",
+   "script_sig_alone": "not_signed",
+   "reject_reason": "mempool-script-verify-flag-failed (Operation not valid with the current stack size)"
+  },
+  {
+   "name": "random_380_2_of_2_signatures_2",
+   "signed": true,
+   "script_pubkey": "5221035a784662a4a20a65bf6aab9ae98a6c068a81c52e4b032c0fb5400c706cfccc562103db7efdebd684914b4062e439a1a7be54f554908e1162f6cfa8216cab558d8c8e52ae",
+   "testmempoolaccept": true,
+   "hex": "0200000001bdb609511593aa83ecc5b25143f0d0a28a38e39b46546d69f70bd91adbeedf3990010000910047304402201d9c20b11e5d845df08afa25114658d3cfbe7a8bd8e0419db910236de0651198022073f695b4567c0b3783e5e7d2f5a7424e7b5ab3a123463e23e633ffec7a72d4580147304402201996bbfea88e6259216d13aa357db7f4f44a52db45dcc3e9e7fffd7114404f7a02204f14b188adaccf0ef59b7190f6a783e3a33e65304040dabca4aab258534d47c701fdffffff01905f010000000000160014846226e063cfabc76f5e38bcbb6a8c267e22266e00000000",
+   "script_sig_alone": "cannot_tell"
+  },
+  {
+   "name": "random_385_1_of_3_signatures_1",
+   "signed": true,
+   "script_pubkey": "5121020594d71f3fe89e62405fb9933608960cb3e6abe3debe3c662cfd31eadf8cac522102a14d7340028522e12ffad09c4921796843aa9d1666ae4fbfce9222618b892527210242a746e56072df5bbbd02c71499f0bc11a7cd5d42fcdced5a67e1b01369689cf53ae",
+   "testmempoolaccept": true,
+   "hex": "0200000001bdb609511593aa83ecc5b25143f0d0a28a38e39b46546d69f70bd91adbeedf39950100004900473044022048035c784791abb767b44767e42f8bf838a4f59377ae288b8a0be9ce672447d5022052e7ace45a91fd648ca9a432e9e804ebbe4aa32ffa4c9aea5178c98f514a639801fdffffff01905f010000000000160014846226e063cfabc76f5e38bcbb6a8c267e22266e00000000",
+   "script_sig_alone": "cannot_tell"
+  },
+  {
+   "name": "random_390_2_of_3_signatures_0",
+   "signed": false,
+   "script_pubkey": "522103db7efdebd684914b4062e439a1a7be54f554908e1162f6cfa8216cab558d8c8e21020594d71f3fe89e62405fb9933608960cb3e6abe3debe3c662cfd31eadf8cac522102c2a84c8bb24af9aa49c76884d2a942a20781d2133e10b7d65c23e8ffc998f86453ae",
+   "testmempoolaccept": false,
+   "hex": "0200000001bdb609511593aa83ecc5b25143f0d0a28a38e39b46546d69f70bd91adbeedf399a010000020000fdffffff01905f010000000000160014846226e063cfabc76f5e38bcbb6a8c267e22266e00000000",
+   "script_sig_alone": "not_signed",
+   "reject_reason": "mempool-script-verify-flag-failed (Operation not valid with the current stack size)"
+  },
+  {
+   "name": "random_395_2_of_3_signatures_1",
+   "signed": false,
+   "script_pubkey": "5221035a784662a4a20a65bf6aab9ae98a6c068a81c52e4b032c0fb5400c706cfccc562102958bb05c47f446ab40a947f51f4b354866afb4129fbf5fb82d7565486cfa63d621020594d71f3fe89e62405fb9933608960cb3e6abe3debe3c662cfd31eadf8cac5253ae",
+   "testmempoolaccept": false,
+   "hex": "0200000001bdb609511593aa83ecc5b25143f0d0a28a38e39b46546d69f70bd91adbeedf399f01000049004630430220094880e8fc1d22c95c9969743619816dcfc174136d6b6f2624e676024f5d0996021f17f9cb5198d4dbc52f6144d73bbb2084312be73e45f00b26ae304df31c30e20100fdffffff01905f010000000000160014846226e063cfabc76f5e38bcbb6a8c267e22266e00000000",
+   "script_sig_alone": "not_signed",
+   "reject_reason": "mempool-script-verify-flag-failed (Signature must be zero for failed CHECK(MULTI)SIG operation)"
+  },
+  {
+   "name": "random_400_2_of_2_signatures_0",
+   "signed": false,
+   "script_pubkey": "5221031532e76a08a5625f2a09085debb984e5ee5ea482e92b02fcdc0d5e80b9f7411e21035a784662a4a20a65bf6aab9ae98a6c068a81c52e4b032c0fb5400c706cfccc5652ae",
+   "testmempoolaccept": false,
+   "hex": "0200000001bdb609511593aa83ecc5b25143f0d0a28a38e39b46546d69f70bd91adbeedf39a4010000020000fdffffff01905f010000000000160014846226e063cfabc76f5e38bcbb6a8c267e22266e00000000",
+   "script_sig_alone": "not_signed",
+   "reject_reason": "mempool-script-verify-flag-failed (Operation not valid with the current stack size)"
+  },
+  {
+   "name": "random_405_3_of_3_signatures_1",
+   "signed": false,
+   "script_pubkey": "5321020594d71f3fe89e62405fb9933608960cb3e6abe3debe3c662cfd31eadf8cac52210242a746e56072df5bbbd02c71499f0bc11a7cd5d42fcdced5a67e1b01369689cf210338b91904e0fea043ee1ea3429cad94b4b6f0eacc1ff3db5e5e2b0483b29570dc53ae",
+   "testmempoolaccept": false,
+   "hex": "0200000001bdb609511593aa83ecc5b25143f0d0a28a38e39b46546d69f70bd91adbeedf39a90100004a00473044022030014b40c5d17910d3037cae8f36c62d97ef2e71137ec61dc03fcd5cfe66a37802200851539d1c1c0e611dbd180caf9d291e0eb11583912d570ae89a9f4509b77da00100fdffffff01905f010000000000160014846226e063cfabc76f5e38bcbb6a8c267e22266e00000000",
+   "script_sig_alone": "not_signed",
+   "reject_reason": "mempool-script-verify-flag-failed (Operation not valid with the current stack size)"
+  },
+  {
+   "name": "random_410_3_of_3_signatures_3",
+   "signed": true,
+   "script_pubkey": "532102958bb05c47f446ab40a947f51f4b354866afb4129fbf5fb82d7565486cfa63d6210338b91904e0fea043ee1ea3429cad94b4b6f0eacc1ff3db5e5e2b0483b29570dc21031532e76a08a5625f2a09085debb984e5ee5ea482e92b02fcdc0d5e80b9f7411e53ae",
+   "testmempoolaccept": true,
+   "hex": "0200000001bdb609511593aa83ecc5b25143f0d0a28a38e39b46546d69f70bd91adbeedf39ae010000d90047304402200166f401129272f3fd5c8f74dd4c3ecc7d68a5220b8dae58866273dbf4fad5740220031d449e3c285c1a43a63197726b499d4475585ff4baa3517ad83dae2b596eaa0147304402205674864663b54b387b1d6abe25f47a4adbe320b87fc75b7d9fc5393ad1fd244d02203dfc43d958537fb82bea0a864090ab48cf1cf435dad92e04a2171fd22727048d014730440220197d97ae832efab93cfee3e8b09ec63ac996a3682d0d911e76dc078f6adc354a02206b0da1d8ccf2c4148c039ae19bcb24bdd5a0dee218ed1247872663738e536a7e01fdffffff01905f010000000000160014846226e063cfabc76f5e38bcbb6a8c267e22266e00000000",
+   "script_sig_alone": "cannot_tell"
+  },
+  {
+   "name": "random_415_1_of_1_signatures_0",
+   "signed": false,
+   "script_pubkey": "5121035a784662a4a20a65bf6aab9ae98a6c068a81c52e4b032c0fb5400c706cfccc5651ae",
+   "testmempoolaccept": false,
+   "hex": "0200000001bdb609511593aa83ecc5b25143f0d0a28a38e39b46546d69f70bd91adbeedf39b3010000020000fdffffff01905f010000000000160014846226e063cfabc76f5e38bcbb6a8c267e22266e00000000",
+   "script_sig_alone": "not_signed",
+   "reject_reason": "mempool-script-verify-flag-failed (Script evaluated without error but finished with a false/empty top stack element)"
+  },
+  {
+   "name": "random_420_2_of_2_signatures_2",
+   "signed": true,
+   "script_pubkey": "522102958bb05c47f446ab40a947f51f4b354866afb4129fbf5fb82d7565486cfa63d62102c2a84c8bb24af9aa49c76884d2a942a20781d2133e10b7d65c23e8ffc998f86452ae",
+   "testmempoolaccept": true,
+   "hex": "0200000001bdb609511593aa83ecc5b25143f0d0a28a38e39b46546d69f70bd91adbeedf39b8010000910047304402200e792b49d6f639f618074e75ea1a56ba2a3857cff760e1bf330da05c2fe1a0c402205df5c3e20b5cfb90be2173c4c0ed1bc77fb2e229d5592ee4dffaddeba526512d01473044022006d48d581819c113ef7328b22c875493556658d6307e0a51961ba2c693f9657802203f2ce4b6b2b30adab31af3f16e03346337aa056608e328913fdc71466647aae601fdffffff01905f010000000000160014846226e063cfabc76f5e38bcbb6a8c267e22266e00000000",
+   "script_sig_alone": "cannot_tell"
+  },
+  {
+   "name": "random_425_3_of_3_signatures_3",
+   "signed": true,
+   "script_pubkey": "53210276d896c55c7870b4052b3b8f65e4ed6a7a331c8c7acf95f2398eb69e9ca8656b21035a784662a4a20a65bf6aab9ae98a6c068a81c52e4b032c0fb5400c706cfccc5621020594d71f3fe89e62405fb9933608960cb3e6abe3debe3c662cfd31eadf8cac5253ae",
+   "testmempoolaccept": true,
+   "hex": "0200000001bdb609511593aa83ecc5b25143f0d0a28a38e39b46546d69f70bd91adbeedf39bd010000d900473044022048c0bcd6a5c8bc4377d0df977be693f6032f44c4fb03dad930d8a7aa8ef4cd150220430a6e35c15405df9be8c81514bf970d47ad516156c6d00345583d8b68fd137e01473044022010d6441bfac320e378de5f112331f0cc1cf666247e5e1b368c3b2936d369d9eb02205f9afc88b28338bf644f8fb06332e0920d249a83597890bcfbdb89d63df8fc4601473044022061bfb7153dcfcd9cb7e63e1db5010ca78777295f27c19f6875d719aa32619cd20220370ee7dfe3c5e3a7711e43474a54186c8ab0594412f3a1f385f1deab066ae3b601fdffffff01905f010000000000160014846226e063cfabc76f5e38bcbb6a8c267e22266e00000000",
+   "script_sig_alone": "cannot_tell"
+  },
+  {
+   "name": "random_430_1_of_2_signatures_1",
+   "signed": true,
+   "script_pubkey": "512103db7efdebd684914b4062e439a1a7be54f554908e1162f6cfa8216cab558d8c8e210276d896c55c7870b4052b3b8f65e4ed6a7a331c8c7acf95f2398eb69e9ca8656b52ae",
+   "testmempoolaccept": true,
+   "hex": "0200000001bdb609511593aa83ecc5b25143f0d0a28a38e39b46546d69f70bd91adbeedf39c2010000490047304402203465160ae5ceb3f94660d9c048490379e4b22d24930ec9419eb7a0a71972704c022022906aad0c1843e0f8456a7e952fed2709e0e9bce7698e14a3af75787ec1010201fdffffff01905f010000000000160014846226e063cfabc76f5e38bcbb6a8c267e22266e00000000",
+   "script_sig_alone": "cannot_tell"
+  },
+  {
+   "name": "random_435_2_of_3_signatures_2",
+   "signed": true,
+   "script_pubkey": "522102958bb05c47f446ab40a947f51f4b354866afb4129fbf5fb82d7565486cfa63d62102e0ae7205acc5ee752be44a1b94b0ea78abcee2d6a55ce9155b94e66764ef3b6021020594d71f3fe89e62405fb9933608960cb3e6abe3debe3c662cfd31eadf8cac5253ae",
+   "testmempoolaccept": true,
+   "hex": "0200000001bdb609511593aa83ecc5b25143f0d0a28a38e39b46546d69f70bd91adbeedf39c701000091004730440220478618d93975d9db32f17c3400586cc2ac3e92d6444fef5120f7803e70c2274b02203e4d032421298359d84f1c715e2d7af6bde13b19c12f37c567b930f3d3cbb6530147304402206da45a8169e222ccb8755dc296cd3a1975352768b40a511c8a5e64c2e30196d202205a3c19df48f1163a28df8d6796e8d8366b8a0049d1dbee9a53ad46692e29473c01fdffffff01905f010000000000160014846226e063cfabc76f5e38bcbb6a8c267e22266e00000000",
+   "script_sig_alone": "cannot_tell"
+  },
+  {
+   "name": "random_440_1_of_1_signatures_0",
+   "signed": false,
+   "script_pubkey": "51210242a746e56072df5bbbd02c71499f0bc11a7cd5d42fcdced5a67e1b01369689cf51ae",
+   "testmempoolaccept": false,
+   "hex": "0200000001bdb609511593aa83ecc5b25143f0d0a28a38e39b46546d69f70bd91adbeedf39cc010000020000fdffffff01905f010000000000160014846226e063cfabc76f5e38bcbb6a8c267e22266e00000000",
+   "script_sig_alone": "not_signed",
+   "reject_reason": "mempool-script-verify-flag-failed (Script evaluated without error but finished with a false/empty top stack element)"
+  },
+  {
+   "name": "random_445_1_of_1_signatures_0",
+   "signed": false,
+   "script_pubkey": "5121020594d71f3fe89e62405fb9933608960cb3e6abe3debe3c662cfd31eadf8cac5251ae",
+   "testmempoolaccept": false,
+   "hex": "0200000001bdb609511593aa83ecc5b25143f0d0a28a38e39b46546d69f70bd91adbeedf39d1010000020000fdffffff01905f010000000000160014846226e063cfabc76f5e38bcbb6a8c267e22266e00000000",
+   "script_sig_alone": "not_signed",
+   "reject_reason": "mempool-script-verify-flag-failed (Script evaluated without error but finished with a false/empty top stack element)"
+  },
+  {
+   "name": "random_450_1_of_3_signatures_0",
+   "signed": false,
+   "script_pubkey": "51210338b91904e0fea043ee1ea3429cad94b4b6f0eacc1ff3db5e5e2b0483b29570dc2102e0ae7205acc5ee752be44a1b94b0ea78abcee2d6a55ce9155b94e66764ef3b6021035a784662a4a20a65bf6aab9ae98a6c068a81c52e4b032c0fb5400c706cfccc5653ae",
+   "testmempoolaccept": false,
+   "hex": "0200000001bdb609511593aa83ecc5b25143f0d0a28a38e39b46546d69f70bd91adbeedf39d6010000020000fdffffff01905f010000000000160014846226e063cfabc76f5e38bcbb6a8c267e22266e00000000",
+   "script_sig_alone": "not_signed",
+   "reject_reason": "mempool-script-verify-flag-failed (Script evaluated without error but finished with a false/empty top stack element)"
+  },
+  {
+   "name": "random_455_1_of_3_signatures_1",
+   "signed": true,
+   "script_pubkey": "51210242a746e56072df5bbbd02c71499f0bc11a7cd5d42fcdced5a67e1b01369689cf210276d896c55c7870b4052b3b8f65e4ed6a7a331c8c7acf95f2398eb69e9ca8656b21020594d71f3fe89e62405fb9933608960cb3e6abe3debe3c662cfd31eadf8cac5253ae",
+   "testmempoolaccept": true,
+   "hex": "0200000001bdb609511593aa83ecc5b25143f0d0a28a38e39b46546d69f70bd91adbeedf39db0100004900473044022064f7893008676d805923f60cb51f5eb9d5df62770d40a61f1738402350ebb3df022029d415ace6ea5539a0dcafe819fc12530851744a15dd4a5bafd6f6144bef841701fdffffff01905f010000000000160014846226e063cfabc76f5e38bcbb6a8c267e22266e00000000",
+   "script_sig_alone": "cannot_tell"
+  },
+  {
+   "name": "random_460_1_of_3_signatures_1",
+   "signed": true,
+   "script_pubkey": "5121031532e76a08a5625f2a09085debb984e5ee5ea482e92b02fcdc0d5e80b9f7411e2102a14d7340028522e12ffad09c4921796843aa9d1666ae4fbfce9222618b8925272103ce116883688cd49a63e0963eb066bb262170bc18cfa752a64ba1fadb0970a7a453ae",
+   "testmempoolaccept": true,
+   "hex": "0200000001bdb609511593aa83ecc5b25143f0d0a28a38e39b46546d69f70bd91adbeedf39e0010000490047304402204a94702b10c3c1c6b615fc35013c602dd165de4d3c6a737d4ec31e6967f4d7c0022041505bb4959d8db18fa58d44505719c8702a2a6d671761d2e588ec905585174401fdffffff01905f010000000000160014846226e063cfabc76f5e38bcbb6a8c267e22266e00000000",
+   "script_sig_alone": "cannot_tell"
+  },
+  {
+   "name": "random_465_1_of_3_signatures_0",
+   "signed": false,
+   "script_pubkey": "512102e0ae7205acc5ee752be44a1b94b0ea78abcee2d6a55ce9155b94e66764ef3b6021035a784662a4a20a65bf6aab9ae98a6c068a81c52e4b032c0fb5400c706cfccc562103db7efdebd684914b4062e439a1a7be54f554908e1162f6cfa8216cab558d8c8e53ae",
+   "testmempoolaccept": false,
+   "hex": "0200000001bdb609511593aa83ecc5b25143f0d0a28a38e39b46546d69f70bd91adbeedf39e5010000020000fdffffff01905f010000000000160014846226e063cfabc76f5e38bcbb6a8c267e22266e00000000",
+   "script_sig_alone": "not_signed",
+   "reject_reason": "mempool-script-verify-flag-failed (Script evaluated without error but finished with a false/empty top stack element)"
+  },
+  {
+   "name": "random_470_1_of_1_signatures_0",
+   "signed": false,
+   "script_pubkey": "512102c2a84c8bb24af9aa49c76884d2a942a20781d2133e10b7d65c23e8ffc998f86451ae",
+   "testmempoolaccept": false,
+   "hex": "0200000001bdb609511593aa83ecc5b25143f0d0a28a38e39b46546d69f70bd91adbeedf39ea010000020000fdffffff01905f010000000000160014846226e063cfabc76f5e38bcbb6a8c267e22266e00000000",
+   "script_sig_alone": "not_signed",
+   "reject_reason": "mempool-script-verify-flag-failed (Script evaluated without error but finished with a false/empty top stack element)"
+  },
+  {
+   "name": "random_475_1_of_2_signatures_0",
+   "signed": false,
+   "script_pubkey": "51210338b91904e0fea043ee1ea3429cad94b4b6f0eacc1ff3db5e5e2b0483b29570dc21035a784662a4a20a65bf6aab9ae98a6c068a81c52e4b032c0fb5400c706cfccc5652ae",
+   "testmempoolaccept": false,
+   "hex": "0200000001bdb609511593aa83ecc5b25143f0d0a28a38e39b46546d69f70bd91adbeedf39ef010000020000fdffffff01905f010000000000160014846226e063cfabc76f5e38bcbb6a8c267e22266e00000000",
+   "script_sig_alone": "not_signed",
+   "reject_reason": "mempool-script-verify-flag-failed (Script evaluated without error but finished with a false/empty top stack element)"
+  },
+  {
+   "name": "random_480_1_of_1_signatures_0",
+   "signed": false,
+   "script_pubkey": "51210338b91904e0fea043ee1ea3429cad94b4b6f0eacc1ff3db5e5e2b0483b29570dc51ae",
+   "testmempoolaccept": false,
+   "hex": "0200000001bdb609511593aa83ecc5b25143f0d0a28a38e39b46546d69f70bd91adbeedf39f4010000020000fdffffff01905f010000000000160014846226e063cfabc76f5e38bcbb6a8c267e22266e00000000",
+   "script_sig_alone": "not_signed",
+   "reject_reason": "mempool-script-verify-flag-failed (Script evaluated without error but finished with a false/empty top stack element)"
+  },
+  {
+   "name": "random_485_2_of_3_signatures_0",
+   "signed": false,
+   "script_pubkey": "5221031532e76a08a5625f2a09085debb984e5ee5ea482e92b02fcdc0d5e80b9f7411e210242a746e56072df5bbbd02c71499f0bc11a7cd5d42fcdced5a67e1b01369689cf2102a14d7340028522e12ffad09c4921796843aa9d1666ae4fbfce9222618b89252753ae",
+   "testmempoolaccept": false,
+   "hex": "0200000001bdb609511593aa83ecc5b25143f0d0a28a38e39b46546d69f70bd91adbeedf39f9010000020000fdffffff01905f010000000000160014846226e063cfabc76f5e38bcbb6a8c267e22266e00000000",
+   "script_sig_alone": "not_signed",
+   "reject_reason": "mempool-script-verify-flag-failed (Operation not valid with the current stack size)"
+  },
+  {
+   "name": "random_490_1_of_3_signatures_1",
+   "signed": true,
+   "script_pubkey": "51210276d896c55c7870b4052b3b8f65e4ed6a7a331c8c7acf95f2398eb69e9ca8656b21031532e76a08a5625f2a09085debb984e5ee5ea482e92b02fcdc0d5e80b9f7411e2102958bb05c47f446ab40a947f51f4b354866afb4129fbf5fb82d7565486cfa63d653ae",
+   "testmempoolaccept": true,
+   "hex": "0200000001bdb609511593aa83ecc5b25143f0d0a28a38e39b46546d69f70bd91adbeedf39fe010000490047304402205ee3adcfcf8232a8512b3f6ea79782aac9c3d46da090483b777c46c853828d94022002d04b3b6960f3db3ea6a1dafff6b2e9b939880837e6ea933dde9b1b34a663d201fdffffff01905f010000000000160014846226e063cfabc76f5e38bcbb6a8c267e22266e00000000",
+   "script_sig_alone": "cannot_tell"
+  },
+  {
+   "name": "random_495_2_of_3_signatures_2",
+   "signed": true,
+   "script_pubkey": "52210276d896c55c7870b4052b3b8f65e4ed6a7a331c8c7acf95f2398eb69e9ca8656b210338b91904e0fea043ee1ea3429cad94b4b6f0eacc1ff3db5e5e2b0483b29570dc2102a14d7340028522e12ffad09c4921796843aa9d1666ae4fbfce9222618b89252753ae",
+   "testmempoolaccept": true,
+   "hex": "0200000001bdb609511593aa83ecc5b25143f0d0a28a38e39b46546d69f70bd91adbeedf39030200009000463043021f555d8179f3e44491e6725b336d7d1f463a54bd6db140f51719746527f618710220543e8f2743ff99720c74b6d5dad2692d0b2af62f7d572e095f4395c6d980cdba014730440220140046b08ddca7427a122ff8ceae97148ef6e897c45145e461fa73f00f22232a02207ab39a9ec42706a90aa486e3843878795482fe8058c93e7ffc14e9ad7897819301fdffffff01905f010000000000160014846226e063cfabc76f5e38bcbb6a8c267e22266e00000000",
+   "script_sig_alone": "cannot_tell"
+  },
+  {
+   "name": "random_500_1_of_3_signatures_1",
+   "signed": true,
+   "script_pubkey": "512103ce116883688cd49a63e0963eb066bb262170bc18cfa752a64ba1fadb0970a7a4210338b91904e0fea043ee1ea3429cad94b4b6f0eacc1ff3db5e5e2b0483b29570dc2102958bb05c47f446ab40a947f51f4b354866afb4129fbf5fb82d7565486cfa63d653ae",
+   "testmempoolaccept": true,
+   "hex": "0200000001bdb609511593aa83ecc5b25143f0d0a28a38e39b46546d69f70bd91adbeedf39080200004900473044022019eb560be6e604648d6ea3981331816e1dea5cafe0a5e34012015483b7c2484f0220684b1864877bad72be97d68f0e1e81387548170b9954de464504009e84fe1ca701fdffffff01905f010000000000160014846226e063cfabc76f5e38bcbb6a8c267e22266e00000000",
+   "script_sig_alone": "cannot_tell"
+  },
+  {
+   "name": "random_505_2_of_2_signatures_2",
+   "signed": true,
+   "script_pubkey": "5221035a784662a4a20a65bf6aab9ae98a6c068a81c52e4b032c0fb5400c706cfccc5621031532e76a08a5625f2a09085debb984e5ee5ea482e92b02fcdc0d5e80b9f7411e52ae",
+   "testmempoolaccept": true,
+   "hex": "0200000001bdb609511593aa83ecc5b25143f0d0a28a38e39b46546d69f70bd91adbeedf390d020000910047304402205aa633fc2c17a4493ccf84d1a630a0aeb0a683c409e2b15d0d4bc85f9ca38bf102200675abf0b4c17f26ee25dd3aa2aebc3327d367fb0201989acbd54fd1e3837b92014730440220488f96ec8507a7b46c6710b1d5e87e08049ad4ea9a87cf7bffaf54c2c1cce36a02207b51af63fd1d17899a47d5b7bd96a16b69b0db4708d70a2f52cde5bcc9e4a47601fdffffff01905f010000000000160014846226e063cfabc76f5e38bcbb6a8c267e22266e00000000",
+   "script_sig_alone": "cannot_tell"
+  },
+  {
+   "name": "random_510_2_of_2_signatures_1",
+   "signed": false,
+   "script_pubkey": "522102c2a84c8bb24af9aa49c76884d2a942a20781d2133e10b7d65c23e8ffc998f8642102e0ae7205acc5ee752be44a1b94b0ea78abcee2d6a55ce9155b94e66764ef3b6052ae",
+   "testmempoolaccept": false,
+   "hex": "0200000001bdb609511593aa83ecc5b25143f0d0a28a38e39b46546d69f70bd91adbeedf39120200004a0047304402206c3262cbdf510905976090993b0419100fe8f4da5f55d7c2dddb5ca10976a91e02202259f20432a26e91ecb7d59e1bf79811dedbf4dbe4449fa10ddb0d2e9920f4e60100fdffffff01905f010000000000160014846226e063cfabc76f5e38bcbb6a8c267e22266e00000000",
+   "script_sig_alone": "not_signed",
+   "reject_reason": "mempool-script-verify-flag-failed (Signature must be zero for failed CHECK(MULTI)SIG operation)"
+  },
+  {
+   "name": "random_515_3_of_3_signatures_0",
+   "signed": false,
+   "script_pubkey": "532102a14d7340028522e12ffad09c4921796843aa9d1666ae4fbfce9222618b8925272103db7efdebd684914b4062e439a1a7be54f554908e1162f6cfa8216cab558d8c8e21035a784662a4a20a65bf6aab9ae98a6c068a81c52e4b032c0fb5400c706cfccc5653ae",
+   "testmempoolaccept": false,
+   "hex": "0200000001bdb609511593aa83ecc5b25143f0d0a28a38e39b46546d69f70bd91adbeedf391702000003000000fdffffff01905f010000000000160014846226e063cfabc76f5e38bcbb6a8c267e22266e00000000",
+   "script_sig_alone": "not_signed",
+   "reject_reason": "mempool-script-verify-flag-failed (Operation not valid with the current stack size)"
+  },
+  {
+   "name": "random_520_2_of_3_signatures_2",
+   "signed": true,
+   "script_pubkey": "52210338b91904e0fea043ee1ea3429cad94b4b6f0eacc1ff3db5e5e2b0483b29570dc210276d896c55c7870b4052b3b8f65e4ed6a7a331c8c7acf95f2398eb69e9ca8656b2102a14d7340028522e12ffad09c4921796843aa9d1666ae4fbfce9222618b89252753ae",
+   "testmempoolaccept": true,
+   "hex": "0200000001bdb609511593aa83ecc5b25143f0d0a28a38e39b46546d69f70bd91adbeedf391c0200009100473044022047285151d3ef01ac538fb80c7c3519cba2e6034d8292cabc1bca28e7ae8d93f502205ffb168769dad9c45f0b00c8f8d1ccc86d41c5615d2aec1e1ddc7990a324bbac0147304402204118501e9630ac8d8f24666c202aafbeb9530de1015c4b0ebbd22c211450efeb022034f2d00219163594bd890d997e4add20733bab78a06cfdde10df1973ba0430fe01fdffffff01905f010000000000160014846226e063cfabc76f5e38bcbb6a8c267e22266e00000000",
+   "script_sig_alone": "cannot_tell"
+  },
+  {
+   "name": "random_525_2_of_2_signatures_1",
+   "signed": false,
+   "script_pubkey": "522102c2a84c8bb24af9aa49c76884d2a942a20781d2133e10b7d65c23e8ffc998f86421020594d71f3fe89e62405fb9933608960cb3e6abe3debe3c662cfd31eadf8cac5252ae",
+   "testmempoolaccept": false,
+   "hex": "0200000001bdb609511593aa83ecc5b25143f0d0a28a38e39b46546d69f70bd91adbeedf39210200004a00473044022048b41c44ebe71221045c485a0cec5b0a3f626de08995cb6013923187e3552fb502201b0f2a1256a1ed9480a0ca51d5a82b1c374c2e0a81a407a4e694733e8916e3df0100fdffffff01905f010000000000160014846226e063cfabc76f5e38bcbb6a8c267e22266e00000000",
+   "script_sig_alone": "not_signed",
+   "reject_reason": "mempool-script-verify-flag-failed (Signature must be zero for failed CHECK(MULTI)SIG operation)"
+  },
+  {
+   "name": "random_530_1_of_1_signatures_0",
+   "signed": false,
+   "script_pubkey": "51210276d896c55c7870b4052b3b8f65e4ed6a7a331c8c7acf95f2398eb69e9ca8656b51ae",
+   "testmempoolaccept": false,
+   "hex": "0200000001bdb609511593aa83ecc5b25143f0d0a28a38e39b46546d69f70bd91adbeedf3926020000020000fdffffff01905f010000000000160014846226e063cfabc76f5e38bcbb6a8c267e22266e00000000",
+   "script_sig_alone": "not_signed",
+   "reject_reason": "mempool-script-verify-flag-failed (Script evaluated without error but finished with a false/empty top stack element)"
+  },
+  {
+   "name": "random_535_2_of_3_signatures_2",
+   "signed": true,
+   "script_pubkey": "522102958bb05c47f446ab40a947f51f4b354866afb4129fbf5fb82d7565486cfa63d621020594d71f3fe89e62405fb9933608960cb3e6abe3debe3c662cfd31eadf8cac52210276d896c55c7870b4052b3b8f65e4ed6a7a331c8c7acf95f2398eb69e9ca8656b53ae",
+   "testmempoolaccept": true,
+   "hex": "0200000001bdb609511593aa83ecc5b25143f0d0a28a38e39b46546d69f70bd91adbeedf392b020000910047304402200437e659bb3b0a51fc1c1859c3a138d8922470723cb02f4bbcf931ce4bfd5a7f02203a3afc74b044f6abb782f2dababb68cceb5dafb34417f61c13a893078e511b060147304402205535c84bf32a6a16a99fd8bd17f8d9328eaf399f4a25efa092251bda630846f602203a3237d255f679aea0a85242ae2d97f46cd88c74ee312799c15c9bc08626433601fdffffff01905f010000000000160014846226e063cfabc76f5e38bcbb6a8c267e22266e00000000",
+   "script_sig_alone": "cannot_tell"
+  },
+  {
+   "name": "random_540_2_of_3_signatures_1",
+   "signed": false,
+   "script_pubkey": "522102958bb05c47f446ab40a947f51f4b354866afb4129fbf5fb82d7565486cfa63d62102a14d7340028522e12ffad09c4921796843aa9d1666ae4fbfce9222618b892527210338b91904e0fea043ee1ea3429cad94b4b6f0eacc1ff3db5e5e2b0483b29570dc53ae",
+   "testmempoolaccept": false,
+   "hex": "0200000001bdb609511593aa83ecc5b25143f0d0a28a38e39b46546d69f70bd91adbeedf39300200004a0047304402205e0fa89be8567a358d1de3a8c35ba8d6f4dcc30dbf86503b84a17ba82a6e07b702200cfc8d70789a121a773959fafeac058cec0469ee4444774ec9e8e70816a138ab0100fdffffff01905f010000000000160014846226e063cfabc76f5e38bcbb6a8c267e22266e00000000",
+   "script_sig_alone": "not_signed",
+   "reject_reason": "mempool-script-verify-flag-failed (Signature must be zero for failed CHECK(MULTI)SIG operation)"
+  },
+  {
+   "name": "random_545_2_of_2_signatures_1",
+   "signed": false,
+   "script_pubkey": "5221020594d71f3fe89e62405fb9933608960cb3e6abe3debe3c662cfd31eadf8cac5221031532e76a08a5625f2a09085debb984e5ee5ea482e92b02fcdc0d5e80b9f7411e52ae",
+   "testmempoolaccept": false,
+   "hex": "0200000001bdb609511593aa83ecc5b25143f0d0a28a38e39b46546d69f70bd91adbeedf39350200004a0047304402202a883435b94ac5825280a5548b92432ede05773743dce04e1c977533477456ef02203e6f6c4c4fcf77876357afbd2545d1039db259ec96ef32f12791b0384ae321350100fdffffff01905f010000000000160014846226e063cfabc76f5e38bcbb6a8c267e22266e00000000",
+   "script_sig_alone": "not_signed",
+   "reject_reason": "mempool-script-verify-flag-failed (Signature must be zero for failed CHECK(MULTI)SIG operation)"
+  },
+  {
+   "name": "random_550_3_of_3_signatures_3",
+   "signed": true,
+   "script_pubkey": "532102958bb05c47f446ab40a947f51f4b354866afb4129fbf5fb82d7565486cfa63d6210338b91904e0fea043ee1ea3429cad94b4b6f0eacc1ff3db5e5e2b0483b29570dc2103ce116883688cd49a63e0963eb066bb262170bc18cfa752a64ba1fadb0970a7a453ae",
+   "testmempoolaccept": true,
+   "hex": "0200000001bdb609511593aa83ecc5b25143f0d0a28a38e39b46546d69f70bd91adbeedf393a020000d800473044022046ac95b060dcf35a3c6ec0485dbebd561f7beaa91bb65a731fc174237ee6cb1b02207aed2878697fd3e32a32f4c81f364aa043c5efd0775f916e7947443aeff78b790146304302200569bde49de22d30db9db7cb1c6ef7dcfb6ee1a8fbca98189bf99048e191601b021f55e61d655773a46abc783f0d5b15755eb1b7746caaa5d72ff217110705a4ff014730440220467ec6bb38c3c879773e3e8aa444665af2f757a06d39c13e7f755c3e421b774f02204c182bf52dac3b13882541627cf26588a537ef5a217b95107d4833ec6e7edc7401fdffffff01905f010000000000160014846226e063cfabc76f5e38bcbb6a8c267e22266e00000000",
+   "script_sig_alone": "cannot_tell"
+  },
+  {
+   "name": "random_555_1_of_2_signatures_0",
+   "signed": false,
+   "script_pubkey": "512102a14d7340028522e12ffad09c4921796843aa9d1666ae4fbfce9222618b89252721035a784662a4a20a65bf6aab9ae98a6c068a81c52e4b032c0fb5400c706cfccc5652ae",
+   "testmempoolaccept": false,
+   "hex": "0200000001bdb609511593aa83ecc5b25143f0d0a28a38e39b46546d69f70bd91adbeedf393f020000020000fdffffff01905f010000000000160014846226e063cfabc76f5e38bcbb6a8c267e22266e00000000",
+   "script_sig_alone": "not_signed",
+   "reject_reason": "mempool-script-verify-flag-failed (Script evaluated without error but finished with a false/empty top stack element)"
+  },
+  {
+   "name": "random_560_1_of_3_signatures_0",
+   "signed": false,
+   "script_pubkey": "512103db7efdebd684914b4062e439a1a7be54f554908e1162f6cfa8216cab558d8c8e2102c2a84c8bb24af9aa49c76884d2a942a20781d2133e10b7d65c23e8ffc998f86421031532e76a08a5625f2a09085debb984e5ee5ea482e92b02fcdc0d5e80b9f7411e53ae",
+   "testmempoolaccept": false,
+   "hex": "0200000001bdb609511593aa83ecc5b25143f0d0a28a38e39b46546d69f70bd91adbeedf3944020000020000fdffffff01905f010000000000160014846226e063cfabc76f5e38bcbb6a8c267e22266e00000000",
+   "script_sig_alone": "not_signed",
+   "reject_reason": "mempool-script-verify-flag-failed (Script evaluated without error but finished with a false/empty top stack element)"
+  },
+  {
+   "name": "random_565_3_of_3_signatures_3",
+   "signed": true,
+   "script_pubkey": "532102a14d7340028522e12ffad09c4921796843aa9d1666ae4fbfce9222618b8925272102958bb05c47f446ab40a947f51f4b354866afb4129fbf5fb82d7565486cfa63d6210338b91904e0fea043ee1ea3429cad94b4b6f0eacc1ff3db5e5e2b0483b29570dc53ae",
+   "testmempoolaccept": true,
+   "hex": "0200000001bdb609511593aa83ecc5b25143f0d0a28a38e39b46546d69f70bd91adbeedf3949020000d900473044022011b9cfee38dd9f0d0858a157b6bfb6d6c67c224cf7bfe285990b3d18892b3d8b02203700c69db93f4975f82242b701b61d7eeedd635e6d5ce05a91f61aed49bc409a014730440220308745570f7e23c4362a2d631431422410e8ae8ab5e90e299148c86ce3f8bed1022028cdc0cede9b48ce7eef808ed22318854b0e5ce6cf074b0d6e3f2fbd1781988d0147304402200ca4944d0651f2755d380deeb33378fff867b18c74dd67d5d61637b6dfff04ca0220725acc7103a4bbb148dec7091be30e74006d82047834cf4c3baf3832e280901001fdffffff01905f010000000000160014846226e063cfabc76f5e38bcbb6a8c267e22266e00000000",
+   "script_sig_alone": "cannot_tell"
+  },
+  {
+   "name": "random_570_3_of_3_signatures_3",
+   "signed": true,
+   "script_pubkey": "532102958bb05c47f446ab40a947f51f4b354866afb4129fbf5fb82d7565486cfa63d62102a14d7340028522e12ffad09c4921796843aa9d1666ae4fbfce9222618b8925272102e0ae7205acc5ee752be44a1b94b0ea78abcee2d6a55ce9155b94e66764ef3b6053ae",
+   "testmempoolaccept": true,
+   "hex": "0200000001bdb609511593aa83ecc5b25143f0d0a28a38e39b46546d69f70bd91adbeedf394e020000d90047304402203b32a1c79cb8c4dc17fc7c36b7b52f30b4475b141b4a5ecfa935b43f8788a2450220296d9edda3b36548c6962be517e5f15c762ad6d5c3a1994a129bc61d2c65b80001473044022000ec57ca02a35f7c6de9516f623293c0004b32b4d2f7ae03b09632112f122b440220456596d365c9078ac037a8b63c8d4d9468d76a9494240d937556e081ec38a1e30147304402207161cc628dc85600b21c83eebf81e59b366cf63f5b4ae9a521a18f4944825aec02204fecee318eac2d534194131680346f876425ea6b0fb6a60d9cc9a505ee0e2e6b01fdffffff01905f010000000000160014846226e063cfabc76f5e38bcbb6a8c267e22266e00000000",
+   "script_sig_alone": "cannot_tell"
+  },
+  {
+   "name": "random_575_1_of_2_signatures_0",
+   "signed": false,
+   "script_pubkey": "51210338b91904e0fea043ee1ea3429cad94b4b6f0eacc1ff3db5e5e2b0483b29570dc21035a784662a4a20a65bf6aab9ae98a6c068a81c52e4b032c0fb5400c706cfccc5652ae",
+   "testmempoolaccept": false,
+   "hex": "0200000001bdb609511593aa83ecc5b25143f0d0a28a38e39b46546d69f70bd91adbeedf3953020000020000fdffffff01905f010000000000160014846226e063cfabc76f5e38bcbb6a8c267e22266e00000000",
+   "script_sig_alone": "not_signed",
+   "reject_reason": "mempool-script-verify-flag-failed (Script evaluated without error but finished with a false/empty top stack element)"
+  },
+  {
+   "name": "random_580_2_of_2_signatures_2",
+   "signed": true,
+   "script_pubkey": "52210242a746e56072df5bbbd02c71499f0bc11a7cd5d42fcdced5a67e1b01369689cf21031532e76a08a5625f2a09085debb984e5ee5ea482e92b02fcdc0d5e80b9f7411e52ae",
+   "testmempoolaccept": true,
+   "hex": "0200000001bdb609511593aa83ecc5b25143f0d0a28a38e39b46546d69f70bd91adbeedf3958020000910047304402203c259737c0046fb441ba9f6894c0b73de56448a2c6e58343a298419873dd933a022042e43df8e6dce18f058fd0267f60a6948eb5fb7a441c264cf00d074e75d0cc120147304402201ac13e081e96ab4906511ca0307f8720b2aec8fbdced4cbd9c0e5e3dc0e28ba902203ac1876ba3fedea7582f7a49fdbb9497003332bc6c261598a85a35619dc34e4301fdffffff01905f010000000000160014846226e063cfabc76f5e38bcbb6a8c267e22266e00000000",
+   "script_sig_alone": "cannot_tell"
+  },
+  {
+   "name": "random_585_2_of_2_signatures_1",
+   "signed": false,
+   "script_pubkey": "522103db7efdebd684914b4062e439a1a7be54f554908e1162f6cfa8216cab558d8c8e2102a14d7340028522e12ffad09c4921796843aa9d1666ae4fbfce9222618b89252752ae",
+   "testmempoolaccept": false,
+   "hex": "0200000001bdb609511593aa83ecc5b25143f0d0a28a38e39b46546d69f70bd91adbeedf395d0200004a0047304402202d3f3ad78b0e125df1db1cf482182050b8233a2d7f53faf1c6dd1e3218445c04022010633cc08a8df9386cab1a00d5914554470560ea6d959013efd661585e445ed70100fdffffff01905f010000000000160014846226e063cfabc76f5e38bcbb6a8c267e22266e00000000",
+   "script_sig_alone": "not_signed",
+   "reject_reason": "mempool-script-verify-flag-failed (Signature must be zero for failed CHECK(MULTI)SIG operation)"
+  },
+  {
+   "name": "random_590_1_of_2_signatures_1",
+   "signed": true,
+   "script_pubkey": "51210242a746e56072df5bbbd02c71499f0bc11a7cd5d42fcdced5a67e1b01369689cf2103db7efdebd684914b4062e439a1a7be54f554908e1162f6cfa8216cab558d8c8e52ae",
+   "testmempoolaccept": true,
+   "hex": "0200000001bdb609511593aa83ecc5b25143f0d0a28a38e39b46546d69f70bd91adbeedf39620200004900473044022055c1651cb4743cc445a5b658e029a04a55f73e1818540cb94876d50799dfac2602202c2dc7e0681fd00a450e590b9e0da56adea3436cc92ebfeff88ede651150499d01fdffffff01905f010000000000160014846226e063cfabc76f5e38bcbb6a8c267e22266e00000000",
+   "script_sig_alone": "cannot_tell"
+  },
+  {
+   "name": "random_595_1_of_2_signatures_1",
+   "signed": true,
+   "script_pubkey": "51210242a746e56072df5bbbd02c71499f0bc11a7cd5d42fcdced5a67e1b01369689cf2102958bb05c47f446ab40a947f51f4b354866afb4129fbf5fb82d7565486cfa63d652ae",
+   "testmempoolaccept": true,
+   "hex": "0200000001bdb609511593aa83ecc5b25143f0d0a28a38e39b46546d69f70bd91adbeedf39670200004900473044022069ba2c4fa1db31fde9bab5e64709461f6bb20391da383703a545213efe3103dc02201218edc492e9e2f2c45d000286948f24d2d03b360cd15bba7c7e9f51b3cfc79201fdffffff01905f010000000000160014846226e063cfabc76f5e38bcbb6a8c267e22266e00000000",
+   "script_sig_alone": "cannot_tell"
+  },
+  {
+   "name": "bare_2_of_2_one_signature_no_padding",
+   "signed": false,
+   "script_pubkey": "5221035a784662a4a20a65bf6aab9ae98a6c068a81c52e4b032c0fb5400c706cfccc56210338b91904e0fea043ee1ea3429cad94b4b6f0eacc1ff3db5e5e2b0483b29570dc52ae",
+   "testmempoolaccept": false,
+   "hex": "020000000130b221f63ba4ae9effb6cac01386f68eb10e4f2018cbd56e889473893657007f000000004900473044022070d94d4b4cadf3fd487bf7995bd32a212cd7527cc5d0d10f1e3a3e858dc3ccc5022053bdbd51582becb2d6af3e4d3ed0c33ac39a9183a2f27903b0097cda84413a6101fdffffff01905f010000000000160014846226e063cfabc76f5e38bcbb6a8c267e22266e00000000",
+   "script_sig_alone": "cannot_tell",
+   "reject_reason": "mempool-script-verify-flag-failed (Operation not valid with the current stack size)"
+  },
+  {
+   "name": "bare_3_of_3_one_signature_no_padding",
+   "signed": false,
+   "script_pubkey": "5321035a784662a4a20a65bf6aab9ae98a6c068a81c52e4b032c0fb5400c706cfccc56210338b91904e0fea043ee1ea3429cad94b4b6f0eacc1ff3db5e5e2b0483b29570dc21031532e76a08a5625f2a09085debb984e5ee5ea482e92b02fcdc0d5e80b9f7411e53ae",
+   "testmempoolaccept": false,
+   "hex": "020000000130b221f63ba4ae9effb6cac01386f68eb10e4f2018cbd56e889473893657007f0100000049004730440220089f521db73945285237c6c1d5bf5a537cd329d1c38ef1ccb1d80cc8e121d8a6022048dc26ab9631be197614e3e634e6e28de188da274a077d88f07e3be53217b6d201fdffffff01905f010000000000160014846226e063cfabc76f5e38bcbb6a8c267e22266e00000000",
+   "script_sig_alone": "cannot_tell",
+   "reject_reason": "mempool-script-verify-flag-failed (Operation not valid with the current stack size)"
+  },
+  {
+   "name": "bare_3_of_3_two_signatures_no_padding",
+   "signed": false,
+   "script_pubkey": "5321035a784662a4a20a65bf6aab9ae98a6c068a81c52e4b032c0fb5400c706cfccc56210338b91904e0fea043ee1ea3429cad94b4b6f0eacc1ff3db5e5e2b0483b29570dc21031532e76a08a5625f2a09085debb984e5ee5ea482e92b02fcdc0d5e80b9f7411e53ae",
+   "testmempoolaccept": false,
+   "hex": "020000000130b221f63ba4ae9effb6cac01386f68eb10e4f2018cbd56e889473893657007f02000000910047304402207ef0e43f8d6bbac533bd3b2af2cf2e4fd131f4094fb6e437d4aa60265d5c66a802200c450dd088b774065a1440babeef554ade27636d9d2988857284da391037bed60147304402202a59ccc61683b538cbd5d7df58bb25e2b31afb09428ac389e51dd8375433b72902200c0053802b8966a0d2bb6c21b842b611523cea50aeecd43983177b748f12405a01fdffffff01905f010000000000160014846226e063cfabc76f5e38bcbb6a8c267e22266e00000000",
+   "script_sig_alone": "cannot_tell",
+   "reject_reason": "mempool-script-verify-flag-failed (Operation not valid with the current stack size)"
+  },
+  {
+   "name": "bare_2_of_2_uncompressed_keys",
+   "signed": true,
+   "script_pubkey": "5241045a784662a4a20a65bf6aab9ae98a6c068a81c52e4b032c0fb5400c706cfccc567f717885be239daadce76b568958305183ad616ff74ed4dc219a74c26d35f839410438b91904e0fea043ee1ea3429cad94b4b6f0eacc1ff3db5e5e2b0483b29570dc69d6afec7f4680fe491f5cac49f6f4929181823e064abcf1a3ee4af94f12b2f152ae",
+   "testmempoolaccept": true,
+   "hex": "020000000130b221f63ba4ae9effb6cac01386f68eb10e4f2018cbd56e889473893657007f030000009300483045022100ce74cf1adb7ff96156228b7c25d1f8b3f63aa7308a7bb755de74f9b343a9f1150220054ccef28f5723e7471657b373cc0a4b3e9ea67e6b9edf853d6931993685a8dc014830450221009875455cb0b25037b3863f6d094f6aee18735a67d4c9e2a3f1453a10f1fecc56022059583dec440d9465bf485f6147e1835440a7336268f6a763deb2f359d6b9ebe601fdffffff01905f010000000000160014846226e063cfabc76f5e38bcbb6a8c267e22266e00000000",
+   "script_sig_alone": "cannot_tell"
+  },
+  {
+   "name": "bare_2_of_2_uncompressed_keys_first_signature_only",
+   "signed": false,
+   "script_pubkey": "5241045a784662a4a20a65bf6aab9ae98a6c068a81c52e4b032c0fb5400c706cfccc567f717885be239daadce76b568958305183ad616ff74ed4dc219a74c26d35f839410438b91904e0fea043ee1ea3429cad94b4b6f0eacc1ff3db5e5e2b0483b29570dc69d6afec7f4680fe491f5cac49f6f4929181823e064abcf1a3ee4af94f12b2f152ae",
+   "testmempoolaccept": false,
+   "hex": "020000000130b221f63ba4ae9effb6cac01386f68eb10e4f2018cbd56e889473893657007f040000004a004730440220501818d3ecb40ada8776beed22d3fbbdbd192cea3e80be6457237b3c04f85dc90220476c810810f02366045203f934951c6f29230b1f04f40239bd6c2b1965c674d60100fdffffff01905f010000000000160014846226e063cfabc76f5e38bcbb6a8c267e22266e00000000",
+   "script_sig_alone": "not_signed",
+   "reject_reason": "mempool-script-verify-flag-failed (Signature must be zero for failed CHECK(MULTI)SIG operation)"
+  },
+  {
+   "name": "bare_2_of_3_two_signatures_and_an_empty_place",
+   "signed": false,
+   "script_pubkey": "5221035a784662a4a20a65bf6aab9ae98a6c068a81c52e4b032c0fb5400c706cfccc56210338b91904e0fea043ee1ea3429cad94b4b6f0eacc1ff3db5e5e2b0483b29570dc21031532e76a08a5625f2a09085debb984e5ee5ea482e92b02fcdc0d5e80b9f7411e53ae",
+   "testmempoolaccept": false,
+   "hex": "020000000130b221f63ba4ae9effb6cac01386f68eb10e4f2018cbd56e889473893657007f050000009200473044022030f7969d26237b6fa61140d8448fd0704c0cfa3bd2a64e88154dade78fcdf24a022077702db76525fdda26e1339bb15c14d952afa976aece05062bd37fca5c57944a01004730440220433483f50468217f0165dfdf5d4a379a612786c10e0ad4ce7775cad64ae01d6e02203e0c602ac04b7e8dac41649520c0bc3c90ca2cac4f31eb8c0d4933200672ac7a01fdffffff01905f010000000000160014846226e063cfabc76f5e38bcbb6a8c267e22266e00000000",
+   "script_sig_alone": "not_signed",
+   "reject_reason": "mempool-script-verify-flag-failed (Signature must be zero for failed CHECK(MULTI)SIG operation)"
+  },
+  {
+   "name": "bare_if_multisig_dummy_signature_op_0",
+   "signed": true,
+   "script_pubkey": "6321035a784662a4a20a65bf6aab9ae98a6c068a81c52e4b032c0fb5400c706cfccc56ac6751210338b91904e0fea043ee1ea3429cad94b4b6f0eacc1ff3db5e5e2b0483b29570dc21031532e76a08a5625f2a09085debb984e5ee5ea482e92b02fcdc0d5e80b9f7411e52ae68",
+   "testmempoolaccept": false,
+   "hex": "020000000130b221f63ba4ae9effb6cac01386f68eb10e4f2018cbd56e889473893657007f060000004b0048304502210098e0e414b06e806ba65cb66b00a41026838fc03d86f8c7643cf268eebb91f81b02203db7df51008c908d1feac9c2d7fd2cca7abeccb250c05deb1853be0c30cb8ff50100fdffffff01905f010000000000160014846226e063cfabc76f5e38bcbb6a8c267e22266e00000000",
+   "script_sig_alone": "not_signed",
+   "reject_reason": "bad-txns-nonstandard-inputs"
+  },
+  {
+   "name": "two_inputs_p2pkh_and_bare_2_of_2_first_signature_only",
+   "signed": false,
+   "script_pubkey": "5221035a784662a4a20a65bf6aab9ae98a6c068a81c52e4b032c0fb5400c706cfccc56210338b91904e0fea043ee1ea3429cad94b4b6f0eacc1ff3db5e5e2b0483b29570dc52ae",
+   "testmempoolaccept": false,
+   "hex": "020000000230b221f63ba4ae9effb6cac01386f68eb10e4f2018cbd56e889473893657007f070000006a4730440220664b42182aaa7e293a56f8dd7538a2fe9ba5d1dbec9db519a90df375082352e70220090026fab9b06aab8396eea42e78e666af7c98ab097cff235bfe768a1b5ec0960121031532e76a08a5625f2a09085debb984e5ee5ea482e92b02fcdc0d5e80b9f7411efdffffff30b221f63ba4ae9effb6cac01386f68eb10e4f2018cbd56e889473893657007f080000004b00483045022100e7aa82839ac47def7304d7f851a047f493abcd9df39b662d672b062b7b67f2af02201cf1e6caba694fe9ef57372d088ad80275aa7c95866e6d9adf7a0447cafb18950100fdffffff01905f010000000000160014846226e063cfabc76f5e38bcbb6a8c267e22266e00000000",
+   "script_sig_alone": "not_signed",
+   "input": 1,
+   "reject_reason": "mempool-script-verify-flag-failed (Signature must be zero for failed CHECK(MULTI)SIG operation)"
+  },
+  {
+   "name": "two_inputs_p2pkh_and_bare_2_of_2",
+   "signed": true,
+   "script_pubkey": "5221035a784662a4a20a65bf6aab9ae98a6c068a81c52e4b032c0fb5400c706cfccc56210338b91904e0fea043ee1ea3429cad94b4b6f0eacc1ff3db5e5e2b0483b29570dc52ae",
+   "testmempoolaccept": true,
+   "hex": "020000000230b221f63ba4ae9effb6cac01386f68eb10e4f2018cbd56e889473893657007f090000006b483045022100e9c2e10c3d6a1f9bb0e303505201f67d7d93e6251a4e23f9a2e5f6dc2c07515c02203382698a56419c5174c560bd96495255de88f4b5f595b707646fd4e310f8f5f90121031532e76a08a5625f2a09085debb984e5ee5ea482e92b02fcdc0d5e80b9f7411efdffffff30b221f63ba4ae9effb6cac01386f68eb10e4f2018cbd56e889473893657007f0a0000009300483045022100bf5b74b1b1a2e0f1592d8caa3ec2b6cfcc74f1b732c718d7fea9b9b5563f65c1022018ac9b32f37feea45cfc9e030c67147707f29b4903763252ec19e637086aeb2201483045022100df983d148a835f63657dafeb35549301e083ee70fce1924aee487f52cbd49d65022011cf5e5af583e9d85a9510c92710133f5e52f772a6d8a904db43a88d285498e501fdffffff01905f010000000000160014846226e063cfabc76f5e38bcbb6a8c267e22266e00000000",
+   "script_sig_alone": "cannot_tell",
+   "input": 1
+  }
+ ]
+}

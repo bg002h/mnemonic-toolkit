@@ -70,31 +70,47 @@ pub(crate) fn is_grouping_whitespace(c: char) -> bool {
 }
 
 pub fn read(raw: &str, verb: &str) -> Result<ReadStrings, Refusal> {
-    let mut candidates: Vec<String> = Vec::new();
-
     // 1. SPLIT on any whitespace run containing a newline. Spaces and tabs
     //    *within* a line are grouping separators (§1.1e's --group-size) and are
     //    stripped, not treated as boundaries.
-    for line in raw.lines() {
-        let joined: String = line.split(is_grouping_whitespace).collect();
-        if joined.is_empty() {
-            continue;
-        }
-        // 2. A line containing more than one `mt1` prefix is split at each one.
-        //    This is what makes the single-line pasted blob work rather than
-        //    fail — and the recovery path is where that matters, because a
-        //    refusal there is answered by retyping 1,242 characters off steel.
-        let lower = joined.to_ascii_lowercase();
-        let mut starts: Vec<usize> = lower.match_indices("mt1").map(|(i, _)| i).collect();
-        if starts.first().copied() != Some(0) {
-            starts.insert(0, 0);
-        }
-        for (n, &start) in starts.iter().enumerate() {
-            let end = starts.get(n + 1).copied().unwrap_or(lower.len());
-            let piece = &lower[start..end];
-            if !piece.is_empty() {
-                candidates.push(piece.to_string());
-            }
+    let lines: Vec<String> = raw
+        .lines()
+        .map(|l| {
+            l.split(is_grouping_whitespace)
+                .collect::<String>()
+                .to_ascii_lowercase()
+        })
+        .filter(|l| !l.is_empty())
+        .collect();
+    // 2. A line containing more than one `mt1` prefix is split at each one.
+    //    This is what makes the single-line pasted blob work rather than
+    //    fail — and the recovery path is where that matters, because a
+    //    refusal there is answered by retyping 1,242 characters off steel.
+    let mut candidates: Vec<String> = lines
+        .iter()
+        .flat_map(|l| split_at_prefixes(l, None))
+        .collect();
+    // An elided line reads only behind the set's prefix, so a false split of
+    // one shows only once a string of the set has given that prefix.
+    if lines
+        .iter()
+        .any(|l| !l.starts_with("mt1") && l.contains("mt1"))
+    {
+        let prefix = candidates
+            .iter()
+            .filter_map(|c| {
+                ["mt1", "mtl", "mti"]
+                    .iter()
+                    .find_map(|p| c.strip_prefix(p))
+                    .map(|tail| format!("mt1{tail}"))
+            })
+            .find_map(|c| resolve_line(&c))
+            .map(|d| format!("mt1{}", d.invariant_prefix));
+        if let Some(prefix) = prefix {
+            candidates = lines
+                .iter()
+                .flat_map(|l| split_at_prefixes(l, Some(&prefix)))
+                .collect();
         }
     }
 
@@ -190,6 +206,49 @@ pub fn read(raw: &str, verb: &str) -> Result<ReadStrings, Refusal> {
         prefix_fallback,
         free,
     })
+}
+
+/// How many false `mt1` in the data of one string are looked for.
+const FALSE_STARTS: usize = 3;
+
+/// Cut one line (lowercase, no whitespace) at each `mt1` in it.
+///
+/// `mtl` can stand in the data of a string, and an `l` typed as `1` makes it
+/// look like the start of the next one. So a piece that does not read is tried
+/// together with the pieces after it, and what reads as one string stays one.
+/// `prefix` is the set's `mt1` and 8 invariant characters, where known: a line
+/// that does not begin `mt1` may be an elided one.
+fn split_at_prefixes(line: &str, prefix: Option<&str>) -> Vec<String> {
+    let mut starts: Vec<usize> = line.match_indices("mt1").map(|(i, _)| i).collect();
+    if starts.first() != Some(&0) {
+        starts.insert(0, 0);
+    }
+    starts.push(line.len());
+    let reads = |s: &str| {
+        let one = |s: &str| checksum_holds(s) || best_autocorrect(s).is_some();
+        if s.starts_with("mt1") {
+            return one(s);
+        }
+        // The separator misread (step 2b), or an elided line (step 3).
+        s.strip_prefix("mtl")
+            .or_else(|| s.strip_prefix("mti"))
+            .is_some_and(|tail| one(&format!("mt1{tail}")))
+            || prefix.is_some_and(|p| one(&format!("{p}{s}")))
+    };
+    let mut pieces = Vec::new();
+    let mut n = 0;
+    while n + 1 < starts.len() {
+        let mut end = n + 1;
+        if starts.len() > 2 && !reads(&line[starts[n]..starts[end]]) {
+            end = (n + 2..starts.len())
+                .take(FALSE_STARTS)
+                .find(|&m| reads(&line[starts[n]..starts[m]]))
+                .unwrap_or(end);
+        }
+        pieces.push(line[starts[n]..starts[end]].to_string());
+        n = end;
+    }
+    pieces
 }
 
 /// When no full plate reads, a typo in the typed prefix can cost an
@@ -668,7 +727,7 @@ fn restore_elided(
                          mt has not tried to interpret them and has echoed none of \
                          them back."
                     ),
-                    None => "mt reads mt1 strings — the codex32 form mt encode \
+                    None => "mt reads mt1 strings — the form `mt encode` \
                              produces. Every line here contains characters outside \
                              the bech32 alphabet, so none is an mt1 string, elided \
                              or otherwise.\n\
@@ -770,6 +829,54 @@ fn restore_elided(
 mod tests {
     use super::*;
 
+    /// Cutting at each `mt1` and joining again stays fast on a line of prefixes.
+    #[test]
+    fn a_line_of_nothing_but_prefixes_ends() {
+        let started = std::time::Instant::now();
+        let _ = read(&"mt1".repeat(20_000), "decode");
+        assert!(started.elapsed().as_secs() < 20, "{:?}", started.elapsed());
+    }
+
+    /// Up to three false `mt1` in one string are seen, alone and in one long line, and
+    /// with the separator typed as `l` or `i` too.
+    #[test]
+    fn three_false_starts_in_one_string_are_joined() {
+        // `mtl` again and again: 27, 11 and 31, five bits each.
+        let bits = "110110101111111".repeat(64);
+        let bytes: Vec<u8> = (0..120)
+            .map(|i| u8::from_str_radix(&bits[i * 8..i * 8 + 8], 2).unwrap())
+            .collect();
+        let want = pipeline::encode(&bytes, &"f".repeat(64)).unwrap();
+        let (n, whole) = want
+            .iter()
+            .enumerate()
+            .find(|(_, s)| s[11..].matches("mtl").count() >= 3)
+            .unwrap();
+        let at: Vec<usize> = whole[11..]
+            .match_indices("mtl")
+            .map(|(i, _)| i + 13)
+            .collect();
+        for sep in ["1", "l", "i"] {
+            for k in 1..=3 {
+                let mut typed = whole.clone();
+                for &i in &at[..k] {
+                    typed.replace_range(i..=i, "1");
+                }
+                typed.replace_range(2..3, sep);
+                let mut set = want.clone();
+                set[n] = typed;
+                assert_eq!(
+                    read(&set.join("\n"), "decode").unwrap().strings,
+                    want,
+                    "{sep} {k}"
+                );
+                if sep == "1" {
+                    assert_eq!(read(&set.concat(), "decode").unwrap().strings, want, "{k}");
+                }
+            }
+        }
+    }
+
     /// The strings of a set over `txid`, 120 bytes long.
     fn set(txid: char) -> Vec<String> {
         pipeline::encode(&[0x5a; 120], &txid.to_string().repeat(64)).unwrap()
@@ -848,9 +955,9 @@ mod tests {
     }
 
     const A: &str =
-        "mt1p9h8jqq9qqqqgqqqqqqqyqherdfykhhpey6z2cvafak8804qd7g0dl6v8ex9wr2cvky023skwkeud2229sax";
+        "mt1p64chqq9qqqqgqqqqqqqyqherdfykhhpey6z2cvafak8804qd7g0dl6v8ex9wr2cvky023sdu3a3jt9kk9kf";
     const B: &str =
-        "mt1p9h8jqq9qqphgdqqqqqqqq0mllllupyqj6vqqqqqqqqzcqpfsw7ph2rt5w54kt768636cls8zxg0najlzunp";
+        "mt1p64chqq9qqphgdqqqqqqqq0mllllupyqj6vqqqqqqqqzcqpfsw7ph2rt5w54kt768636clsuspvzvuar3fcw";
 
     #[test]
     fn splits_on_lines() {

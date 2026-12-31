@@ -59,6 +59,8 @@ done
 case "$verb" in
   getblockcount)     echo 963832 ;;
   getindexinfo)      echo '{{"txindex": {{"synced": true, "best_block_height": 963832}}}}' ;;
+  getnetworkinfo) echo '{{"version": 320100}}' ;;
+  signrawtransactionwithkey) echo '{{"hex": "'"$arg1"'", "complete": true}}' ;;
   getblockchaininfo) echo '{{"chain": "regtest", "mediantime": 1700000000}}' ;;
   gettxout)          {gettxout} ;;
   getrawtransaction)

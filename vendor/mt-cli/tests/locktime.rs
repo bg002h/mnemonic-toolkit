@@ -48,7 +48,7 @@ fn locktime_row(tx: &bitcoin::Transaction) -> String {
     }
     let out = mt()
         .env("PATH", "/nonexistent")
-        .args(["encode", "--in"])
+        .args(["encode", "--offline", "--in"])
         .arg(f.path())
         .output()
         .unwrap();
@@ -186,7 +186,7 @@ fn a_lock_below_the_reference_height_warns() {
     f.flush().unwrap();
     let out = mt()
         .env("PATH", "/nonexistent")
-        .args(["encode", "--in"])
+        .args(["encode", "--offline", "--in"])
         .arg(f.path())
         .output()
         .unwrap();
@@ -219,7 +219,7 @@ fn encode_stderr(tx: &bitcoin::Transaction) -> String {
         std::fs::set_permissions(f.path(), std::fs::Permissions::from_mode(0o600)).unwrap();
     }
     let out = mt()
-        .args(["encode", "--in"])
+        .args(["encode", "--offline", "--in"])
         .arg(f.path())
         .output()
         .unwrap();
@@ -269,9 +269,7 @@ fn bh1125_t1_a_bip68_relative_lock_is_never_engraved_no_timelock() {
     );
     let legend = legend_lines(&err);
     assert!(
-        legend
-            .iter()
-            .any(|l| l == "RELATIVE LOCK 32768 BLOCKS ON INPUT 0"),
+        legend.iter().any(|l| l == "RELATIVE LOCK 32768 BLOCKS"),
         "the legend does not carry the relative lock: {legend:?}"
     );
     assert!(
@@ -309,9 +307,7 @@ fn bh1125_t1_absolute_and_relative_rows_both_print() {
         "{legend:?}"
     );
     assert!(
-        legend
-            .iter()
-            .any(|l| l == "RELATIVE LOCK 51200 SECONDS ON INPUT 0"),
+        legend.iter().any(|l| l == "RELATIVE LOCK 51200 SECONDS"),
         "{legend:?}"
     );
 }
@@ -353,16 +349,13 @@ fn mt_t1_node_relative_answer_no_node_texts_do_not_promise() {
         "{locked}"
     );
     assert!(
-        locked.contains("TO RESOLVE ALL BUT THE RELATIVE LOCK, either:"),
+        locked.contains("TO RESOLVE ALL BUT THE RELATIVE LOCK:"),
         "{locked}"
     );
     assert!(!locked.contains("ALL FOUR"), "{locked}");
 
     let plain = inspect(&with_locktime(96));
-    assert!(
-        plain.contains("TO RESOLVE ALL FOUR AT ONCE, either:"),
-        "{plain}"
-    );
+    assert!(plain.contains("TO RESOLVE ALL FOUR AT ONCE:"), "{plain}");
     assert!(!plain.contains("relative lock"), "{plain}");
     let plain = flat(&encode_stderr(&with_locktime(96)));
     assert!(!plain.contains("relative lock"), "{plain}");
@@ -449,7 +442,9 @@ fn mt_t1_json_relative_untested_mixed_units_and_several_legend_lines() {
         serde_json::json!({
             "legend": "LOCKED TO BLOCK 1383520 ~SUMMER 2034\n\
                        RELATIVE LOCK 144 BLOCKS ON INPUT 0\n\
-                       RELATIVE LOCK 51200 SECONDS ON INPUT 1",
+                       AFTER ITS COIN CONFIRMS\n\
+                       RELATIVE LOCK 51200 SECONDS\n\
+                       ON INPUT 1 AFTER ITS COIN CONFIRMS",
             "relative": [
                 { "input": 0, "blocks": 144 },
                 { "input": 1, "seconds": 51200 },
@@ -458,4 +453,290 @@ fn mt_t1_json_relative_untested_mixed_units_and_several_legend_lines() {
             "mtp": null,
         })
     );
+}
+
+/// A stand-in `bitcoin-cli` naming `chain`, with a synced txindex, null
+/// `gettxout` and every transaction not found.
+fn chain_stub(chain: &str) -> (tempfile::TempDir, std::path::PathBuf) {
+    let script = format!(
+        "#!/bin/sh\nread -r verb\nread -r arg\nwhile read -r _; do :; done\ncase \"$verb\" in\n  getblockcount) echo 285000 ;;\n  getnetworkinfo) echo '{{\"version\": 320100}}' ;;\n  signrawtransactionwithkey) echo '{{\"hex\": \"'\"$arg\"'\", \"complete\": true}}' ;;\n  getblockchaininfo) echo '{{\"chain\": \"{chain}\", \"mediantime\": 1700000000}}' ;;\n  getindexinfo) echo '{{\"txindex\": {{\"synced\": true}}}}' ;;\n  gettxout) exit 0 ;;\n  getrawtransaction) exit 5 ;;\n  *) exit 1 ;;\nesac\n"
+    );
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("bitcoin-cli");
+    std::fs::write(&path, script).unwrap();
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o700)).unwrap();
+    }
+    (dir, path)
+}
+
+/// `mt <args> [--bitcoin-cli <stub naming chain>] --in <tx>`: stdout and
+/// stderr together.
+fn run_on(chain: Option<&str>, args: &[&str], tx: &bitcoin::Transaction) -> String {
+    let stub = chain.map(chain_stub);
+    let f = hex_file(tx);
+    let mut c = mt();
+    c.args(args);
+    if let Some((_, path)) = &stub {
+        c.arg("--bitcoin-cli").arg(path);
+    }
+    let out = c.arg("--in").arg(f.path()).output().unwrap();
+    let all = format!(
+        "{}{}",
+        String::from_utf8_lossy(&out.stdout),
+        String::from_utf8_lossy(&out.stderr)
+    );
+    assert!(out.status.success(), "{all}");
+    all
+}
+
+/// mt-reference-height-other-chain: the reference height is mainnet's. On a
+/// chain the node names as another, there is no warning and no season.
+#[test]
+fn mt_reference_height_other_chain_gets_no_warning_and_no_season() {
+    for chain in ["test", "testnet4", "signet", "regtest"] {
+        for tx in [with_locktime(400_000), with_relative(0x0000_0090, 400_000)] {
+            let out = run_on(Some(chain), &["encode"], &tx);
+            assert!(!out.contains("BELOW"), "{chain}: {out}");
+            assert!(!out.contains("mt was built"), "{chain}: {out}");
+        }
+        let ahead = with_locktime(1_383_520);
+        let out = run_on(Some(chain), &["encode"], &ahead);
+        assert_eq!(
+            legend_lines(&out)
+                .iter()
+                .find(|l| l.trim().starts_with("LOCKED TO BLOCK"))
+                .unwrap()
+                .trim(),
+            "LOCKED TO BLOCK 1383520",
+            "{chain}"
+        );
+        assert!(!out.contains("SUMMER"), "{chain}: {out}");
+        let json = run_on(Some(chain), &["inspect", "--json"], &ahead);
+        assert!(
+            json.contains("\"legend\": \"LOCKED TO BLOCK 1383520\""),
+            "{chain}: {json}"
+        );
+    }
+}
+
+/// mt-reference-height-other-chain: with no node the chain is unknown, so the
+/// warning speaks only of a mainnet transaction. The season stays.
+#[test]
+fn mt_reference_height_no_node_warning_says_if_mainnet() {
+    for tx in [with_locktime(400_000), with_relative(0x0000_0090, 400_000)] {
+        let out = run_on(None, &["encode", "--offline"], &tx);
+        assert!(
+            out.contains(
+                "WARNING: If this is a mainnet transaction, nLockTime 400000 is BELOW this \
+                 build's reference height 963759."
+            ),
+            "{out}"
+        );
+    }
+    let out = run_on(None, &["encode", "--offline"], &with_locktime(1_383_520));
+    assert!(
+        out.contains("LOCKED TO BLOCK 1383520 ~SUMMER 2034"),
+        "{out}"
+    );
+}
+
+/// The legend's lock lines: from the first one to the check number.
+fn lock_lines(err: &str) -> Vec<String> {
+    legend_lines(err)
+        .into_iter()
+        .skip_while(|l| {
+            !["RELATIVE LOCK", "LOCKED", "NO TIMELOCK"]
+                .iter()
+                .any(|head| l.starts_with(head))
+        })
+        .take_while(|l| !l.starts_with("SIGNED COPY "))
+        .collect()
+}
+
+/// One input for each `nSequence`, and `nLockTime`.
+fn with_sequences(sequences: &[u32], locktime: u32) -> bitcoin::Transaction {
+    let mut tx = with_locktime(locktime);
+    let like = tx.input[0].clone();
+    tx.input = sequences
+        .iter()
+        .enumerate()
+        .map(|(n, &seq)| {
+            let mut i = like.clone();
+            i.previous_output.vout = u32::try_from(n).unwrap();
+            i.sequence = bitcoin::Sequence(seq);
+            i
+        })
+        .collect();
+    tx
+}
+
+const COUNTS: &str = "AFTER ITS COIN CONFIRMS";
+const ALL_COUNT: &str = "EACH INPUT: AFTER ITS COIN CONFIRMS";
+
+/// mt-t1-legend-counts-from mt-t1-legend-width: the legend says of each relative
+/// lock what it is counted from, and no line is wider than the 35 characters of
+/// the legend's field.
+#[test]
+fn mt_t1_legend_counts_from() {
+    let blocks = 0x0000_0090;
+    let free = 0xFFFF_FFFD;
+    for (sequences, locktime, wanted) in [
+        (
+            &[blocks][..],
+            0,
+            vec!["RELATIVE LOCK 144 BLOCKS ON INPUT 0", COUNTS],
+        ),
+        (
+            &[free, blocks],
+            0,
+            vec!["RELATIVE LOCK 144 BLOCKS ON INPUT 1", COUNTS],
+        ),
+        (
+            &[0x0040_0064],
+            0,
+            vec![
+                "RELATIVE LOCK 51200 SECONDS",
+                "ON INPUT 0 AFTER ITS COIN CONFIRMS",
+            ],
+        ),
+        (
+            &[blocks],
+            96,
+            vec![
+                "LOCKED TO BLOCK 96",
+                "RELATIVE LOCK 144 BLOCKS ON INPUT 0",
+                COUNTS,
+            ],
+        ),
+        // A height or a date lock gets no such line, and nor does no lock.
+        (&[free], 96, vec!["LOCKED TO BLOCK 96"]),
+        (
+            &[free],
+            1_800_000_000,
+            vec!["LOCKED UNTIL 2027-01-15T08:00Z"],
+        ),
+        (&[free], 0, vec!["NO TIMELOCK"]),
+    ] {
+        let err = encode_stderr(&with_sequences(sequences, locktime));
+        assert_eq!(lock_lines(&err), wanted, "{sequences:x?} {locktime}");
+    }
+}
+
+/// mt-t1-legend-group-inputs: equal locks of several inputs are said once, with
+/// their inputs. The report's rows stay one for each.
+#[test]
+fn mt_t1_legend_group_inputs() {
+    let blocks = 0x0000_0090;
+    let free = 0xFFFF_FFFD;
+    for (sequences, wanted) in [
+        (
+            &[blocks, blocks][..],
+            vec!["RELATIVE LOCK 144 BLOCKS", ALL_COUNT],
+        ),
+        (
+            &[blocks, blocks, blocks],
+            vec!["RELATIVE LOCK 144 BLOCKS", ALL_COUNT],
+        ),
+        (
+            &[0x0040_0064, 0x0040_0064],
+            vec!["RELATIVE LOCK 51200 SECONDS", ALL_COUNT],
+        ),
+        (
+            &[blocks, blocks, free],
+            vec![
+                "RELATIVE LOCK 144 BLOCKS",
+                "ON INPUTS 0, 1",
+                "AFTER EACH COIN CONFIRMS",
+            ],
+        ),
+        (
+            &[blocks, 0x0000_0091, blocks, blocks, blocks, free, blocks],
+            vec![
+                "RELATIVE LOCK 144 BLOCKS",
+                "ON INPUTS 0, 2-4, 6",
+                "AFTER EACH COIN CONFIRMS",
+                "RELATIVE LOCK 145 BLOCKS ON INPUT 1",
+                COUNTS,
+            ],
+        ),
+        (
+            &[blocks, 0x0000_0091],
+            vec![
+                "RELATIVE LOCK 144 BLOCKS ON INPUT 0",
+                COUNTS,
+                "RELATIVE LOCK 145 BLOCKS ON INPUT 1",
+                COUNTS,
+            ],
+        ),
+        // The same number in the other unit is another lock.
+        (
+            &[blocks, 0x0040_0090],
+            vec![
+                "RELATIVE LOCK 144 BLOCKS ON INPUT 0",
+                COUNTS,
+                "RELATIVE LOCK 73728 SECONDS",
+                "ON INPUT 1 AFTER ITS COIN CONFIRMS",
+            ],
+        ),
+    ] {
+        let tx = with_sequences(sequences, 0);
+        let err = encode_stderr(&tx);
+        assert_eq!(lock_lines(&err), wanted, "{sequences:x?}");
+        assert!(wanted.iter().all(|l| l.len() <= 35), "{wanted:?}");
+
+        let f = hex_file(&tx);
+        let out = mt()
+            .args(["inspect", "--json", "--in"])
+            .arg(f.path())
+            .output()
+            .unwrap();
+        let doc: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
+        assert_eq!(doc["locktime"]["legend"], wanted.join("\n"));
+    }
+    // The widest lock on the last of many inputs, and a list too long for a line.
+    let mut many = vec![free; 1000];
+    many[999] = 0x0040_FFFF;
+    for n in (0..60).step_by(2) {
+        many[n] = blocks;
+    }
+    let lines = lock_lines(&encode_stderr(&with_sequences(&many, 0)));
+    assert!(lines.iter().all(|l| l.len() <= 35), "{lines:?}");
+    assert_eq!(
+        lines[lines.len() - 3..],
+        [
+            "RELATIVE LOCK 33553920 SECONDS",
+            "ON INPUT 999",
+            "AFTER ITS COIN CONFIRMS"
+        ]
+    );
+    assert_eq!(lines[1], "ON INPUTS 0, 2, 4, 6, 8, 10, 12,");
+    let err = encode_stderr(&with_sequences(&[blocks, blocks], 0));
+    for n in 0..2 {
+        let row = format!("RELATIVE LOCK 144 BLOCKS ON INPUT {n}  after its coin confirms");
+        assert!(err.contains(&row), "{row}:\n{err}");
+    }
+}
+
+/// The control: a mainnet node reads as before, and so does a node naming a
+/// chain mt does not know.
+#[test]
+fn mt_reference_height_mainnet_node_is_unchanged() {
+    for chain in ["main", "futurenet"] {
+        let out = run_on(Some(chain), &["encode"], &with_locktime(400_000));
+        assert!(
+            out.contains(
+                "WARNING: nLockTime 400000 is BELOW this build's reference height 963759."
+            ),
+            "{chain}: {out}"
+        );
+        assert!(out.contains("spendable now"), "{chain}: {out}");
+        let out = run_on(Some(chain), &["encode"], &with_locktime(1_383_520));
+        assert!(
+            out.contains("LOCKED TO BLOCK 1383520 ~SUMMER 2034"),
+            "{chain}: {out}"
+        );
+    }
 }

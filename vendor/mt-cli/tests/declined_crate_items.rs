@@ -3,8 +3,8 @@
 //!
 //! `mnemonic-io-lib` was extracted from `me` with `me` as its only consumer, so
 //! every line in it was a line `me` wanted. `mt` is the second consumer, in a
-//! second repository, with different policy — and it takes **5 of the 11 public
-//! items and 3 of the 7 modules**. That is the phase's headline finding and it
+//! second repository, with different policy — and it takes **only the `fd`,
+//! `channel` and `write` items below**. That is the phase's headline finding and it
 //! is not a complaint: the parts that fit are the parts P0 argued were
 //! mechanism, and the parts that do not are the parts whose *shape* is policy
 //! even though their contents are not.
@@ -12,7 +12,7 @@
 //! | crate item | mt |
 //! | --- | --- |
 //! | `fd::stdout_mode`, `fd::mode_of` | ADOPTED, row 9 |
-//! | `remedy::history_purge_block`, `remedy::history_purge_recipes` | ADOPTED, row 8 |
+//! | `remedy::history_purge_block`, `remedy::history_purge_recipes` | **DECLINED**: `mt` prints its own copy of the history text |
 //! | `channel::destination` | ADOPTED, row 10 |
 //! | `write::write_private` | ADOPTED, row 10 |
 //! | `exit::write_block`, `exit::WriteBlock` | **DECLINED** |
@@ -98,7 +98,7 @@ fn mt_paints_the_strings_across_a_real_terminal_and_exits_0() {
     let st = Command::new(script)
         .arg("-qec")
         .arg(format!(
-            "env PATH={NO_NODE_PATH} {} encode --in {}",
+            "env PATH={NO_NODE_PATH} {} encode --offline --in {}",
             mt.display(),
             input.display()
         ))

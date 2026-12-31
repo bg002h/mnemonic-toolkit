@@ -1,6 +1,6 @@
 //! `mt-codec` — the `mt1` wire format.
 //!
-//! `mt1` carries an **already-signed** Bitcoin transaction as chunked codex32
+//! `mt1` carries an **already-signed** Bitcoin transaction as a set of
 //! strings for hand engraving. This crate is the wire format only: no I/O, no
 //! node, no CLI, and no refusals — those are `mt-cli`'s (spec §8).
 //!

@@ -71,7 +71,7 @@ fn encode_with(extra: &[&str]) -> (Option<i32>, String, String) {
     let tx = file_with(&raw_hex());
     let out = mt()
         .env("PATH", "/nonexistent")
-        .args(["encode"])
+        .args(["encode", "--offline"])
         .args(extra)
         .arg("--in")
         .arg(tx.path())
@@ -440,7 +440,10 @@ fn secmn_mt_u1_after_command_line_guard_purge_recipe() {
     let warned = err.find("looks like a bearer string").unwrap();
     let utf8 = err.find("is not valid UTF-8").expect("U1 refusal missing");
     assert!(warned < utf8, "U1 ran before the warning:\n{err}");
-    assert!(flat(&err).contains("history"), "no purge recipe:\n{err}");
+    assert!(
+        flat(&err).contains("YOUR SHELL MAY HAVE KEPT THIS COMMAND"),
+        "no history steps:\n{err}"
+    );
     assert!(!err.contains(&raw[..16]), "material echoed:\n{err}");
 }
 
@@ -511,7 +514,7 @@ fn verb_help_lists_only_supported_shared_options() {
         ("encode", "quiet bitcoin-cli offline"),
         ("decode", "quiet json bitcoin-cli offline"),
         ("inspect", "json bitcoin-cli offline"),
-        ("verify", "transaction"),
+        ("verify", "transaction bitcoin-cli offline"),
         ("repair", ""),
     ] {
         let out = Command::cargo_bin("mt")

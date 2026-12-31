@@ -122,7 +122,7 @@ fn bughunt_mt_08_ten_symbol_string_is_too_short() {
 fn encoding_requires_a_complete_hex_txid() {
     let good = format!("ABCde{}", "0".repeat(59));
     assert_eq!(
-        mt_codec::pipeline::content_id_from_txid_display(&good),
+        mt_codec::pipeline::content_id_from_wtxid_display(&good),
         Ok(0xabcde)
     );
     for bad in [
@@ -134,7 +134,7 @@ fn encoding_requires_a_complete_hex_txid() {
     ] {
         assert_eq!(
             encode(&[0xa5], &bad),
-            Err(Error::InvalidTxid { len: bad.len() })
+            Err(Error::InvalidWtxid { len: bad.len() })
         );
     }
 }

@@ -10,8 +10,10 @@ use thiserror::Error;
 #[derive(Debug, Error, PartialEq, Eq, Clone)]
 pub enum Error {
     /// The transaction id must be a complete hexadecimal display string.
-    #[error("expected a transaction id of 64 hexadecimal characters (received {len} bytes)")]
-    InvalidTxid {
+    #[error(
+        "expected a witness transaction id (wtxid) of 64 hexadecimal characters (received {len} bytes)"
+    )]
+    InvalidWtxid {
         /// Length of the supplied input, without echoing its contents.
         len: usize,
     },
@@ -137,10 +139,9 @@ pub enum Error {
 
     /// The reassembled transaction does not re-derive the set's content id.
     ///
-    /// **This identifies the transaction; it does not prove every byte.** The
-    /// content id is the txid, which is blind to the witness region — so damage
-    /// there re-derives the expected id and passes. Error correction is BCH's
-    /// job, per chunk.
+    /// The content id is taken from the wtxid, so it covers every byte; at 20
+    /// bits a wrong set passes about 1 time in 1,048,576. Error correction is
+    /// BCH's job, per chunk.
     #[error(
         "reassembled transaction does not match the set's content id {expected:#07x} (derived {derived:#07x})"
     )]
