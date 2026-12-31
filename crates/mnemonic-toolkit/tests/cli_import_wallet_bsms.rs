@@ -1264,7 +1264,10 @@ fn nr3_bsms_first_address_audit_uses_run_network() {
     // The blob that declares it: no mismatch, no network line.
     let a = run_testnet(&computed, 0);
     let stderr = String::from_utf8(a.get_output().stderr.clone()).unwrap();
-    assert!(!stderr.contains("first address"), "stderr was: {stderr:?}");
+    assert!(
+        !stderr.contains("its descriptor gives"),
+        "stderr was: {stderr:?}"
+    );
     assert!(
         !stderr.contains("network mismatch"),
         "stderr was: {stderr:?}"

@@ -1,0 +1,157 @@
+//! What the texts tell a reader whose card or wallet file was changed by
+//! somebody else.
+
+use assert_cmd::Command;
+use serde_json::Value;
+
+const C: [&str; 3] = [
+    "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about",
+    "legal winner thank year wave sausage worth useful legal winner thank yellow",
+    "letter advice cage absurd amount doctor acoustic avoid letter advice cage above",
+];
+const STRANGER: &str = "zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo wrong";
+
+fn key(phrase: &str, node: &str) -> String {
+    let out = Command::cargo_bin("mnemonic")
+        .unwrap()
+        .args(["convert", "--from", "phrase=-"])
+        .args(["--to", "xpub", "--to", "fingerprint"])
+        .args(["--path", "m/87'/0'/0'"])
+        .write_stdin(phrase)
+        .output()
+        .unwrap();
+    let s = String::from_utf8(out.stdout).unwrap();
+    s.lines()
+        .find_map(|l| l.strip_prefix(&format!("{node}: ")))
+        .unwrap()
+        .to_string()
+}
+
+/// The slots of a 2-of-3; `third` holds @2, whose fingerprint is always C2's.
+fn slots(third: &str) -> Vec<String> {
+    let mut a = Vec::new();
+    for (i, phrase) in [C[0], C[1], third].iter().enumerate() {
+        for v in [
+            format!("@{i}.xpub={}", key(phrase, "xpub")),
+            format!("@{i}.fingerprint={}", key(C[i], "fingerprint")),
+            format!("@{i}.path=m/87'/0'/0'"),
+        ] {
+            a.extend(["--slot".to_string(), v]);
+        }
+    }
+    a
+}
+
+fn bundle(third: &str) -> Value {
+    let out = Command::cargo_bin("mnemonic")
+        .unwrap()
+        .args(["bundle", "--scheme", "wsh-sortedmulti", "--threshold", "2"])
+        .args(["--network", "mainnet", "--json", "--no-engraving-card"])
+        .args(slots(third))
+        .output()
+        .unwrap();
+    serde_json::from_slice(&out.stdout).expect("bundle JSON")
+}
+
+fn md1_args(v: &Value) -> Vec<String> {
+    v["md1"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .flat_map(|c| ["--md1".to_string(), c.as_str().unwrap().to_string()])
+        .collect()
+}
+
+/// A changed md1 states C2's fingerprint beside a stranger's key. `restore`
+/// must not send the reader to the fingerprint, which agrees; the check that
+/// it names instead must find the stranger.
+#[test]
+fn restore_does_not_offer_a_stated_fingerprint_as_the_check() {
+    let changed = bundle(STRANGER);
+    let honest = bundle(C[2]);
+    for from in [false, true] {
+        for format in [false, true] {
+            let mut c = Command::cargo_bin("mnemonic").unwrap();
+            c.arg("restore").args(md1_args(&changed));
+            if format {
+                c.args(["--format", "bitcoin-core"]);
+            }
+            if from {
+                c.args(["--from", "phrase=-"]).write_stdin(C[1]);
+            }
+            let out = c.output().unwrap();
+            assert_eq!(out.status.code(), Some(0));
+            let said = format!(
+                "{}{}",
+                String::from_utf8(out.stdout).unwrap(),
+                String::from_utf8(out.stderr).unwrap()
+            );
+            assert!(said.contains(&key(C[2], "fingerprint")), "{said}");
+            for wrong in [
+                "verify each cosigner fingerprint",
+                "confirm their fingerprints",
+            ] {
+                assert!(!said.contains(wrong), "{wrong}: {said}");
+            }
+            for right in [
+                "a fingerprint proves no key",
+                "--cosigner @N=<mk1|xpub>",
+                "the first address",
+            ] {
+                assert!(said.contains(right), "{right}: {said}");
+            }
+        }
+    }
+    // The check that the text names.
+    let mut c = Command::cargo_bin("mnemonic").unwrap();
+    c.arg("restore").args(md1_args(&changed));
+    for chunk in honest["mk1"][2].as_array().unwrap() {
+        c.args(["--cosigner", &format!("@2={}", chunk.as_str().unwrap())]);
+    }
+    let out = c.output().unwrap();
+    assert_eq!(out.status.code(), Some(1));
+    assert!(String::from_utf8(out.stderr).unwrap().contains("MISMATCH"));
+}
+
+/// A wallet file of several keys that nobody signed: the rule and the first
+/// address are shown, to compare with the other signers.
+#[test]
+fn import_of_an_unsigned_multisig_file_says_what_to_compare() {
+    let file = "tests/fixtures/wallet_import/bsms-2line-sortedmulti-2of3.txt";
+    for json in [false, true] {
+        let mut c = Command::cargo_bin("mnemonic").unwrap();
+        c.args(["import-wallet", "--format", "bsms", "--blob", file]);
+        if json {
+            c.arg("--json");
+        }
+        let out = c.output().unwrap();
+        assert_eq!(out.status.code(), Some(0));
+        let err = String::from_utf8(out.stderr).unwrap();
+        for text in [
+            "nothing in this file proves who made it",
+            "rule wsh(sortedmulti(2,@0",
+            "first address bc1",
+        ] {
+            assert!(err.contains(text), "{text}: {err}");
+        }
+    }
+}
+
+/// A name with a line end would write lines of its own into the setup file.
+#[test]
+fn signer_setup_file_refuses_a_name_with_control_characters() {
+    for format in ["coldcard-multisig", "jade"] {
+        for name in ["x\nPolicy: 1 of 3", "a\rb", "a\u{1b}[2Jb"] {
+            let out = Command::cargo_bin("mnemonic")
+                .unwrap()
+                .args(["export-wallet", "--scheme", "wsh-sortedmulti"])
+                .args(["--threshold", "2", "--format", format])
+                .args(["--wallet-name", name])
+                .args(slots(C[2]))
+                .output()
+                .unwrap();
+            assert_eq!(out.status.code(), Some(2), "{format} {name:?}");
+            assert!(out.stdout.is_empty());
+        }
+    }
+}

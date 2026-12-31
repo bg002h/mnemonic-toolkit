@@ -41,6 +41,13 @@ use crate::wallet_export::{
 use crate::wallet_tie::{self, NamedCard};
 use miniscript::{translate_hash_clone, Descriptor as MsDescriptor, DescriptorPublicKey};
 
+/// The advice below every multisig restore that is not wholly cross-checked: a
+/// changed card can state a cosigner's fingerprint beside a stranger's key.
+const STATED_FINGERPRINT: &str = "The card states each fingerprint, and a fingerprint proves no \
+    key: a changed card can have your cosigner's fingerprint beside a stranger's key. Before \
+    importing, give each cosigner's own key card or xpub, not one copied from this card, with \
+    --cosigner @N=<mk1|xpub>, and compare the rule and the first address with ones you know";
+
 /// The four single-sig templates restore emits when no `--scheme` is given.
 const ALL_SINGLE_SIG: [CliTemplate; 4] = [
     CliTemplate::Bip44,
@@ -8307,7 +8314,8 @@ fn run_multisig<R: Read, W: Write, E: Write>(
             s.push_str(&format!("{n}\n"));
         }
         s.push_str(
-            "CONFIRM: verify each cosigner fingerprint against your records before importing.\n",
+            "CONFIRM: before importing, compare the rule, every cosigner's whole key and the first \
+             address with your records; a fingerprint proves no key.\n",
         );
         s.push_str(&format!("  descriptor: {descriptor}\n"));
         for addr in &first_recv {
@@ -8340,7 +8348,8 @@ fn run_multisig<R: Read, W: Write, E: Write>(
         }
         writeln!(
             stderr,
-            "CONFIRM: verify each cosigner fingerprint against your records before importing the payload above."
+            "CONFIRM: before importing the payload above, compare the rule, every cosigner's whole \
+             key and the first address with your records; a fingerprint proves no key."
         )
         .map_err(ToolkitError::Io)?;
         writeln!(stderr, "  descriptor: {descriptor}").map_err(ToolkitError::Io)?;
@@ -8446,7 +8455,7 @@ fn run_multisig<R: Read, W: Write, E: Write>(
             stderr,
             "UNVERIFIED: an origin path is asserted by you, not on the card ({}); exit 4 here \
              means verify before trusting, not a mismatch. Cross-checked {}/{} keys{}; check \
-             each asserted path and fingerprint against your records before importing",
+             each asserted path and whole key against your records before importing",
             which.join(", "),
             verified_positions.len(),
             cosigners.len(),
@@ -8456,8 +8465,7 @@ fn run_multisig<R: Read, W: Write, E: Write>(
     } else if !has_reference {
         writeln!(
             stderr,
-            "UNVERIFIED: no --from/--cosigner cross-check supplied; verify each cosigner \
-             fingerprint above against your records before importing"
+            "UNVERIFIED: no --from/--cosigner cross-check supplied. {STATED_FINGERPRINT}"
         )
         .map_err(ToolkitError::Io)?;
     } else if !all_verified {
@@ -8471,7 +8479,7 @@ fn run_multisig<R: Read, W: Write, E: Write>(
         writeln!(
             stderr,
             "PARTIAL: cross-checked {}/{} cosigners; positions {} were NOT independently \
-             verified — confirm their fingerprints against your records before importing",
+             verified. {STATED_FINGERPRINT}",
             verified_positions.len(),
             cosigners.len(),
             unverified.join(", ")

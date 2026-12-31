@@ -323,6 +323,14 @@ pub(crate) fn emit_coldcard_multisig_text(inputs: &EmitInputs) -> Result<String,
                 .into(),
         ));
     }
+    // A line end in the name would write lines of its own into the file.
+    if inputs.wallet_name.chars().any(|c| c.is_ascii_control()) {
+        return Err(ToolkitError::BadInput(
+            "the wallet name (--wallet-name, or the name in the imported file) has a line end or \
+             another control character; give a name without one with --wallet-name"
+                .into(),
+        ));
+    }
     let name: String = inputs.wallet_name.chars().take(20).collect();
 
     // Per-slot bare origin (v0.37.9 — `ResolvedSlot::origin_path_bare()`)

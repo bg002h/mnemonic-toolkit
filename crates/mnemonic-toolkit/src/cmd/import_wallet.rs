@@ -1713,6 +1713,10 @@ descriptor|electrum|jade|sparrow|specter>"
         for p in &parsed {
             show_what_no_record_signs(&round1_verifications, p, stderr)?;
         }
+    } else {
+        for p in parsed.iter().filter(|p| p.cosigners.len() > 1) {
+            show_what_nobody_signed(p, stderr)?;
+        }
     }
 
     // Emit stdout.
@@ -3047,6 +3051,26 @@ fn not_as_signed(records: &[Round1Verification], wallets: &[ParsedImport]) -> Ve
         });
     }
     found
+}
+
+/// A wallet file of several keys without Round-1 records: whoever made or
+/// changed it chose every key, and a fingerprint is only stated.
+fn show_what_nobody_signed<E: Write>(
+    wallet: &ParsedImport,
+    stderr: &mut E,
+) -> Result<(), ToolkitError> {
+    let address = match crate::wallet_import::bsms::first_address(wallet, wallet.network) {
+        Ok(address) => format!(", first address {address}"),
+        Err(_) => String::new(),
+    };
+    writeln!(
+        stderr,
+        "note: nothing in this file proves who made it, and a [fingerprint] proves no key. Compare \
+         the rule, every whole key and the address with every other signer before the wallet \
+         receives coins: rule {}{address}",
+        rule_text(&wallet.original_descriptor)
+    )
+    .map_err(ToolkitError::Io)
 }
 
 /// A Round-1 record signs one key and nothing about the wallet that the
