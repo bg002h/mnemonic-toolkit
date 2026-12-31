@@ -8,6 +8,8 @@ Releases under the `tech-manual-vX.Y.Z` tag namespace are documented inline belo
 
 ## [Unreleased]
 
+- **Fix (funds): `import-wallet` holds line 4 of a 6-line BSMS record to the path limit rule** when it begins with `/`
+  (exit 2), as it holds line 3 of the 4-line one. A line such as `/2/*,/3/*` made cards that watch `/0/*` and `/1/*`.
 - **`mnemonic repair --mt1` checks the signatures against the set number** (mt-codec 0.6.0): the number is taken from the
   wtxid, not the txid. A set in which a signature was put right into a wrong one is refused, all but 1 time in a million, and so
   is a mixture of two signings of one payment. A whole set that `mt` 0.6.0 and earlier made is refused, unless its

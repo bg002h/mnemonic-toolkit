@@ -110,7 +110,8 @@ Line 3 is BIP-129's path restriction. The cards watch the chains that the
 descriptor writes (`/**` is `/0/*` and `/1/*`), so a line that limits the
 wallet to other paths, such as `/2/*,/3/*`, is refused (exit 2). Ask the
 coordinator for a record without that limit, or for a descriptor that writes
-the paths out.
+the paths out. In the 6-line shape, below, line 4 is held to the same rule when
+it begins with `/`; an origin path such as `m/48'/0'/0'/2'` there is no limit.
 
 **6-line shape** (legacy toolkit consolidation; deprecated):
 

@@ -128,7 +128,7 @@ impl WalletFormatParser for BsmsParser {
                 // (the field name is a legacy mismatch but the wire shape
                 // is stable; see SPEC §10.3).
                 let body = lines[1];
-                check_path_restrictions(body, lines[2])?;
+                check_path_restrictions(body, lines[2], 3)?;
                 let derivation_path = lines[2].to_string();
                 let first_address = lines[3].to_string();
                 (
@@ -145,6 +145,11 @@ impl WalletFormatParser for BsmsParser {
             6 => {
                 let token = lines[1].to_string();
                 let body = lines[2];
+                // Line 4 is an origin path in the toolkit's own samples; one
+                // that begins with `/` is BIP-129's path restriction.
+                if lines[3].trim_start().starts_with('/') {
+                    check_path_restrictions(body, lines[3], 4)?;
+                }
                 let derivation_path = lines[3].to_string();
                 let first_address = lines[4].to_string();
                 let signature = lines[5].to_string();
@@ -283,11 +288,12 @@ impl WalletFormatParser for BsmsParser {
     }
 }
 
-/// BIP-129 line 3 limits the wallet to certain paths. The cards watch the
+/// BIP-129 line 3 (line 4 of the six-line shape, `number`) limits the wallet to
+/// certain paths. The cards watch the
 /// chains that the descriptor writes (`/**` is `/0/*` and `/1/*`), so a limit
 /// to any other path is another wallet. Sparrow and Coldcard Edge refuse such
 /// a record as well.
-fn check_path_restrictions(descriptor: &str, line: &str) -> Result<(), ToolkitError> {
+fn check_path_restrictions(descriptor: &str, line: &str, number: u8) -> Result<(), ToolkitError> {
     static R: OnceLock<Regex> = OnceLock::new();
     let multipath =
         R.get_or_init(|| Regex::new(r"/<([0-9;]+)>/\*").expect("multipath regex is fixed"));
@@ -317,7 +323,7 @@ fn check_path_restrictions(descriptor: &str, line: &str) -> Result<(), ToolkitEr
         false => "something that is not a list of paths".to_string(),
     };
     Err(ToolkitError::ImportWalletParse(format!(
-        "import-wallet: bsms: parse error: line 3 limits the wallet to {limit}, which is not \
+        "import-wallet: bsms: parse error: line {number} limits the wallet to {limit}, which is not \
          among the paths of its descriptor (`/**` is `/0/*` and `/1/*`), so its cards would \
          watch other addresses and nothing was made. Ask the coordinator for a record without \
          that limit, or for a descriptor that writes the paths out"
