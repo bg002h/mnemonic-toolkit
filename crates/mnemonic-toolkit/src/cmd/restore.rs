@@ -2092,7 +2092,8 @@ fn run_singlesig_template_completion<R: Read, W: Write, E: Write>(
             }
         ));
         s.push_str(
-            "CONFIRM: this fingerprint matches the wallet you are restoring before importing.\n",
+            "CONFIRM: before importing, compare the whole key and the first address with your \
+             records; a fingerprint proves no key.\n",
         );
         s.push('\n');
         s.push_str(&format!("{}:\n", template_label(template)));
@@ -2126,8 +2127,8 @@ fn run_singlesig_template_completion<R: Read, W: Write, E: Write>(
     } else if unverified {
         writeln!(
             stderr,
-            "UNVERIFIED: no --expect-wallet-id supplied; verify the master fingerprint above \
-             ({fp_str}) against your records before importing"
+            "UNVERIFIED: no --expect-wallet-id supplied; before importing, compare the whole key \
+             and the first address with your records; a fingerprint proves no key"
         )
         .map_err(ToolkitError::Io)?;
     }

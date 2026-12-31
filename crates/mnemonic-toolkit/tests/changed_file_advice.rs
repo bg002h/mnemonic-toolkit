@@ -243,6 +243,57 @@ fn a_seed_for_one_of_several_keys_keeps_the_note() {
     }
 }
 
+/// `restore` of a one-key template card with the reader's seed. The fingerprint
+/// comes from the seed, so it agrees for a card whose path or type was changed;
+/// the whole key and the first address do not.
+#[test]
+fn restore_of_a_template_card_does_not_offer_the_fingerprint_as_the_check() {
+    // BIP-84, mainnet: account 0 and account 1.
+    let [honest, changed] = [
+        "md1p7cgtsqqyq802gggqpsqqt8ksezyd38uuh",
+        "md1ph5m0sqqyq802gguqqcqqdgrly5klffd7z",
+    ]
+    .map(|card| {
+        let out = Command::cargo_bin("mnemonic")
+            .unwrap()
+            .args(["restore", "--md1", card, "--from", "phrase=-"])
+            .write_stdin(C[0])
+            .output()
+            .unwrap();
+        assert_eq!(out.status.code(), Some(0));
+        (
+            String::from_utf8(out.stdout).unwrap(),
+            String::from_utf8(out.stderr).unwrap(),
+        )
+    });
+    for (stdout, stderr) in [&honest, &changed] {
+        assert!(
+            stdout.contains(
+                "CONFIRM: before importing, compare the whole key and the first address with your \
+                 records; a fingerprint proves no key.\n"
+            ),
+            "{stdout}"
+        );
+        assert!(
+            stderr.contains(
+                "UNVERIFIED: no --expect-wallet-id supplied; before importing, compare the whole \
+                 key and the first address with your records; a fingerprint proves no key\n"
+            ),
+            "{stderr}"
+        );
+        for old in ["this fingerprint matches", "verify the master fingerprint"] {
+            assert!(!stdout.contains(old) && !stderr.contains(old), "{old}");
+        }
+    }
+    let line = |doc: &str, name: &str| {
+        let line = doc.lines().find(|l| l.trim().starts_with(name)).unwrap();
+        line.to_string()
+    };
+    let same = |name| line(&honest.0, name) == line(&changed.0, name);
+    assert!(same("master fingerprint: "));
+    assert!(!same("descriptor: ") && !same("first recv: "));
+}
+
 /// A Coldcard or Jade setup file is plain text, so a line end in the name would
 /// write lines of its own. The name holds ASCII letters, digits and spaces.
 #[test]
