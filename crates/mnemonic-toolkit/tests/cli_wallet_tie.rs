@@ -1613,3 +1613,301 @@ fn random_restores_by_address_agree_with_miniscript() {
     println!("asked, not asked, refused: {seen:?}");
     assert!(seen.iter().all(|n| *n >= 15), "{seen:?}");
 }
+
+/// The `(receive, change)` descriptors of one wallet: `script` with a multisig of
+/// `keys` in this order, sorted or not. `trtree` is a taproot tree of two leaves,
+/// the multisig of all but the last key and `pk()` of the last.
+fn wallet_of(
+    script: &str,
+    threshold: usize,
+    sorted: bool,
+    keys: &[&str],
+) -> (
+    String,
+    [miniscript::Descriptor<miniscript::DescriptorPublicKey>; 2],
+) {
+    const NUMS: &str = "50929b74c1a04954b78b4b6035e97a5e078a5a0f28ec96d547bfee9ace803ac0";
+    let multi = if sorted { "sortedmulti" } else { "multi" };
+    let all = keys.join(",");
+    let text = match script {
+        "wsh" => format!("wsh({multi}({threshold},{all}))"),
+        "sh-wsh" => format!("sh(wsh({multi}({threshold},{all})))"),
+        "sh" => format!("sh({multi}({threshold},{all}))"),
+        _ => {
+            let (last, rest) = keys.split_last().unwrap();
+            let rest = rest.join(",");
+            format!("tr({NUMS},{{{multi}_a({threshold},{rest}),pk({last})}})")
+        }
+    };
+    let parsed = miniscript::Descriptor::<miniscript::DescriptorPublicKey>::from_str(&text)
+        .unwrap_or_else(|e| panic!("{text}: {e}"));
+    let single = parsed.into_single_descriptors().unwrap();
+    (text, single.try_into().unwrap())
+}
+
+fn address_of(
+    wallet: &[miniscript::Descriptor<miniscript::DescriptorPublicKey>; 2],
+    chain: usize,
+    index: u32,
+) -> String {
+    wallet[chain]
+        .derive_at_index(index)
+        .unwrap()
+        .address(bitcoin::Network::Signet)
+        .unwrap()
+        .to_string()
+}
+
+/// Every order of `0..n`.
+fn orders(n: usize) -> Vec<Vec<usize>> {
+    if n == 0 {
+        return vec![vec![]];
+    }
+    let mut out = vec![];
+    for rest in orders(n - 1) {
+        for at in 0..n {
+            let mut order = rest.clone();
+            order.insert(at, n - 1);
+            out.push(order);
+        }
+    }
+    out
+}
+
+/// The published BIP-39 test phrases of the keys A to D.
+const TWIN_WORDS: [&str; 4] = [
+    "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about",
+    "legal winner thank year wave sausage worth useful legal winner thank yellow",
+    "letter advice cage absurd amount doctor acoustic avoid letter advice cage above",
+    "zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo wrong",
+];
+
+/// One case of the test below, from its own seed: what the two commands showed
+/// (address 2 or later, address 0 or 1, none, refused) and, when they completed
+/// a wallet, its script.
+fn twin_case(
+    case: usize,
+    seed: u64,
+    masters: &[bitcoin::bip32::Xpriv; 4],
+) -> (usize, Option<&'static str>) {
+    use bitcoin::bip32::{DerivationPath, Xpub};
+    use rand::seq::SliceRandom;
+    use rand::{Rng, SeedableRng};
+    let mut rng = rand::rngs::StdRng::seed_from_u64(seed);
+    let secp = bitcoin::secp256k1::Secp256k1::new();
+    let script = ["wsh", "sh-wsh", "sh", "trtree"][case % 4];
+    let n = rng.gen_range(2..=4);
+    let m = if script == "trtree" { n - 1 } else { n };
+    let threshold = rng.gen_range(1..=m);
+    // A sorted leaf in a tree of two leaves cannot be found by an address
+    // (two orders of its keys are one wallet): the policy there is `multi_a`.
+    let card_sorted = script != "trtree" && rng.gen_bool(0.5);
+    let real_sorted = rng.gen_bool(0.5);
+
+    // One path for all keys: a policy card states the path of each place, so
+    // only then is every order of the keys a candidate.
+    let account = rng.gen_range(0..100u32);
+    let path = format!("48'/1'/{account}'/2'");
+    let at: DerivationPath = format!("m/{path}").parse().unwrap();
+    let mut who = vec![1, 2, 3];
+    who.shuffle(&mut rng);
+    who.truncate(n - 1);
+    who.insert(0, 0);
+    let keys: Vec<String> = who
+        .iter()
+        .map(|&seed| {
+            let xpub = Xpub::from_priv(&secp, &masters[seed].derive_priv(&secp, &at).unwrap());
+            format!(
+                "[{}/{path}]{xpub}/<0;1>/*",
+                masters[seed].fingerprint(&secp)
+            )
+        })
+        .collect();
+    let keys: Vec<&str> = keys.iter().map(String::as_str).collect();
+    let in_order = |order: &[usize]| order.iter().map(|&i| keys[i]).collect::<Vec<_>>();
+    let orders = orders(n);
+
+    let chain = rng.gen_range(0..2usize);
+    // Below the `--search-addr-max` given further down.
+    let index = rng.gen_range(0..8u32);
+    let real = orders.choose(&mut rng).unwrap();
+    let target = address_of(
+        &wallet_of(script, threshold, real_sorted, &in_order(real)).1,
+        chain,
+        index,
+    );
+    // The first wallet of a kind, over every order of the keys, that has the
+    // address given.
+    let fits = |sorted: bool| {
+        orders
+            .iter()
+            .map(|o| wallet_of(script, threshold, sorted, &in_order(o)).1)
+            .find(|w| address_of(w, chain, index) == target)
+    };
+    let found = fits(card_sorted);
+    // The wallet of the other kind that has it too, and the first receive
+    // address that the two do not share. A multisig of one key has none.
+    let apart = found.as_ref().and_then(|w| {
+        let twin = fits(!card_sorted)?;
+        (0..64)
+            .map(|i| (i, address_of(w, 0, i)))
+            .find(|(i, address)| *address != address_of(&twin, 0, *i))
+    });
+
+    let policy = wallet_of(script, threshold, card_sorted, &keys).0;
+    let bundled = mnemonic(&[
+        "bundle",
+        "--network",
+        "signet",
+        "--descriptor",
+        &policy,
+        "--md1-form",
+        "template",
+        "--untied",
+        "--json",
+    ]);
+    assert_eq!(bundled.code, 0, "{policy}: {}", bundled.err);
+    let cards: Value = serde_json::from_str(&bundled.out).unwrap();
+    let strings_of = |v: &Value| -> Vec<String> {
+        let list = v.as_array().unwrap().iter();
+        list.map(|s| s.as_str().unwrap().to_string()).collect()
+    };
+    let md1 = strings_of(&cards["md1"]);
+    let mk1: Vec<Vec<String>> = cards["mk1"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(strings_of)
+        .collect();
+    let mut others: Vec<usize> = (1..n).collect();
+    others.shuffle(&mut rng);
+    let both = rng.gen_bool(0.3);
+    let search_chain = match (both, chain) {
+        (true, _) => "both",
+        (false, 0) => "receive",
+        (false, _) => "change",
+    };
+    let count = ["1", "2", "4"].choose(&mut rng).unwrap();
+    let from = format!("phrase={}", TWIN_WORDS[0]);
+    let account = account.to_string();
+    let mut common = vec!["--network", "signet", "--from", &from];
+    common.extend(["--account", &account, "--search-address", &target]);
+    common.extend(["--search-chain", search_chain, "--search-addr-max", "8"]);
+    md1.iter().for_each(|s| common.extend(["--md1", s]));
+    for &i in &others {
+        mk1[i].iter().for_each(|s| common.extend(["--cosigner", s]));
+    }
+    let restore = mnemonic(&[&["restore", "--count", count], &common[..]].concat());
+    let mut args = [&["verify-bundle"], &common[..]].concat();
+    for card in &mk1 {
+        card.iter().for_each(|s| args.extend(["--mk1", s]));
+    }
+    let verify = mnemonic(&args);
+
+    let what = format!(
+        "case {case}: {script} {threshold}/{n}, policy sorted {card_sorted}, real sorted \
+         {real_sorted}, {chain}/{index}, --search-chain {search_chain} --count {count}\n\
+         restore: {}\nverify-bundle: {}",
+        restore.err, verify.err
+    );
+    let Some(wallet) = found else {
+        assert_ne!(restore.code, 0, "{what}");
+        assert!(!restore.out.contains("descriptor:"), "{what}");
+        assert_ne!(verify.code, 0, "{what}");
+        assert!(!verify.out.contains("OK ("), "{what}");
+        return (3, None);
+    };
+    assert_eq!(restore.code, 0, "{what}");
+    assert_eq!(verify.code, 0, "{what}");
+    assert!(
+        verify.out.starts_with("OK (multisig template recomposed)"),
+        "{}\n{what}",
+        verify.out
+    );
+    let first = address_of(&wallet, 0, 0);
+    assert!(
+        restore.out.contains(&format!("first recv: {first}")),
+        "{what}"
+    );
+    assert!(
+        verify.out.contains(&format!("first recv:  {first}")),
+        "{what}"
+    );
+    let notes = |ran: &Ran| -> Vec<String> {
+        let lines = ran.err.lines().filter(|l| l.starts_with("note: address "));
+        lines.map(String::from).collect()
+    };
+    for ran in [&restore, &verify] {
+        match &apart {
+            Some((i, address)) => {
+                let ask = if *i < 2 {
+                    "compare against your wallet software before trusting."
+                } else {
+                    "compare this one against your wallet software before trusting: the \
+                     addresses before it do not tell the two wallets apart."
+                };
+                let note = format!("note: address {i} (chain 0, index {i}) is {address} — {ask}");
+                assert!(ran.says(&format!("warning: {BY_ADDRESS}")), "{what}");
+                assert_eq!(notes(ran), [note], "{what}");
+            }
+            None => {
+                assert!(!ran.err.contains(BY_ADDRESS), "{what}");
+                assert!(notes(ran).is_empty(), "{what}");
+            }
+        }
+    }
+    let shown = match apart {
+        Some((i, _)) if i >= 2 => 0,
+        Some(_) => 1,
+        None => 2,
+    };
+    (shown, Some(script))
+}
+
+/// Random `restore` and `verify-bundle --search-address` runs with untied key
+/// cards: 2 to 4 keys of the published phrases at a random account, the address on
+/// receive or change. Each case works out from `multi` and `sortedmulti`
+/// descriptors alone whether a wallet of each kind has the address, and the first
+/// receive address where they differ: both commands must warn and show that one
+/// exactly then. The start is fixed and printed.
+#[test]
+fn random_restores_show_the_first_address_that_tells_multi_from_sortedmulti() {
+    use bitcoin::bip32::Xpriv;
+    const START: u64 = 20261232;
+    const CASES: usize = 120;
+    const THREADS: usize = 6;
+    println!("random twin restores, start {START}, cases {CASES}");
+    let masters = TWIN_WORDS.map(|words| {
+        let seed = bip39::Mnemonic::parse(words).unwrap().to_seed("");
+        Xpriv::new_master(bitcoin::Network::Signet, &seed).unwrap()
+    });
+    let ran: Vec<(usize, Option<&str>)> = std::thread::scope(|scope| {
+        let threads: Vec<_> = (0..THREADS)
+            .map(|first| {
+                let masters = &masters;
+                scope.spawn(move || {
+                    (first..CASES)
+                        .step_by(THREADS)
+                        .map(|case| twin_case(case, START + case as u64, masters))
+                        .collect::<Vec<_>>()
+                })
+            })
+            .collect();
+        threads
+            .into_iter()
+            .flat_map(|t| t.join().unwrap())
+            .collect()
+    });
+    // Shown at address 2 or later, shown at 0 or 1, silent, refused.
+    let mut seen = [0usize; 4];
+    let mut completed = std::collections::BTreeMap::new();
+    for (shown, script) in ran {
+        seen[shown] += 1;
+        if let Some(script) = script {
+            *completed.entry(script).or_insert(0) += 1;
+        }
+    }
+    println!("shown late, shown early, silent, refused: {seen:?}; completed: {completed:?}");
+    assert!(seen.iter().all(|&s| s > 0), "{seen:?}");
+    assert_eq!(completed.len(), 4, "{completed:?}");
+}
