@@ -31,8 +31,9 @@ pub(crate) fn unsigned_note(
     )
 }
 
-/// The note for a wallet given as its descriptor with the keys in it.
+/// The note for a wallet known by its descriptor with the keys in it.
 pub(crate) fn show_for_descriptor<E: Write>(
+    thing: &str,
     descriptor: &str,
     network: bitcoin::Network,
     stderr: &mut E,
@@ -43,7 +44,7 @@ pub(crate) fn show_for_descriptor<E: Write>(
     let address = parsed
         .as_ref()
         .and_then(|d| crate::derive_address::derive_first_address(d, network).ok());
-    let note = unsigned_note("descriptor", one_key, descriptor, address);
+    let note = unsigned_note(thing, one_key, descriptor, address);
     writeln!(stderr, "{note}").map_err(ToolkitError::Io)
 }
 

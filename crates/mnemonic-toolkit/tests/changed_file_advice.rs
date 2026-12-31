@@ -519,3 +519,71 @@ fn a_record_that_a_stranger_signed_leaves_the_whole_keys_to_compare() {
                  its [fingerprint], and the address with every other signer";
     assert!(err.contains(asked), "{err}");
 }
+
+/// The file that `import-wallet --json` wrote can come from somebody else too.
+/// Only the seed that the reader gives beside a one-key file ends the note, not
+/// one that the file itself brings.
+#[test]
+fn an_envelope_for_cards_or_an_export_says_what_to_compare() {
+    let envelope = |descriptor: &str, seed: Option<&str>| {
+        let mut c = Command::cargo_bin("mnemonic").unwrap();
+        c.args(["import-wallet", "--format", "descriptor", "--json"]);
+        if let Some(seed) = seed {
+            c.args(["--slot", "@0.phrase=@env:CHANGED_FILE_SEED"])
+                .env("CHANGED_FILE_SEED", seed);
+        }
+        let out = c
+            .args(["--blob", "-"])
+            .write_stdin(descriptor)
+            .output()
+            .unwrap();
+        assert_eq!(out.status.code(), Some(0));
+        out.stdout
+    };
+    let run = |args: &[&str], seed: Option<&str>, envelope: &[u8]| {
+        let mut c = Command::cargo_bin("mnemonic").unwrap();
+        c.args(args);
+        if let Some(seed) = seed {
+            c.args(["--slot", "@0.phrase=@env:CHANGED_FILE_SEED"])
+                .env("CHANGED_FILE_SEED", seed);
+        }
+        let out = c.write_stdin(envelope).output().unwrap();
+        let err = String::from_utf8(out.stderr).unwrap();
+        assert_eq!(out.status.code(), Some(0), "{args:?}: {err}");
+        err
+    };
+    let cards: &[&str] = &["bundle", "--network", "mainnet", "--import-json", "-"];
+    let export: &[&str] = &[
+        "export-wallet",
+        "--format",
+        "bitcoin-core",
+        "--from-import-json",
+        "-",
+    ];
+    let owner = key(C[0], "fingerprint");
+    let one = |phrase: &str| {
+        let xpub = key_at(phrase, "m/84'/0'/0'");
+        (format!("wpkh([{owner}/84'/0'/0']{xpub}/<0;1>/*)"), xpub)
+    };
+    let (changed, xpub) = one(STRANGER);
+    let shown = format!("key {xpub}, first address {}\n", first_address(&changed));
+    let several = format!(
+        "wsh(sortedmulti(2,[{owner}/87'/0'/0']{}/<0;1>/*,[{}/87'/0'/0']{}/<0;1>/*))",
+        key(C[0], "xpub"),
+        key(C[1], "fingerprint"),
+        key(STRANGER, "xpub"),
+    );
+    let rule = format!("first address {}\n", first_address(&several));
+    for args in [cards, export] {
+        let err = run(args, None, &envelope(&changed, None));
+        assert!(err.contains(UNPROVED) && err.contains(&shown), "{err}");
+        let err = run(args, None, &envelope(&several, None));
+        assert!(err.contains(UNPROVED) && err.contains(&rule), "{err}");
+        let err = run(args, None, &envelope(&one(C[0]).0, Some(C[0])));
+        assert!(err.contains(UNPROVED), "{err}");
+    }
+    let err = run(cards, Some(C[0]), &envelope(&one(C[0]).0, None));
+    assert!(!err.contains(UNPROVED), "{err}");
+    let err = run(cards, Some(C[0]), &envelope(&several, None));
+    assert!(err.contains(UNPROVED), "{err}");
+}

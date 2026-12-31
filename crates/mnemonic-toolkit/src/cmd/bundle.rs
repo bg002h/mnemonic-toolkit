@@ -3142,7 +3142,7 @@ fn bundle_run_concrete_descriptor<W: Write, E: Write>(
     )?;
 
     let network = args.network.to_bitcoin_network();
-    crate::unsigned_note::show_for_descriptor(body_no_csum, network, stderr)?;
+    crate::unsigned_note::show_for_descriptor("descriptor", body_no_csum, network, stderr)?;
 
     if args.self_check {
         let expected_entropy: Vec<Option<&[u8]>> = resolved_slots
@@ -3502,6 +3502,14 @@ fn bundle_run_from_import_json<W: Write, E: Write>(
         stdout,
         stderr,
     )?;
+
+    // The seed of the one key, given beside the file, was compared with the key
+    // above. A seed that the file brings says nothing of who made it.
+    let proved = n == 1 && resolved_slots[0].entropy.is_some() && envelope.bundle.ms1[0].is_empty();
+    if !proved {
+        let network = envelope_network.to_bitcoin_network();
+        crate::unsigned_note::show_for_descriptor("file", descriptor_body, network, stderr)?;
+    }
 
     if args.self_check {
         let expected_entropy: Vec<Option<&[u8]>> = resolved_slots
