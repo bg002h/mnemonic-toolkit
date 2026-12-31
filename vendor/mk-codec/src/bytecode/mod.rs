@@ -9,7 +9,8 @@
 //! Submodules:
 //!
 //! - [`header`]: 1-byte bytecode header (version + fingerprint flag)
-//! - [`path`]: standard-table dictionary + `0xFE` explicit-path codec
+//! - [`path`]: origin-path codec (standard table, short form, `0xFE`
+//!   explicit path)
 //! - [`xpub_compact`]: 73-byte compact xpub form with depth/child_number
 //!   reconstruction from `origin_path`
 //! - [`encode`]: top-level `KeyCard → Vec<u8>` encoder
@@ -27,5 +28,8 @@ pub(crate) mod test_helpers;
 pub use decode::decode_bytecode;
 pub use encode::encode_bytecode;
 pub use header::BytecodeHeader;
-pub use path::{STANDARD_PATHS, decode_path, encode_path, lookup_indicator, lookup_path};
+pub use path::{
+    ACCOUNT_PATHS, STANDARD_PATHS, decode_path, encode_path, encode_short_path, is_short_indicator,
+    lookup_indicator, lookup_path, lookup_short_indicator,
+};
 pub use xpub_compact::{XpubCompact, decode_xpub_compact, encode_xpub_compact, reconstruct_xpub};

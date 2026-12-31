@@ -110,10 +110,11 @@ pub const SEPARATOR: char = '1';
 
 /// Determine the BchCode variant from a total data-part length.
 ///
-/// Boundaries are from BIP 93 (codex32): regular code `BCH(93,80,8)` caps at 93,
-/// long code `BCH(108,93,8)` runs 96–108, and lengths 94–95 are explicitly
-/// reserved-invalid to prevent ambiguity in code-variant selection. Lengths
-/// below 14 or above 108 are also rejected.
+/// The numbers 93 and 96 are BIP 93's, the count is mk's own: mk counts the
+/// data part alone, BIP 93 counts the expanded human-readable part (5 symbols)
+/// too. A program that picks the code as BIP 93 does picks the wrong one for a
+/// data part of 89 to 93 symbols. Regular code up to 93, long code 96–108; the
+/// lengths 94 and 95, below 14 and above 108 are refused.
 pub fn bch_code_for_length(data_part_len: usize) -> Option<BchCode> {
     match data_part_len {
         14..=93 => Some(BchCode::Regular),
@@ -519,10 +520,10 @@ pub fn bch_correct_long(
 /// The data stream is the concatenation `header_symbols || bytes_to_5bit(payload_bytes)`
 /// where `header_symbols` is the 2-symbol single-string header or the
 /// 8-symbol chunked header (closure Q-5). The BCH code variant (regular or
-/// long) is auto-selected from the resulting data-part length per BIP 93:
-/// regular for ≤93-symbol data parts, long for 96–108-symbol data parts.
-/// Lengths in the reserved-invalid 94–95 gap or outside the BIP 93 valid
-/// range return [`Error::InvalidStringLength`](crate::Error::InvalidStringLength).
+/// long) is auto-selected from the resulting data-part length:
+/// regular for ≤93-symbol data parts, long for 96–108-symbol data parts
+/// ([`bch_code_for_length`] says how this differs from BIP 93). Other lengths
+/// return [`Error::InvalidStringLength`](crate::Error::InvalidStringLength).
 ///
 /// Per the v0.1 emit policy described in `design/IMPLEMENTATION_PLAN_mk_v0_1.md`
 /// §5.4, callers control fragment sizing so that each chunked fragment lands
@@ -601,7 +602,7 @@ pub struct DecodedString {
     pub code: BchCode,
     /// Number of substitution errors corrected (0 = clean input, 1 = recovered).
     pub corrections_applied: usize,
-    /// Indices into the data-part (chars after `"md1"`) of any corrected positions.
+    /// Indices into the data-part (chars after `"mk1"`) of any corrected positions.
     pub corrected_positions: Vec<usize>,
     /// Full post-correction 5-bit symbol sequence (data part + checksum), in
     /// the same coordinate system as [`Self::corrected_positions`].
@@ -629,7 +630,7 @@ impl DecodedString {
     }
 
     /// Look up the corrected bech32 character at the given position in the
-    /// data part (chars after the `"md1"` HRP+separator).
+    /// data part (chars after the `"mk1"` HRP+separator).
     ///
     /// `char_position` is 0-indexed. Positions `0..data().len()` are in the
     /// data region; positions `data().len()..data().len() + checksum_len` are

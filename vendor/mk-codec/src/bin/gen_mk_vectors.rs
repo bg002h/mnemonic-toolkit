@@ -49,7 +49,7 @@ use std::str::FromStr;
 use bitcoin::NetworkKind;
 use bitcoin::bip32::{ChainCode, ChildNumber, DerivationPath, Fingerprint, Xpub};
 use bitcoin::secp256k1::{PublicKey, Secp256k1, SecretKey};
-use mk_codec::bytecode::STANDARD_PATHS;
+use mk_codec::bytecode::{ACCOUNT_PATHS, STANDARD_PATHS, lookup_short_indicator};
 use mk_codec::string_layer::bch::{bytes_to_5bit, decode_string, encode_5bit_to_string};
 use mk_codec::string_layer::chunk::split_into_chunks;
 use mk_codec::string_layer::header::StringLayerHeader;
@@ -107,14 +107,17 @@ struct CleanInput {
     /// memorable hex digits (0x12345, 0xABCDE, …) rather than zero
     /// to make hand-debugging easier.
     chunk_set_id: u32,
+    /// The path is written in its short form (`KeyCard::short_path`).
+    short_path: bool,
 }
 
 struct NegativeInput {
     /// The mk1 strings to feed to `mk_codec::decode`. Empty list is
     /// permitted (used by `N23_empty_input`).
     input_strings: Vec<String>,
-    /// The expected `Error::Display` rendering. Pinned byte-exact;
-    /// downstream conformance harnesses match against this string.
+    /// The expected `Error::Display` rendering, pinned byte-exact for this
+    /// library. Another implementation matches `expected_error_name`, which is
+    /// written from the error itself.
     expected_error: String,
     /// One-line rationale of what malformation the input contains.
     why: &'static str,
@@ -145,9 +148,18 @@ macro_rules! clean_fixture {
                 network: $network,
                 seed_byte: $seed,
                 chunk_set_id: $csid,
+                short_path: false,
             }),
         }
     };
+}
+
+/// The same fixture with its path in the short form.
+fn in_short_form(mut spec: FixtureSpec) -> FixtureSpec {
+    if let FixtureKind::Clean(input) = &mut spec.kind {
+        input.short_path = true;
+    }
+    spec
 }
 
 fn fixtures() -> Vec<FixtureSpec> {
@@ -420,7 +432,68 @@ fn fixtures() -> Vec<FixtureSpec> {
             seed_byte: 0x15,
             chunk_set_id: 0x56CDE,
         },
-        // ── Negative vectors N1..N26 (closing decoder-error-variant-parity) ──
+        // V22..V27: the short form of the path, and one of its keys written out.
+        in_short_form(clean_fixture! {
+            name: "V22_bip48_taproot_testnet_short_path",
+            description: "Testnet, m/48'/1'/0'/3' in the short form (18).",
+            wallet_ties: vec![[0x22, 0x22, 0x33, 0x44]],
+            origin_fingerprint: Some([0x22, 0x22, 0xAA, 0xBB]),
+            origin_path: "48'/1'/0'/3'",
+            network: NetworkKind::Test,
+            seed_byte: 0x16,
+            chunk_set_id: 0x67DEF,
+        }),
+        in_short_form(clean_fixture! {
+            name: "V23_bip48_mainnet_account_1_short_path",
+            description: "Mainnet, m/48'/0'/1'/2' in the short form (25 01).",
+            wallet_ties: vec![[0x23, 0x23, 0x33, 0x44]],
+            origin_fingerprint: Some([0x23, 0x23, 0xAA, 0xBB]),
+            origin_path: "48'/0'/1'/2'",
+            network: NetworkKind::Main,
+            seed_byte: 0x17,
+            chunk_set_id: 0x78EF0,
+        }),
+        in_short_form(clean_fixture! {
+            name: "V24_refugium_seat_97_testnet_untied_short_path",
+            description: "Testnet, m/270028'/1'/97' in the short form (39 61), no wallet named.",
+            wallet_ties: vec![],
+            origin_fingerprint: Some([0x24, 0x24, 0xAA, 0xBB]),
+            origin_path: "270028'/1'/97'",
+            network: NetworkKind::Test,
+            seed_byte: 0x18,
+            chunk_set_id: 0x89F01,
+        }),
+        in_short_form(clean_fixture! {
+            name: "V25_bip84_mainnet_last_account_short_path",
+            description: "Mainnet, m/84'/0'/2147483647' in the short form (23 ff ff ff ff 07), no fingerprint.",
+            wallet_ties: vec![[0x25, 0x25, 0x33, 0x44]],
+            origin_fingerprint: None,
+            origin_path: "84'/0'/2147483647'",
+            network: NetworkKind::Main,
+            seed_byte: 0x19,
+            chunk_set_id: 0x9A012,
+        }),
+        clean_fixture! {
+            name: "V26_bip48_taproot_testnet_long_path",
+            description: "The key of V22 with its path written out (0xFE), as every encoder wrote it before the short form. It stays readable.",
+            wallet_ties: vec![[0x22, 0x22, 0x33, 0x44]],
+            origin_fingerprint: Some([0x22, 0x22, 0xAA, 0xBB]),
+            origin_path: "48'/1'/0'/3'",
+            network: NetworkKind::Test,
+            seed_byte: 0x16,
+            chunk_set_id: 0xAB123,
+        },
+        in_short_form(clean_fixture! {
+            name: "V27_refugium_seat_31_mainnet_short_path",
+            description: "Mainnet, m/270028'/0'/31' in the short form (5f), the last seat with one byte.",
+            wallet_ties: vec![[0x27, 0x27, 0x33, 0x44]],
+            origin_fingerprint: Some([0x27, 0x27, 0xAA, 0xBB]),
+            origin_path: "270028'/0'/31'",
+            network: NetworkKind::Main,
+            seed_byte: 0x1A,
+            chunk_set_id: 0xBC234,
+        }),
+        // ── Negative vectors N1..N33 (closing decoder-error-variant-parity) ──
         //
         // One per `Error` variant reachable from `mk_codec::decode`'s
         // string-input path. `Error::CardPayloadTooLarge` is encoder-
@@ -452,6 +525,19 @@ fn fixtures() -> Vec<FixtureSpec> {
         n24_content_version_differs(),
         n25_wallet_ties_out_of_order(),
         n26_wallet_tie_twice(),
+        n27_table_path_written_out(),
+        n28_needless_leb128_byte(),
+        n29_string_without_content(),
+        n30_depth0_parent_fingerprint(),
+        n31_depth0_foreign_fingerprint(),
+        n32_depth1_foreign_fingerprint(),
+        n33_needless_zero_symbol(),
+        n34_table_path_in_short_form(),
+        n35_short_path_account_out_of_range(),
+        n36_short_path_needless_leb128_byte(),
+        n37_reserved_indicator_after_the_short_ones(),
+        n38_default_path_with_account_number(),
+        n39_reserved_indicator_between_the_one_byte_ones(),
     ]
 }
 
@@ -601,7 +687,8 @@ fn n4_invalid_char() -> FixtureSpec {
         description: "Data part contains `b`, which is not in the bech32 alphabet.",
         kind: FixtureKind::Negative(NegativeInput {
             input_strings: vec![perturbed],
-            expected_error: "invalid character b at position 2".to_string(),
+            expected_error: "invalid character b at position 3, counted from 1 after mk1"
+                .to_string(),
             why: "Bech32 alphabet is `qpzry9x8gf2tvdw0s3jn54khce6mua7l`; 'b' is not in it.",
         }),
     }
@@ -1055,6 +1142,252 @@ fn n23_empty_input() -> FixtureSpec {
     }
 }
 
+/// The baseline content with `path` (its bytes on the wire) in place of its
+/// path indicator.
+fn bytecode_with_path(path: &[u8]) -> Vec<u8> {
+    let baseline = baseline_valid_bytecode();
+    let at = baseline.len() - 73 - 1;
+    [&baseline[..at], path, &baseline[at + 1..]].concat()
+}
+
+fn n27_table_path_written_out() -> FixtureSpec {
+    // m/84'/0'/0' is 0x03 in the table; here it is written with 0xFE.
+    let mut path = vec![0xFEu8, 3];
+    path.extend([0xd4, 0x80, 0x80, 0x80, 0x08]);
+    path.extend([0x80, 0x80, 0x80, 0x80, 0x08].repeat(2));
+    FixtureSpec {
+        name: "N27_table_path_written_out",
+        description: "The path m/84'/0'/0' is written out with 0xFE although the standard \
+            table has it as 0x03.",
+        kind: FixtureKind::Negative(NegativeInput {
+            input_strings: wrap_bytecode_in_mk1(&bytecode_with_path(&path), 0x12345),
+            expected_error: "invalid path component: the path is written out, but the table has \
+                it as 0x03"
+                .to_string(),
+            why: "SPEC §4 rule 6 — each origin path has one form on the wire.",
+        }),
+    }
+}
+
+fn n28_needless_leb128_byte() -> FixtureSpec {
+    // Two steps: at depth 1 the baseline's fingerprint would break a key rule too.
+    FixtureSpec {
+        name: "N28_needless_leb128_byte",
+        description: "The path m/0/0 is written fe 02 80 00 00; its one form is fe 02 00 00.",
+        kind: FixtureKind::Negative(NegativeInput {
+            input_strings: wrap_bytecode_in_mk1(
+                &bytecode_with_path(&[0xFE, 0x02, 0x80, 0x00, 0x00]),
+                0x12345,
+            ),
+            expected_error: "invalid path component: LEB128 number with a needless zero byte"
+                .to_string(),
+            why: "SPEC §4 rule 6 — a LEB128 number is written with as few bytes as it needs.",
+        }),
+    }
+}
+
+fn n29_string_without_content() -> FixtureSpec {
+    // The content of the baseline card, divided 53 + 0 + rest.
+    let mut stream = baseline_valid_bytecode();
+    let hash = <bitcoin::hashes::sha256::Hash as bitcoin::hashes::Hash>::hash(&stream);
+    stream.extend_from_slice(&bitcoin::hashes::Hash::to_byte_array(hash)[..4]);
+    let parts = [&stream[..53], &[], &stream[53..]];
+    let input_strings = parts
+        .iter()
+        .enumerate()
+        .map(|(i, fragment)| {
+            let header = StringLayerHeader::Chunked {
+                version: WIRE_VERSION,
+                chunk_set_id: 0x12345,
+                total_chunks: 3,
+                chunk_index: i as u8,
+            };
+            let mut data_5bit = header.to_5bit_symbols();
+            data_5bit.extend(bytes_to_5bit(fragment));
+            encode_5bit_to_string(&data_5bit).expect("encode")
+        })
+        .collect();
+    FixtureSpec {
+        name: "N29_string_without_content",
+        description: "Three strings of one card; the second has its header and no content. \
+            Without it the other two would make the card.",
+        kind: FixtureKind::Negative(NegativeInput {
+            input_strings,
+            expected_error: "chunked-header malformed: the string with chunk_index 1 carries no \
+                content"
+                .to_string(),
+            why: "SPEC §4 rule 16 — any division into strings is read, but each string carries \
+                at least one byte.",
+        }),
+    }
+}
+
+/// A key of `depth` 0 or 1 (`m`, `m/0`) under `origin_fingerprint`, its content
+/// written by hand: the encoder refuses it.
+fn bytecode_of_a_bad_key(
+    depth: u8,
+    parent: [u8; 4],
+    origin_fingerprint: Option<[u8; 4]>,
+) -> Vec<u8> {
+    let mut xpub = synthetic_xpub(NetworkKind::Main, 0xFDu8, &DerivationPath::master());
+    xpub.parent_fingerprint = Fingerprint::from(parent);
+    let mut bytecode = vec![if origin_fingerprint.is_some() {
+        0x0c
+    } else {
+        0x08
+    }];
+    bytecode.extend(origin_fingerprint.iter().flatten());
+    bytecode.extend([0xFE, depth]);
+    bytecode.extend(vec![0; depth as usize]);
+    let compact = mk_codec::bytecode::XpubCompact::from_xpub(&xpub);
+    mk_codec::bytecode::encode_xpub_compact(&compact, &mut bytecode);
+    bytecode
+}
+
+fn n30_depth0_parent_fingerprint() -> FixtureSpec {
+    let bytecode = bytecode_of_a_bad_key(0, [1; 4], None);
+    FixtureSpec {
+        name: "N30_depth0_parent_fingerprint",
+        description: "A key without a path (depth 0) whose parent fingerprint is 01010101.",
+        kind: FixtureKind::Negative(NegativeInput {
+            input_strings: wrap_bytecode_in_mk1(&bytecode, 0x12345),
+            expected_error: "depth-0 key has parent fingerprint 01010101; BIP 32 requires \
+                00000000 for a master key"
+                .to_string(),
+            why: "SPEC §4 rule 15 — a master key has no parent.",
+        }),
+    }
+}
+
+fn n31_depth0_foreign_fingerprint() -> FixtureSpec {
+    let own = synthetic_xpub(NetworkKind::Main, 0xFDu8, &DerivationPath::master()).fingerprint();
+    let bytecode = bytecode_of_a_bad_key(0, [0; 4], Some([0xDE, 0xAD, 0xBE, 0xEF]));
+    FixtureSpec {
+        name: "N31_depth0_foreign_fingerprint",
+        description: "A key without a path (depth 0) whose origin fingerprint is not its own.",
+        kind: FixtureKind::Negative(NegativeInput {
+            input_strings: wrap_bytecode_in_mk1(&bytecode, 0x12345),
+            expected_error: format!(
+                "origin fingerprint deadbeef is not the depth-0 key's own fingerprint {own}"
+            ),
+            why: "SPEC §4 rule 15 — a master key is its own origin.",
+        }),
+    }
+}
+
+fn n32_depth1_foreign_fingerprint() -> FixtureSpec {
+    let bytecode =
+        bytecode_of_a_bad_key(1, [0x75, 0x1E, 0x76, 0xE8], Some([0xDE, 0xAD, 0xBE, 0xEF]));
+    FixtureSpec {
+        name: "N32_depth1_foreign_fingerprint",
+        description: "A key at m/0 (depth 1) whose origin fingerprint is not its parent's.",
+        kind: FixtureKind::Negative(NegativeInput {
+            input_strings: wrap_bytecode_in_mk1(&bytecode, 0x12345),
+            expected_error: "origin fingerprint deadbeef is not the depth-1 key's parent \
+                fingerprint 751e76e8; at depth 1 the parent is the master"
+                .to_string(),
+            why: "SPEC §4 rule 15 — the parent of a depth-1 key is the master.",
+        }),
+    }
+}
+
+fn n33_needless_zero_symbol() -> FixtureSpec {
+    // The last string of the baseline card with one more symbol of zeros
+    // before its checksum: 56 content symbols carry 35 bytes exactly.
+    let mut input_strings = baseline_clean_strings(0x12345);
+    let last = input_strings.pop().expect("a card has strings");
+    let mut data_5bit = decode_string(&last).expect("decode").data().to_vec();
+    data_5bit.push(0);
+    input_strings.push(encode_5bit_to_string(&data_5bit).expect("encode"));
+    FixtureSpec {
+        name: "N33_needless_zero_symbol",
+        description: "The last string of a card has one symbol of zeros more than its content \
+            needs.",
+        kind: FixtureKind::Negative(NegativeInput {
+            input_strings,
+            expected_error: "malformed payload padding (5-bit symbols don't byte-align)"
+                .to_string(),
+            why: "SPEC §4 rule 14 — fewer than 5 bits are left over, and they are 0.",
+        }),
+    }
+}
+
+fn n34_table_path_in_short_form() -> FixtureSpec {
+    FixtureSpec {
+        name: "N34_table_path_in_short_form",
+        description: "The path m/84'/0'/0' is written 23 00 although the standard table has it as 0x03.",
+        kind: FixtureKind::Negative(NegativeInput {
+            input_strings: wrap_bytecode_in_mk1(&bytecode_with_path(&[0x23, 0x00]), 0x12345),
+            expected_error: "invalid path component: the path is written with an account number, but the table has it as 0x03"
+                .to_string(),
+            why: "SPEC §4 rule 6 — a path of the standard table is written by its indicator only.",
+        }),
+    }
+}
+
+fn n35_short_path_account_out_of_range() -> FixtureSpec {
+    FixtureSpec {
+        name: "N35_short_path_account_out_of_range",
+        description: "The account number of a short path is 2147483648.",
+        kind: FixtureKind::Negative(NegativeInput {
+            input_strings: wrap_bytecode_in_mk1(&bytecode_with_path(&[0x23, 0x80, 0x80, 0x80, 0x80, 0x08]), 0x12345),
+            expected_error: "invalid path component: account number 2147483648 is out of the BIP 32 range 0..2^31"
+                .to_string(),
+            why: "SPEC §4 rule 6 — an account number is below 2^31.",
+        }),
+    }
+}
+
+fn n36_short_path_needless_leb128_byte() -> FixtureSpec {
+    FixtureSpec {
+        name: "N36_short_path_needless_leb128_byte",
+        description: "The account number 1 of a short path is written 81 00; its one form is 01.",
+        kind: FixtureKind::Negative(NegativeInput {
+            input_strings: wrap_bytecode_in_mk1(&bytecode_with_path(&[0x23, 0x81, 0x00]), 0x12345),
+            expected_error: "invalid path component: LEB128 number with a needless zero byte"
+                .to_string(),
+            why: "SPEC §4 rule 6 — a LEB128 number is written with as few bytes as it needs.",
+        }),
+    }
+}
+
+fn n37_reserved_indicator_after_the_short_ones() -> FixtureSpec {
+    FixtureSpec {
+        name: "N37_reserved_indicator_after_the_short_ones",
+        description: "The path indicator is 0x2c, the first one after the mainnet rows of the short form.",
+        kind: FixtureKind::Negative(NegativeInput {
+            input_strings: wrap_bytecode_in_mk1(&bytecode_with_path(&[0x2C, 0x01]), 0x12345),
+            expected_error: "invalid path indicator byte: 0x2c".to_string(),
+            why: "SPEC §4 rule 4 — the indicator is reserved.",
+        }),
+    }
+}
+
+fn n38_default_path_with_account_number() -> FixtureSpec {
+    FixtureSpec {
+        name: "N38_default_path_with_account_number",
+        description: "The path m/48'/0'/0'/3' is written 28 00 although it has the one byte 0x08.",
+        kind: FixtureKind::Negative(NegativeInput {
+            input_strings: wrap_bytecode_in_mk1(&bytecode_with_path(&[0x28, 0x00]), 0x12345),
+            expected_error: "invalid path component: the path is written with an account number, but the table has it as 0x08"
+                .to_string(),
+            why: "SPEC §4 rule 6 — a path with a one-byte short form is not written with an account number.",
+        }),
+    }
+}
+
+fn n39_reserved_indicator_between_the_one_byte_ones() -> FixtureSpec {
+    FixtureSpec {
+        name: "N39_reserved_indicator_between_the_one_byte_ones",
+        description: "The path indicator is 0x09, which names no path.",
+        kind: FixtureKind::Negative(NegativeInput {
+            input_strings: wrap_bytecode_in_mk1(&bytecode_with_path(&[0x09]), 0x12345),
+            expected_error: "invalid path indicator byte: 0x09".to_string(),
+            why: "SPEC §4 rule 4 — the indicator is reserved.",
+        }),
+    }
+}
+
 /// Build a deterministic synthetic xpub for a fixture.
 ///
 /// The resulting xpub is a valid BIP 32 extended public key (real
@@ -1118,12 +1451,13 @@ fn clean_fixture_to_value(name: &str, description: &str, input: &CleanInput) -> 
         DerivationPath::from_str(input.origin_path).expect("fixture origin_path must parse");
     let xpub = synthetic_xpub(input.network, input.seed_byte, &path);
 
-    let card = KeyCard::new(
+    let mut card = KeyCard::new(
         input.wallet_ties.clone(),
         input.origin_fingerprint.map(Fingerprint::from),
         path.clone(),
         xpub,
     );
+    card.short_path = input.short_path;
 
     let bytecode = encode_bytecode(&card).expect("encode_bytecode succeeds for valid fixture");
     let strings = encode_with_chunk_set_id(&card, input.chunk_set_id)
@@ -1143,6 +1477,7 @@ fn clean_fixture_to_value(name: &str, description: &str, input: &CleanInput) -> 
         "name": name,
         "description": description,
         "expected_error": Value::Null,
+        "expected_error_name": Value::Null,
         "input": {
             "chunk_set_id": input.chunk_set_id,
             "network": match input.network {
@@ -1151,6 +1486,7 @@ fn clean_fixture_to_value(name: &str, description: &str, input: &CleanInput) -> 
             },
             "origin_fingerprint": fp_json,
             "origin_path": format!("m/{}", path),
+            "short_path": input.short_path,
             "wallet_ties": ties_json,
             "xpub": xpub.to_string(),
         },
@@ -1164,10 +1500,15 @@ fn clean_fixture_to_value(name: &str, description: &str, input: &CleanInput) -> 
 }
 
 fn negative_fixture_to_value(name: &str, description: &str, input: &NegativeInput) -> Value {
+    // The name is what another program matches; the sentence is this library's.
+    let strings: Vec<&str> = input.input_strings.iter().map(String::as_str).collect();
+    let error = mk_codec::decode(&strings).expect_err("a negative vector is refused");
+    assert_eq!(error.to_string(), input.expected_error, "[{name}]");
     json!({
         "name": name,
         "description": description,
         "expected_error": input.expected_error,
+        "expected_error_name": error.name(),
         "input": {
             "strings": input.input_strings,
             "why": input.why,
@@ -1434,6 +1775,96 @@ fn standard_path_rows() -> Vec<Value> {
         .collect()
 }
 
+/// Ten rows for one-byte indicators of the short form (`SB##`), network by the
+/// coin type. Each row is clean (declared_csid == derived_csid).
+fn one_byte_short_path_rows() -> Vec<Value> {
+    [0x08u8, 0x0a, 0x0b, 0x18, 0x1a, 0x1b, 0x40, 0x5f, 0x60, 0x7f]
+        .into_iter()
+        .enumerate()
+        .map(|(i, indicator)| {
+            let path = lookup_short_indicator(indicator).expect("a one-byte indicator");
+            let network = match path.into_iter().nth(1) {
+                Some(ChildNumber::Hardened { index: 0 }) => NetworkKind::Main,
+                _ => NetworkKind::Test,
+            };
+            let name = format!("SB{:02}_one_byte_path_0x{indicator:02x}", i + 1);
+            let description =
+                format!("One-byte short path row: indicator 0x{indicator:02x}, m/{path}. Clean.");
+            short_path_row(
+                &name,
+                description,
+                [0x53, 0x42, i as u8, indicator],
+                [0x52, 0x52, i as u8, indicator],
+                path,
+                network,
+                0x80 + i as u8,
+            )
+        })
+        .collect()
+}
+
+/// One row for each row of `ACCOUNT_PATHS` (`SH##`), at account 1; `0x29` and
+/// `0x39` at 32, the first seat that needs a number.
+fn account_short_path_rows() -> Vec<Value> {
+    ACCOUNT_PATHS
+        .iter()
+        .enumerate()
+        .map(|(i, &(indicator, purpose, coin, last))| {
+            let account = if matches!(indicator, 0x29 | 0x39) {
+                32
+            } else {
+                1
+            };
+            let mut text = format!("{purpose}'/{coin}'/{account}'");
+            if let Some(last) = last {
+                text.push_str(&format!("/{last}'"));
+            }
+            let path = DerivationPath::from_str(&text).expect("ACCOUNT_PATHS path parses");
+            let network = if coin == 0 {
+                NetworkKind::Main
+            } else {
+                NetworkKind::Test
+            };
+            let name = format!("SH{:02}_account_path_0x{indicator:02x}", i + 1);
+            let description = format!(
+                "ACCOUNT_PATHS coverage row: indicator 0x{indicator:02x}, m/{path}. Clean."
+            );
+            short_path_row(
+                &name,
+                description,
+                [0x53, 0x48, i as u8, indicator],
+                [0x51, 0x51, i as u8, indicator],
+                path,
+                network,
+                0x60 + i as u8,
+            )
+        })
+        .collect()
+}
+
+/// A clean csid_ext row of a card with its path in the short form.
+fn short_path_row(
+    name: &str,
+    description: String,
+    tie: [u8; 4],
+    origin_fingerprint: [u8; 4],
+    path: DerivationPath,
+    network: NetworkKind,
+    seed_byte: u8,
+) -> Value {
+    let xpub = synthetic_xpub(network, seed_byte, &path);
+    let mut card = KeyCard::new(
+        vec![tie],
+        Some(Fingerprint::from(origin_fingerprint)),
+        path,
+        xpub,
+    );
+    card.short_path = true;
+    let bytecode = encode_bytecode(&card).expect("short-path row: encode_bytecode");
+    let derived = derive_chunk_set_id(&bytecode);
+    csid_row(name, description, &card, derived, derived)
+}
+
 /// At least one row whose derived id is `< 0x10000` (r4 L1-I2), so
 /// `{:05x}`'s leading-zero rendering is exercised — none of the named seed
 /// cards (`1b1ba`/`ef12f`/`12345`) has a leading zero digit.
@@ -1462,6 +1893,8 @@ fn csid_ext_document() -> Value {
     rows.extend(legacy_twin_rows());
     rows.extend(seed_card_rows());
     rows.extend(standard_path_rows());
+    rows.extend(one_byte_short_path_rows());
+    rows.extend(account_short_path_rows());
     rows.push(leading_zero_row());
     json!({
         "family_token": mk_codec::GENERATOR_FAMILY,

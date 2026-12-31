@@ -16,7 +16,7 @@ use std::collections::BTreeSet;
 use bitcoin::bip32::{ChildNumber, Fingerprint};
 
 use crate::bytecode::header::BytecodeHeader;
-use crate::bytecode::path::{encode_path, validate_path};
+use crate::bytecode::path::{encode_path, encode_short_path, validate_path};
 use crate::bytecode::xpub_compact::{XpubCompact, encode_xpub_compact};
 use crate::consts::{WALLET_TIE_BYTES, WIRE_VERSION};
 use crate::error::{Error, Result};
@@ -26,8 +26,7 @@ use crate::key_card::KeyCard;
 ///
 /// Refuses a card that fails `KeyCard::validate`.
 pub fn encode_bytecode(card: &KeyCard) -> Result<Vec<u8>> {
-    check_structure(card)?;
-    check_key_rules(card)?;
+    validate_card(card)?;
     serialize(card)
 }
 
@@ -38,19 +37,12 @@ pub(crate) fn validate_card(card: &KeyCard) -> Result<()> {
     check_key_rules(card)
 }
 
-/// Canonical payload of a card, valid or legacy: the structural checks and the
-/// serialization, without the key-origin rules (`KeyCard::canonical_payload_bytes`).
-pub(crate) fn encode_canonical_payload(card: &KeyCard) -> Result<Vec<u8>> {
-    check_structure(card)?;
-    serialize(card)
-}
-
 /// The ties in ascending order, each once: what the card carries.
 fn ties_as_written(card: &KeyCard) -> BTreeSet<[u8; WALLET_TIE_BYTES]> {
     card.wallet_ties.iter().copied().collect()
 }
 
-/// The count of ties, then S2, R1, S4, in that order.
+/// The count of ties, then S2, R1, S4, then the short form, in that order.
 fn check_structure(card: &KeyCard) -> Result<()> {
     let ties = ties_as_written(card).len();
     if ties > u8::MAX as usize {
@@ -77,11 +69,15 @@ fn check_structure(card: &KeyCard) -> Result<()> {
             path_child,
         });
     }
+    if card.short_path && encode_short_path(&card.origin_path).is_none() {
+        return Err(Error::NoShortPath);
+    }
     Ok(())
 }
 
-/// R2, R3 on a depth-0 card; R4 on a depth-1 card.
-fn check_key_rules(card: &KeyCard) -> Result<()> {
+/// R2, R3 on a depth-0 card; R4 on a depth-1 card. The decoder makes the same
+/// checks (SPEC §4 rule 15).
+pub(crate) fn check_key_rules(card: &KeyCard) -> Result<()> {
     let xpub = &card.xpub;
     if xpub.depth == 0 {
         // R2: unconditional; an all-zero chain code does not exempt a key.
@@ -136,7 +132,11 @@ fn serialize(card: &KeyCard) -> Result<Vec<u8>> {
     if let Some(fp) = &card.origin_fingerprint {
         out.extend_from_slice(fp.as_bytes());
     }
-    out.extend_from_slice(&encode_path(&card.origin_path)?);
+    if card.short_path {
+        out.extend_from_slice(&encode_short_path(&card.origin_path).ok_or(Error::NoShortPath)?);
+    } else {
+        out.extend_from_slice(&encode_path(&card.origin_path)?);
+    }
     let compact = XpubCompact::from_xpub(&card.xpub);
     encode_xpub_compact(&compact, &mut out);
     Ok(out)
@@ -157,6 +157,7 @@ mod tests {
             origin_fingerprint: Some(Fingerprint::from([0xD3, 0x4D, 0xB3, 0x3F])),
             xpub: synthetic_xpub(&path),
             origin_path: path,
+            short_path: false,
         }
     }
 
@@ -268,6 +269,7 @@ mod tests {
             origin_fingerprint: None,
             xpub: synthetic_xpub(&path), // depth 0, child Normal{0}
             origin_path: path,
+            short_path: false,
         };
         assert!(
             encode_bytecode(&card).is_ok(),
@@ -285,6 +287,7 @@ mod tests {
             origin_fingerprint: None,
             xpub: synthetic_xpub(&path), // depth 0, child Normal{0}
             origin_path: path,
+            short_path: false,
         };
         card.xpub.child_number = ChildNumber::Normal { index: 5 };
         assert!(matches!(
@@ -309,6 +312,7 @@ mod tests {
             origin_fingerprint: None,
             xpub: synthetic_xpub(&path),
             origin_path: path.clone(),
+            short_path: false,
         };
         let wire = encode_bytecode(&card).unwrap();
         let decoded = decode_bytecode(&wire).unwrap();
@@ -345,6 +349,7 @@ mod tests {
                 origin_fingerprint: None,
                 xpub: synthetic_xpub(&path), // depth-aligned, so the SPEC §5 guard passes
                 origin_path: path,
+                short_path: false,
             };
             match encode_bytecode(&card) {
                 // Saturating: at or beyond 255 the reported count is a floor.
@@ -372,6 +377,7 @@ mod tests {
             origin_fingerprint: None,
             xpub: synthetic_xpub(&path),
             origin_path: path,
+            short_path: false,
         };
         assert!(
             encode_bytecode(&card).is_ok(),
@@ -387,6 +393,7 @@ mod tests {
             origin_fingerprint: None,
             xpub: synthetic_xpub(&path), // depth 5, child Normal{5} — aligned
             origin_path: path,
+            short_path: false,
         };
         assert!(
             encode_bytecode(&card).is_ok(),

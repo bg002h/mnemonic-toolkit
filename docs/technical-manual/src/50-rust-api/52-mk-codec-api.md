@@ -87,6 +87,7 @@ Error taxonomy (22 variants; full table in §V.2.4). Two public types:
 | Item | Signature | Semantics | Source |
 |---|---|---|---|
 | `KeyCard`\index{KeyCard} | `pub struct KeyCard { pub policy_id_stubs: Vec<[u8; 4]>, pub origin_fingerprint: Option<Fingerprint>, pub origin_path: DerivationPath, pub xpub: Xpub }` (`#[non_exhaustive] #[derive(Debug, Clone, PartialEq, Eq)]`) | one decoded mk card | `key_card.rs::KeyCard` |
+| `KeyCard::short_path`\index{KeyCard::short\_path} | `pub short_path: bool` (the last field of `KeyCard`; `KeyCard::new` sets it `false`) | the origin path is in its short form on the card (§II.2, Cases C and D). `decode` sets it; `encode` writes the short form when it is `true`, and refuses with `NoShortPath` a path that has none | `key_card.rs::KeyCard` |
 | `KeyCard::new`\index{KeyCard::new} | `fn new(policy_id_stubs: Vec<[u8; 4]>, origin_fingerprint: Option<Fingerprint>, origin_path: DerivationPath, xpub: Xpub) -> Self` | construct from owned fields. **Intentionally permissive** — field-level invariants enforced at encode time | `key_card.rs::KeyCard::new` |
 | `encode`\index{encode (mk-codec)} | `fn encode(card: &KeyCard) -> Result<Vec<String>>` | encode a `KeyCard` into one or more mk1-prefixed strings; multi-chunk path draws a fresh 20-bit `chunk_set_id` from the OS CSPRNG. Delegates to `string_layer::encode` | `key_card.rs::encode` |
 | `encode_with_chunk_set_id`\index{encode\_with\_chunk\_set\_id} | `fn encode_with_chunk_set_id(card: &KeyCard, chunk_set_id: u32) -> Result<Vec<String>>` | as `encode` with explicit `chunk_set_id ∈ 0..=0x000F_FFFF`; oversize returns `ChunkedHeaderMalformed`. Delegates to `string_layer::encode_with_chunk_set_id` | `key_card.rs::encode_with_chunk_set_id` |
@@ -110,7 +111,7 @@ assert_eq!(card, round_tripped);
 
 ### V.2.3.4 `bytecode`\index{mk\_codec::bytecode}
 
-Bytecode-layer parent module (`bytecode/mod.rs`). Re-exports (`mod.rs`): `decode_bytecode`, `encode_bytecode`, `BytecodeHeader`, `STANDARD_PATHS`, `decode_path`, `encode_path`, `lookup_indicator`, `lookup_path`, `XpubCompact`, `decode_xpub_compact`, `encode_xpub_compact`, `reconstruct_xpub`. Sub-modules: `decode`, `encode`, `header`, `path`, `xpub_compact` (§V.2.3.5–§V.2.3.9).
+Bytecode-layer parent module (`bytecode/mod.rs`). Re-exports (`mod.rs`): `decode_bytecode`, `encode_bytecode`, `BytecodeHeader`, `STANDARD_PATHS`, `decode_path`, `encode_path`, `lookup_indicator`, `lookup_path`, `ACCOUNT_PATHS`, `is_short_indicator`, `lookup_short_indicator`, `encode_short_path`, `XpubCompact`, `decode_xpub_compact`, `encode_xpub_compact`, `reconstruct_xpub`. Sub-modules: `decode`, `encode`, `header`, `path`, `xpub_compact` (§V.2.3.5–§V.2.3.9).
 
 ### V.2.3.5 `bytecode::encode`\index{mk\_codec::bytecode::encode}
 
@@ -142,7 +143,7 @@ Single-byte bytecode header parser (`bytecode/header.rs`).
 
 ### V.2.3.8 `bytecode::path`\index{mk\_codec::bytecode::path}
 
-Origin-path codec: standard-table dictionary + `0xFE` explicit-path escape hatch (`bytecode/path.rs`).
+Origin-path codec: standard-table dictionary + `0xFE` explicit-path escape hatch + the short form (`bytecode/path.rs`).
 
 | Item | Signature | Semantics | Source |
 |---|---|---|---|
@@ -152,6 +153,10 @@ Origin-path codec: standard-table dictionary + `0xFE` explicit-path escape hatch
 | `lookup_path`\index{lookup\_path} | `fn lookup_path(path: &DerivationPath) -> Option<u8>` | `DerivationPath` → standard-table indicator; `None` triggers fallthrough to explicit-path. Structural comparison | `bytecode/path.rs::lookup_path` |
 | `encode_path`\index{encode\_path} | `fn encode_path(path: &DerivationPath) -> Result<Vec<u8>>` | 1-byte indicator if available, else `0xFE` + count + LEB128 components. Emits `PathTooDeep` (more than 10 components; the reported count saturates at 255) and `InvalidPathComponent` (an index of 2^31 or more), the same checks the card writer makes. Fallible since mk-codec 0.7.0 (it returned `Vec<u8>`); valid paths encode to the same bytes | `bytecode/path.rs::encode_path` |
 | `decode_path`\index{decode\_path} | `fn decode_path(cursor: &mut &[u8]) -> Result<DerivationPath>` | decode a path field at `*cursor` (advances). Emits `InvalidPathIndicator`, `PathTooDeep`, `InvalidPathComponent`, `UnexpectedEnd` | `bytecode/path.rs::decode_path` |
+| `ACCOUNT_PATHS`\index{ACCOUNT\_PATHS} | `pub const ACCOUNT_PATHS: &[(u8, u32, u32, Option<u32>)]` | the 22 indicators that an account number follows, as `(indicator, purpose, coin type, last step)`, all hardened (§II.2, Case D) | `bytecode/path.rs::ACCOUNT_PATHS` |
+| `is_short_indicator`\index{is\_short\_indicator} | `fn is_short_indicator(indicator: u8) -> bool` | whether `indicator` begins a path in the short form, with or without an account number after it | `bytecode/path.rs::is_short_indicator` |
+| `lookup_short_indicator`\index{lookup\_short\_indicator} | `fn lookup_short_indicator(indicator: u8) -> Option<DerivationPath>` | the path that a one-byte indicator of the short form names (§II.2, Case C); `None` for every other byte | `bytecode/path.rs::lookup_short_indicator` |
+| `encode_short_path`\index{encode\_short\_path} | `fn encode_short_path(path: &DerivationPath) -> Option<Vec<u8>>` | the short form of `path`; `None` when it has none, or when the standard table has the path (one byte already) | `bytecode/path.rs::encode_short_path` |
 
 ### V.2.3.9 `bytecode::xpub_compact`\index{mk\_codec::bytecode::xpub\_compact}
 
@@ -292,7 +297,7 @@ assert_eq!(bytes, restored);
 | `MixedCase`\index{Error::MixedCase} | `mixed case in input string` | `string_layer::bch::decode_string` | `bch.rs::decode_string` |
 | `InvalidSymbol { position }`\index{Error::InvalidSymbol} | invalid five-bit symbol at data-part offset {position} | string_layer::bch::encode_5bit_to_string | bch.rs::encode_5bit_to_string |
 | `InvalidStringLength(usize)`\index{Error::InvalidStringLength} | `invalid data-part length: {0}` | `bch::encode_5bit_to_string`, `bch::decode_string` | `bch.rs::encode_5bit_to_string, bch.rs::decode_string` |
-| `InvalidChar { ch, position }`\index{Error::InvalidChar} | `invalid character {ch} at position {position}` | `bch::decode_string` | `bch.rs::decode_string` |
+| `InvalidChar { ch, position }`\index{Error::InvalidChar} | `invalid character {ch} at position {position}, counted from 1 after mk1` | `bch::decode_string` | `bch.rs::decode_string` |
 | `BchUncorrectable(String)`\index{Error::BchUncorrectable} | `BCH uncorrectable: {0}` | `bch::bch_correct_regular`, `bch::bch_correct_long` | `bch.rs::bch_correct_regular, bch.rs::bch_correct_long` |
 | `UnsupportedCardType(u8)`\index{Error::UnsupportedCardType} | `unsupported card type: 0x{0:02x}` | `header::StringLayerHeader::from_5bit_symbols` | `string_layer/header.rs::StringLayerHeader::from_5bit_symbols` |
 | `MalformedPayloadPadding`\index{Error::MalformedPayloadPadding} | `malformed payload padding (5-bit symbols don't byte-align)` | `string_layer::pipeline::decode` | `pipeline.rs::decode` |
@@ -309,6 +314,7 @@ assert_eq!(bytes, restored);
 | `ReservedBitsSet`\index{Error::ReservedBitsSet} | `mk1: reserved bits are not 0` | `bytecode::header::BytecodeHeader::parse` | `bytecode/header.rs::BytecodeHeader::parse` |
 | `InvalidPolicyIdStubCount`\index{Error::InvalidPolicyIdStubCount} | `policy_id_stub_count must be >= 1` | `bytecode::encode::encode_bytecode`, `bytecode::decode::decode_bytecode` | `bytecode/encode.rs::encode_bytecode`; `bytecode/decode.rs::decode_bytecode` |
 | `InvalidPathIndicator(u8)`\index{Error::InvalidPathIndicator} | `invalid path indicator byte: 0x{0:02x}` | `bytecode::path::decode_path` | `bytecode/path.rs::decode_path` |
+| `NoShortPath`\index{Error::NoShortPath} | `mk1: this origin path has no short form` | `bytecode::encode::encode_bytecode` | `bytecode/encode.rs::encode_bytecode` |
 | `PathTooDeep(u8)`\index{Error::PathTooDeep} | `path too deep: {0} components (max 10)` | v0.8.0 also: `encode_path` via `validate_path`. In both versions: `bytecode::path::decode_path` → `decode_explicit_path` | `bytecode/path.rs::decode_explicit_path` |
 | `InvalidPathComponent(String)`\index{Error::InvalidPathComponent} | `invalid path component: {0}` | v0.8.0 also: `encode_path` via `validate_path`. In both versions: `bytecode::path::decode_path` | `bytecode/path.rs::decode_explicit_path, ::leb128_decode_u32` |
 | `InvalidXpubVersion(u32)`\index{Error::InvalidXpubVersion} | `invalid xpub version: 0x{0:08x}` | `bytecode::xpub_compact::version_to_network` | `bytecode/xpub_compact.rs::version_to_network` |

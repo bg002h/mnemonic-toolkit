@@ -31,17 +31,18 @@ fn multi_chunk_card() -> KeyCard {
     )
 }
 
-/// Grade Q2: minimal LEB128 is an encoder rule, not a decoder refusal. A
-/// non-minimal component (`[0x80, 0x00]`, i.e. 0 with a trailing zero group)
-/// decodes to the same u32 as the minimal form, and re-encoding gives the
-/// minimal bytes `[fe, 01, 00]`.
+/// Minimal LEB128 binds the decoder too (replaces grade Q2, which was made
+/// before the set id was derived from the bytes): `[0x80, 0x00]`, i.e. 0 with
+/// a trailing zero group, is refused; `[fe, 01, 00]` is the one form of `m/0`.
 #[test]
-fn bughunt_mk_02_leb128_non_minimal_decodes_to_same_value() {
+fn bughunt_mk_02_leb128_non_minimal_refused() {
     let bytes = [0xFEu8, 0x01, 0x80, 0x00];
     let mut cur = &bytes[..];
-    let p = decode_path(&mut cur).expect("non-minimal component decodes");
-    assert!(cur.is_empty(), "all 4 bytes consumed, left {cur:02x?}");
-    assert_eq!(p, DerivationPath::from_str("m/0").unwrap());
+    assert!(matches!(
+        decode_path(&mut cur),
+        Err(mk_codec::Error::InvalidPathComponent(_))
+    ));
+    let p = DerivationPath::from_str("m/0").unwrap();
     assert_eq!(encode_path(&p).unwrap(), vec![0xFE, 0x01, 0x00]);
 }
 
@@ -128,7 +129,10 @@ fn bughunt_mk_05_non_ascii_error_variant_and_position() {
                 );
                 assert_eq!(
                     e.unwrap().to_string(),
-                    format!("invalid character {p} at position {i}")
+                    format!(
+                        "invalid character {p} at position {}, counted from 1 after mk1",
+                        i + 1
+                    )
                 );
             }
         }

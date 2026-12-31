@@ -193,7 +193,8 @@ pub fn split_into_chunks(
 ///    and share `chunk_set_id` and `total_chunks`
 ///    ([`Error::ChunkSetIdMismatch`], [`Error::ChunkedHeaderMalformed`]).
 /// 3. `chunk_index` values cover `0..total_chunks` exactly once
-///    ([`Error::ChunkedHeaderMalformed`] on gaps, duplicates, or out-of-range).
+///    ([`Error::ChunkedHeaderMalformed`] on gaps, duplicates, or out-of-range),
+///    and no fragment is empty ([`Error::ChunkedHeaderMalformed`]).
 /// 4. The reassembled stream's trailing 4-byte cross-chunk hash matches
 ///    `SHA-256(reassembled_bytecode)[0..4]` ([`Error::CrossChunkHashMismatch`]).
 ///
@@ -253,6 +254,13 @@ pub fn reassemble_from_chunks(chunks: Vec<ChunkFragment>) -> Result<Vec<u8>> {
                 if idx >= total_usize {
                     return Err(Error::ChunkedHeaderMalformed(format!(
                         "chunk_index {idx} >= total_chunks {total}"
+                    )));
+                }
+                // Any division into strings is read, but each string carries a
+                // part of the content: an empty one would make one card many.
+                if chunk.fragment.is_empty() {
+                    return Err(Error::ChunkedHeaderMalformed(format!(
+                        "the string with chunk_index {idx} carries no content"
                     )));
                 }
                 if slots[idx].is_some() {

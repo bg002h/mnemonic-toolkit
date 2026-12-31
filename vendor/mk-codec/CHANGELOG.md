@@ -12,6 +12,22 @@ there is no entry. See `git tag --list` and `git log --oneline mk-codec-v0.4.2`.
 
 ## [Unreleased]
 
+### Changed (wire format)
+
+- A path of BIP 44, 48, 49, 84, 86, 87 or Refugium at any account number can be written in a short form: one byte for taproot multisig at account 0, the 32 Refugium seats of round 0 and the bg002h templates at account 0, else an indicator and the account number. Every card made before reads as before. Older releases refuse a card in the short form (`InvalidPathIndicator`).
+- **A path of the standard table has one form.** A path of the standard table that is written out, and a component that is not in its shortest LEB128, are refused (`Error::InvalidPathComponent`). Every card this crate writes reads as before.
+- **A card that breaks a key rule at depth 0 or 1 is refused by `decode`** with the error that `encode` gives (`Error::MasterParentFingerprintNonzero`, `Error::MasterFingerprintMismatch`, `Error::OriginParentFingerprintMismatch`). No encoder of version 1 writes one.
+- **A string of a chunked card that carries no content is refused** (`Error::ChunkedHeaderMalformed`). Any other division of a card into strings is read.
+
+### Changed (public API)
+
+- New `Error::name()`: the name of the variant, for a machine-readable output.
+- `Error::InvalidChar` counts the position from 1 after `mk1` and shows a control character as its code. `Error::XpubOriginPathMismatch` says the depth and the last step of the key and of the path in words.
+- `KeyCard::canonical_payload_bytes` applies every rule of `encode`.
+- New `KeyCard::short_path`: `decode` sets it, `encode` writes the short form when it is true and gives the new `Error::NoShortPath` for a path that has none. `KeyCard::new` leaves it `false`.
+- New in `bytecode`: `encode_short_path`, `is_short_indicator`, `lookup_short_indicator` and the table `ACCOUNT_PATHS`. `STANDARD_PATHS` keeps its 14 rows.
+- `GENERATOR_FAMILY` and the token of both corpora are `mk-codec 0.10`; 0.6 to 0.8 name corpora or releases of version 0. Every vector has `expected_error_name` (null in a good one); new N27 to N33 (a table path written out, a needless LEB128 byte, a string without content, the three key rules, a needless zero symbol). New V22 to V27 (cards in the short form, and in V26 the key of V22 with its path written out) and N34 to N39 (what a reader refuses in it).
+
 ## [0.9.0] — 2026-12-26
 
 **Breaking: `mk1` is at version 1. Cards of version 0 are refused by number and must be made again.**

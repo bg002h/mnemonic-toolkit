@@ -188,6 +188,7 @@ mod tests {
             origin_fingerprint: Some(Fingerprint::from([0xAA, 0xBB, 0xCC, 0xDD])),
             origin_path: path.clone(),
             xpub: synthetic_xpub(&path),
+            short_path: false,
         }
     }
 
@@ -200,6 +201,7 @@ mod tests {
             origin_fingerprint: Some(Fingerprint::from([0x01, 0x02, 0x03, 0x04])),
             origin_path: path.clone(),
             xpub: synthetic_xpub(&path),
+            short_path: false,
         }
     }
 
@@ -366,7 +368,7 @@ mod tests {
 
     /// Build a synthetic `SingleString`-shaped mk1 string from arbitrary
     /// bytecode bytes. v0.1 encoders never emit `SingleString` (smallest
-    /// valid bytecode = 80 bytes > 56-byte single-string capacity per
+    /// valid bytecode = 75 bytes > 56-byte single-string capacity per
     /// SPEC §2.4), so this helper exists purely for tests that need a
     /// `SingleString`-headered string to exercise the header-types-
     /// disagree rejection paths.

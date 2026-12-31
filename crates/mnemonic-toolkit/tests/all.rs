@@ -264,6 +264,7 @@ mod cli_seedqr_json_out_mode;
 mod cli_seedqr_json_out_replace;
 mod cli_self_check;
 mod cli_settings_before_input;
+mod cli_short_path_cards;
 mod cli_shwpkh_canonical_flip;
 mod cli_silent_payment;
 #[cfg(feature = "slip39-test-rng")]

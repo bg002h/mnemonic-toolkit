@@ -54,9 +54,11 @@ pub const CROSS_CHUNK_HASH_BYTES: usize = 4;
 /// bumps missed their token rolls; this token was corrected to
 /// `"mk-codec 0.4"` in the same regeneration that added the depth-0
 /// vector — that vector decodes only under mk-codec v0.4.0+, so the
-/// corpus must not carry an older family token.) Rolled to
-/// `mk-codec 0.6` with the regeneration that made V19 a valid BIP 32 master.
-pub const GENERATOR_FAMILY: &str = "mk-codec 0.6";
+/// corpus must not carry an older family token.) `mk-codec 0.6` stands on the
+/// corpora of the crates 0.6.0 to 0.9.0, which are different files. This one is
+/// `mk-codec 0.10`, the first number that no such crate has: it holds the
+/// refusals of N27 to N33, and the crate that ships it is 0.10.0.
+pub const GENERATOR_FAMILY: &str = "mk-codec 0.10";
 
 /// Compact-73 xpub byte size (closure Q-7).
 pub const XPUB_COMPACT_BYTES: usize = 73;

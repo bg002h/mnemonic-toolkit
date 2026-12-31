@@ -1,5 +1,6 @@
-//! Origin-path codec — standard-table dictionary + `0xFE` explicit-path
-//! escape hatch.
+//! Origin-path codec — a 1-byte indicator of the standard table, a 1-byte
+//! short path, an indicator with an account number, or `0xFE` and the
+//! written-out path.
 //!
 //! Per `design/SPEC_mk_v0_1.md` §3.5 (closure Q-3: cap = 10).
 //!
@@ -54,9 +55,113 @@ pub const STANDARD_PATHS: &[(u8, &str)] = &[
     (0x17, "m/87'/1'/0'"),
 ];
 
+/// The short form of a path (SPEC §3.5, Case C): one byte for a path that is a
+/// default, as `(purpose, coin type, account, last step)`, all hardened.
+/// `0x40 + seat` and `0x60 + seat` are the 32 Refugium seats of key round 0.
+fn one_byte_steps(indicator: u8) -> Option<(u32, u32, u32, Option<u32>)> {
+    Some(match indicator {
+        0x08 => (48, 0, 0, Some(3)),
+        0x0A => (270028, 0, 0, Some(0)),
+        0x0B => (270028, 0, 0, Some(1)),
+        0x18 => (48, 1, 0, Some(3)),
+        0x1A => (270028, 1, 0, Some(0)),
+        0x1B => (270028, 1, 0, Some(1)),
+        0x40..=0x5F => (270028, 0, u32::from(indicator - 0x40), None),
+        0x60..=0x7F => (270028, 1, u32::from(indicator - 0x60), None),
+        _ => return None,
+    })
+}
+
+/// The short form of any other account (SPEC §3.5, Case D):
+/// `(indicator, purpose, coin type, last step)`, all hardened, for
+/// `m/purpose'/coin'/A'` or `m/purpose'/coin'/A'/last'`. The account number `A`
+/// follows the indicator as LEB128 without the hardening bit.
+pub const ACCOUNT_PATHS: &[(u8, u32, u32, Option<u32>)] = &[
+    (0x21, 44, 0, None),
+    (0x22, 49, 0, None),
+    (0x23, 84, 0, None),
+    (0x24, 86, 0, None),
+    (0x25, 48, 0, Some(2)),
+    (0x26, 48, 0, Some(1)),
+    (0x27, 87, 0, None),
+    (0x28, 48, 0, Some(3)),
+    (0x29, 270028, 0, None),
+    (0x2A, 270028, 0, Some(0)),
+    (0x2B, 270028, 0, Some(1)),
+    (0x31, 44, 1, None),
+    (0x32, 49, 1, None),
+    (0x33, 84, 1, None),
+    (0x34, 86, 1, None),
+    (0x35, 48, 1, Some(2)),
+    (0x36, 48, 1, Some(1)),
+    (0x37, 87, 1, None),
+    (0x38, 48, 1, Some(3)),
+    (0x39, 270028, 1, None),
+    (0x3A, 270028, 1, Some(0)),
+    (0x3B, 270028, 1, Some(1)),
+];
+
+/// Whether `indicator` begins a path in the short form, with or without an
+/// account number after it.
+pub fn is_short_indicator(indicator: u8) -> bool {
+    one_byte_steps(indicator).is_some() || ACCOUNT_PATHS.iter().any(|row| row.0 == indicator)
+}
+
+/// The path of these steps, all hardened.
+fn hardened_path(purpose: u32, coin: u32, account: u32, last: Option<u32>) -> DerivationPath {
+    let steps: Vec<ChildNumber> = [Some(purpose), Some(coin), Some(account), last]
+        .into_iter()
+        .flatten()
+        .map(|index| ChildNumber::Hardened { index })
+        .collect();
+    DerivationPath::from(steps)
+}
+
+/// The path that a one-byte indicator of the short form names.
+pub fn lookup_short_indicator(indicator: u8) -> Option<DerivationPath> {
+    let (purpose, coin, account, last) = one_byte_steps(indicator)?;
+    Some(hardened_path(purpose, coin, account, last))
+}
+
+/// The one-byte indicator of the short form for `path`.
+fn lookup_short_path(path: &DerivationPath) -> Option<u8> {
+    (0..=u8::MAX).find(|b| lookup_short_indicator(*b).as_ref() == Some(path))
+}
+
+/// The short form of `path`. `None` when it has none, or when the standard
+/// table has the path (one byte already).
+pub fn encode_short_path(path: &DerivationPath) -> Option<Vec<u8>> {
+    if lookup_path(path).is_some() {
+        return None;
+    }
+    if let Some(indicator) = lookup_short_path(path) {
+        return Some(vec![indicator]);
+    }
+    let mut steps = Vec::new();
+    for step in path {
+        match step {
+            ChildNumber::Hardened { index } if *index < 1 << 31 => steps.push(*index),
+            _ => return None,
+        }
+    }
+    let (purpose, coin, account, last) = match steps[..] {
+        [purpose, coin, account] => (purpose, coin, account, None),
+        [purpose, coin, account, last] => (purpose, coin, account, Some(last)),
+        _ => return None,
+    };
+    let row = ACCOUNT_PATHS
+        .iter()
+        .find(|row| (row.1, row.2, row.3) == (purpose, coin, last))?;
+    let mut out = vec![row.0];
+    leb128_encode(account, &mut out);
+    Some(out)
+}
+
 /// Look up a standard-table indicator → `DerivationPath`. Returns
 /// `None` for indicators outside the dictionary (reserved values
-/// `0x00`, `0x08`..=`0x10`, `0x18`..=`0xFD`, `0xFF`).
+/// `0x00`, `0x09`, `0x0C`..=`0x10`, `0x19`, `0x1C`..=`0x20`,
+/// `0x2C`..=`0x30`, `0x3C`..=`0x3F`, `0x80`..=`0xFD`, `0xFF`). The bytes of
+/// the short form give `None` here too.
 pub fn lookup_indicator(indicator: u8) -> Option<DerivationPath> {
     STANDARD_PATHS
         .iter()
@@ -132,6 +237,24 @@ pub fn decode_path(cursor: &mut &[u8]) -> Result<DerivationPath> {
     if let Some(path) = lookup_indicator(indicator) {
         return Ok(path);
     }
+    if let Some(path) = lookup_short_indicator(indicator) {
+        return Ok(path);
+    }
+    if let Some(&(_, purpose, coin, last)) = ACCOUNT_PATHS.iter().find(|row| row.0 == indicator) {
+        let account = leb128_decode_u32(cursor)?;
+        if account >= 1 << 31 {
+            return Err(Error::InvalidPathComponent(format!(
+                "account number {account} is out of the BIP 32 range 0..2^31"
+            )));
+        }
+        let path = hardened_path(purpose, coin, account, last);
+        if let Some(indicator) = lookup_path(&path).or_else(|| lookup_short_path(&path)) {
+            return Err(Error::InvalidPathComponent(format!(
+                "the path is written with an account number, but the table has it as 0x{indicator:02x}"
+            )));
+        }
+        return Ok(path);
+    }
     Err(Error::InvalidPathIndicator(indicator))
 }
 
@@ -154,7 +277,15 @@ fn decode_explicit_path(cursor: &mut &[u8]) -> Result<DerivationPath> {
         };
         components.push(cn);
     }
-    Ok(DerivationPath::from(components))
+    let path = DerivationPath::from(components);
+    // One path, one form on the wire: a path the table names is written by its
+    // indicator only.
+    if let Some(indicator) = lookup_path(&path) {
+        return Err(Error::InvalidPathComponent(format!(
+            "the path is written out, but the table has it as 0x{indicator:02x}"
+        )));
+    }
+    Ok(path)
 }
 
 fn leb128_encode(mut value: u32, out: &mut Vec<u8>) {
@@ -178,6 +309,12 @@ fn leb128_decode_u32(cursor: &mut &[u8]) -> Result<u32> {
         let byte = read_u8(cursor)?;
         result |= ((byte & 0x7F) as u64) << shift;
         if byte & 0x80 == 0 {
+            // One number, one form on the wire: a last byte of zero adds nothing.
+            if byte == 0 && shift > 0 {
+                return Err(Error::InvalidPathComponent(
+                    "LEB128 number with a needless zero byte".to_string(),
+                ));
+            }
             break;
         }
         shift += 7;
