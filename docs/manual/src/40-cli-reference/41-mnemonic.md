@@ -776,8 +776,8 @@ depth 1: `... or give the key's parent's: <fingerprint>`). `import-wallet` refus
 the same way but names only the second branch,
 `... Give the key's own: <fingerprint>` (depth 1:
 `... Give the key's parent's: <fingerprint>`), since it has no
-`--privacy-preserving`. Every command that only reads a card, such as
-`verify-bundle`, prints the bare `error: mk1 invalid card: <reason>`. An existing card that
+`--privacy-preserving`. Every command that only reads a card, such as `inspect`, prints the bare `error: mk1 invalid card: <reason>`;
+`verify-bundle` gives the same reason in its row `mk1_decode`. An existing card that
 breaks such a rule is refused too, by every command that reads it.
 
 A key below the master whose origin begins with the key's own fingerprint

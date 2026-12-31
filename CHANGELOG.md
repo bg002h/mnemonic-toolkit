@@ -99,8 +99,9 @@ Releases under the `tech-manual-vX.Y.Z` tag namespace are documented inline belo
 - `mnemonic` reads key cards (`mk1`) whose path is in the short form. Earlier releases refuse such a card.
 - Refused now: an `mk1` card with a path of the 14 standard ones written out, a number written in more bytes than it
   needs, a string without content, or a key that breaks a BIP 32 rule. `mk` and `mnemonic` never made one of version 1.
-- **A key card that breaks a BIP 32 key rule is refused by every command that reads it** (exit 2, nothing printed).
-  `repair` and `word-card` printed it before, with a warning. `mk` and `mnemonic` never made such a card.
+- **A key card that breaks a BIP 32 key rule is refused by every command that reads it** (exit 2).
+  `repair` and `word-card` printed it before, with a warning; now they print nothing on stdout. `mk` and `mnemonic`
+  never made such a card of version 1.
 
 ## mnemonic-toolkit [0.117.0] — 2026-12-30
 
