@@ -148,7 +148,8 @@ pub struct VerifyBundleArgs {
     /// #28 phase 2 — a known receive (or change) ADDRESS of the wallet; triggers
     /// ADDRESS-SEARCH for a multisig template completion (mirrors
     /// `restore --search-address`). Recommended over `--expect-wallet-id`
-    /// (full-scriptPubKey match — collision-free).
+    /// (full-scriptPubKey match). A `multi` and a `sortedmulti` wallet of the
+    /// same keys can share an address.
     // SPEC §3.7 — MUTUALLY EXCLUSIVE with `--expect-wallet-id`, on BOTH surfaces.
     //
     // Before this, supplying both was accepted and the address was SILENTLY
@@ -2123,7 +2124,33 @@ fn verify_multisig_template<W: Write, E: Write>(
         }
     }
 
-    let seed_cards = args.ms1.iter().filter(|s| !s.is_empty()).count();
+    // A `multi` and a `sortedmulti` wallet of these keys can share the address
+    // given, and no card says which: `restore` says so too.
+    let by_address = matches!(
+        outcome.mode,
+        crate::cmd::restore::CompletionMode::AddressSearch
+    );
+    if by_address && !any_fail && !a_card_names_it {
+        let apart = crate::cmd::restore::address_apart_from_twin(&descriptor, &ctx)?;
+        if let Some((index, address)) = apart {
+            let line = crate::wallet_tie::ACCEPTED_BY_ADDRESS;
+            let note = crate::cmd::restore::apart_note(index, &address);
+            writeln!(stderr, "warning: {line}\n{note}").map_err(ToolkitError::Io)?;
+        }
+    }
+    // One card given twice is one card; codex32 allows either case.
+    let seed_cards = args
+        .ms1
+        .iter()
+        .filter(|s| !s.is_empty())
+        .map(|s| zeroize::Zeroizing::new(s.to_ascii_lowercase()))
+        .fold(Vec::new(), |mut seen, card| {
+            if !seen.contains(&card) {
+                seen.push(card);
+            }
+            seen
+        })
+        .len();
     if seed_cards == 0 {
         writeln!(stderr, "{NO_SEED_CARD_CHECKED}").map_err(ToolkitError::Io)?;
     } else if seed_cards < usize::from(d.n) {

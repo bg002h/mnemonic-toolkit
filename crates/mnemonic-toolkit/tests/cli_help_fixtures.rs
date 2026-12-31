@@ -65,6 +65,29 @@ fn verify_bundle_help_shows_required_flags() {
         .stdout(predicate::str::contains("--scheme"));
 }
 
+/// A `multi` and a `sortedmulti` wallet of the same keys can share an address,
+/// so the help does not call the address search collision-free.
+#[test]
+fn search_address_help_says_two_wallets_can_share_an_address() {
+    for command in ["restore", "verify-bundle"] {
+        let out = Command::cargo_bin("mnemonic")
+            .unwrap()
+            .args([command, "--help"])
+            .output()
+            .unwrap();
+        let help = String::from_utf8(out.stdout).unwrap();
+        // Clap wraps the lines at the width of the screen.
+        let help = help.split_whitespace().collect::<Vec<_>>().join(" ");
+        assert!(
+            help.contains(
+                "A `multi` and a `sortedmulti` wallet of the same keys can share an address"
+            ),
+            "{command}: {help}"
+        );
+        assert!(!help.contains("collision-free"), "{command}");
+    }
+}
+
 /// The constellation exit-code legend (spec R11), word for word. Tools such
 /// as mnemonic-gui read the end of a binary's root `--help` to tell the new
 /// exit-code scheme from the old one, so the legend must be the LAST text of

@@ -293,6 +293,12 @@ impl Verdict {
     }
 }
 
+/// An address alone does not fix a wallet: `multi` and `sortedmulti` of the same
+/// keys can share it.
+pub(crate) const ACCEPTED_BY_ADDRESS: &str = "Accepted, because this wallet has the address given \
+     with --search-address. Another wallet of these keys can share that address: compare a second \
+     one with one you know before you trust it.";
+
 /// V1 to V3 on the wallet `d`, which holds every key, and the cards whose keys
 /// are in it: the lines for stderr, or V2's refusal (exit 1).
 pub(crate) fn verdict(
@@ -329,11 +335,7 @@ pub(crate) fn verdict(
             facts(&cards)
         );
         let accepted = match asked.reference {
-            Some(Reference::Address) => {
-                "Accepted, because this wallet has the address given with --search-address. \
-                 Another wallet of these keys can share that address: compare a second one with \
-                 one you know before you trust it."
-            }
+            Some(Reference::Address) => ACCEPTED_BY_ADDRESS,
             Some(Reference::WalletId) => {
                 "Accepted, because this wallet has the id given with --expect-wallet-id."
             }

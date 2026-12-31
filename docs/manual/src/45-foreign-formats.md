@@ -110,7 +110,8 @@ Line 3 is BIP-129's path restriction. The cards watch the chains that the
 descriptor writes (`/**` is `/0/*` and `/1/*`), so a line that limits the
 wallet to other paths, such as `/2/*,/3/*`, is refused (exit 2). Ask the
 coordinator for a record without that limit, or for a descriptor that writes
-the paths out.
+the paths out. In the 6-line shape, below, line 4 is held to the same rule when
+it begins with `/`; an origin path such as `m/48'/0'/0'/2'` there is no limit.
 
 **6-line shape** (legacy toolkit consolidation; deprecated):
 
@@ -1125,7 +1126,11 @@ passphrase. It shows `(left out)` in their place, and a notice on stderr says
 so when a diff is shown. A name, a label or another text of the file that reads
 as a private key or a seed is not shown either: a seed phrase, an Electrum seed from
 before version 2.0 in words or as 32 hex digits, and with it any other 32 hex digits
-that stand alone, such as an MD5 or a UUID. If you kept or sent the
+that stand alone, such as an MD5 or a UUID. A secret is also known when colons,
+dots, slashes or other marks part its hex digits or an `ms1` card, or a word is
+glued to the digits, when
+it has a line break or a written `\n` in it, and when a phrase is in another
+Unicode form or in Chinese without spaces. If you kept or sent the
 output of `import-wallet --json` of an earlier release for a wallet file that
 holds a seed or a private key, look for it there; anyone who saw it can spend.
 

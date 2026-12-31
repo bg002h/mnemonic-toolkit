@@ -1175,3 +1175,60 @@ fn repair_says_that_the_strings_are_from_two_key_cards() {
         "{stderr}"
     );
 }
+
+/// One seed card given more than once is one card that was checked, however it
+/// is written.
+#[test]
+fn verify_bundle_template_counts_each_seed_card_once() {
+    const C: &str = "@2.phrase=legal winner thank year wave sausage worth useful legal winner \
+                     thank yellow";
+    let bundled = ["bundle", "--network", "signet", "--json"];
+    let as_template = ["--slot", C, "--md1-form", "template"];
+    let (stdout, _) = ok(&[&bundled[..], &MULTI[..], &as_template[..]].concat());
+    let three: Value = serde_json::from_str(&stdout).unwrap();
+    let cards = [
+        each("--md1", &strings(&three["md1"])),
+        each("--cosigner", &at(1, &three["mk1"][1])),
+        each("--cosigner", &at(2, &three["mk1"][2])),
+        each(
+            "--mk1",
+            &(0..3)
+                .flat_map(|i| strings(&three["mk1"][i]))
+                .collect::<Vec<_>>(),
+        ),
+    ];
+    let ms1 = strings(&three["ms1"]);
+    assert_eq!(ms1.len(), 3);
+    let head = ["verify-bundle", "--network", "signet"];
+    let verify = |given: &[String]| {
+        let given = each("--ms1", given);
+        let mut tail = vec!["--from", "phrase=@env:SEED_A"];
+        tail.extend(given.iter().map(String::as_str));
+        ok(&with(&head, &cards, &tail)).1
+    };
+    let note = |n: u8| {
+        format!(
+            "note: {n} seed card(s) checked, for 3 keys. A seed card that you did not give is \
+             not checked."
+        )
+    };
+    let fives: Vec<String> = ms1[0]
+        .chars()
+        .collect::<Vec<_>>()
+        .chunks(5)
+        .map(|c| c.iter().collect())
+        .collect();
+    let (spaced, hyphened) = (fives.join(" "), fives.join("-"));
+    for (given, n) in [
+        (vec![ms1[0].clone()], 1),
+        (vec![ms1[0].clone(), ms1[0].clone(), ms1[0].clone()], 1),
+        (vec![ms1[0].clone(), ms1[0].to_uppercase()], 1),
+        (vec![ms1[0].clone(), spaced, hyphened], 1),
+        (vec![ms1[1].clone(), ms1[0].clone(), ms1[1].clone()], 2),
+    ] {
+        let stderr = verify(&given);
+        assert!(stderr.lines().any(|l| l == note(n)), "{given:?}: {stderr}");
+    }
+    let stderr = verify(&ms1);
+    assert!(!stderr.contains("seed card(s) checked"), "{stderr}");
+}

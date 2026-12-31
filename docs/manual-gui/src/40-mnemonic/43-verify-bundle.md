@@ -353,8 +353,9 @@ for other wallets. An unused search address is refused (exit 64).
 (#28 phase 2) A known receive (or change) ADDRESS of the wallet;
 triggers **address-search** for a multisig-template completion (mirrors
 [`restore --search-address`](#mnemonic-restore-search-address)).
-Recommended over `--expect-wallet-id` (full-scriptPubKey match —
-collision-free). On a route that runs no address search (a keyed or
+Recommended over `--expect-wallet-id` (full-scriptPubKey match).
+A `multi` and a `sortedmulti` wallet of the same keys can share an address.
+On a route that runs no address search (a keyed or
 single-sig template bundle) it is refused (exit 64). The GUI renders this as a
 Text widget.
 

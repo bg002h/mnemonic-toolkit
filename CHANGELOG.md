@@ -8,6 +8,16 @@ Releases under the `tech-manual-vX.Y.Z` tag namespace are documented inline belo
 
 ## [Unreleased]
 
+- **`import-wallet` hides more seeds and keys in names, labels and error messages:** a phrase in another Unicode form
+  or in Chinese without spaces; old Electrum hex parted by colons, dots, slashes or other marks, or glued to a word; an
+  `ms1` card parted by any marks; a seed or card with a line break in it, such as a Coldcard `account` in the error that refused it.
+- **`verify-bundle` counts a seed card once in `seed card(s) checked`**, however often it is given. One card given for
+  every key printed no note.
+- **Fix (funds): `restore` and `verify-bundle` with `--search-address` ask for a second address** when no key card names
+  the wallet and a `multi` and a `sortedmulti` wallet of the same keys both have the address given. They print the
+  warning and the first receive address that the two do not share.
+- **Fix (funds): `import-wallet` holds line 4 of a 6-line BSMS record to the path limit rule** when it begins with `/`
+  (exit 2), as it holds line 3 of the 4-line one. A line such as `/2/*,/3/*` made cards that watch `/0/*` and `/1/*`.
 - **`mnemonic repair --mt1` checks the signatures against the set number** (mt-codec 0.6.0): the number is taken from the
   wtxid, not the txid. A set in which a signature was put right into a wrong one is refused, all but 1 time in a million, and so
   is a mixture of two signings of one payment. A whole set that `mt` 0.6.0 and earlier made is refused, unless its
