@@ -1,5 +1,5 @@
 {
-  "family_token": "mk-codec 0.6",
+  "family_token": "mk-codec 0.10",
   "rows": [
     {
       "canonical_bytecode_hex": "0e0111223344aabbccdd050488b21e10203001abababababababababababababababababababababababababababababababab031b84c5567b126440995d3ed5aaba0565d71e1834604819ff9c17f5e9d5dd078f",
@@ -258,6 +258,422 @@
       "strings": [
         "mk1ppssjlpqpcq4x5qdzag9qrghzuzrtp70zqsrqn08uln70el8uln70el8uln70el8uln70el8uln70el8uln70el8uuphzdq77yg59afz896v",
         "mk1ppssjlppzqhus66u2ak89aq3uzpucqlts0gm25r9gp469fyryzxmk5r54wzztukjp367fpasex223"
+      ],
+      "warning_text": ""
+    },
+    {
+      "canonical_bytecode_hex": "0e015342000852520008080488b21e102030802a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a02bb3c6b06898709f1541dbb2b4a9d660f1528051a2111d66cf7beb20a8900c7ce",
+      "declared_csid": "3ec6b",
+      "derived_csid": "3ec6b",
+      "description": "One-byte short path row: indicator 0x08, m/48'/0'/0'/3'. Clean.",
+      "expect_mismatch_warning": false,
+      "name": "SB01_one_byte_path_0x08",
+      "strings": [
+        "mk1pp8mrtpqpcq4xssqppf9yqqgpqzg3vs7zqsrpqp29g4z52329g4z52329g4z52329g4z52329g4z52329g4z52329gptkry0s4kc6z8aq7ak",
+        "mk1pp8mrtpp834sdzv8p8c4g8dm9d9f6es0z55q2x3pz8txeaa7kg9gjqx8eclvdvppasd7errhxy4zu"
+      ],
+      "warning_text": ""
+    },
+    {
+      "canonical_bytecode_hex": "0e015342010a5252010a0a0488b21e102030812b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b0251b175b2b50a9e98520ed11777d0b3612761e279724bd2afa7b0b32f389c18e4",
+      "declared_csid": "df5db",
+      "derived_csid": "df5db",
+      "description": "One-byte short path row: indicator 0x0a, m/270028'/0'/0'/0'. Clean.",
+      "expect_mismatch_warning": false,
+      "name": "SB02_one_byte_path_0x0a",
+      "strings": [
+        "mk1ppmawmpqpcq4xssppff9yqg2pgzg3vs7zqsrpqft9v4jk2et9v4jk2et9v4jk2et9v4jk2et9v4jk2et9v4jk2et9vp9zxce64glcgq4ra0y",
+        "mk1ppmawmppk96m9dg2n6v9yrk3zamapvmpyas7y7tjf0f2lfaskvhn38qcun04mvjem0fqun4n99kj6"
+      ],
+      "warning_text": ""
+    },
+    {
+      "canonical_bytecode_hex": "0e015342020b5252020b0b0488b21e102030822828282828282828282828282828282828282828282828282828282828282828037eff87ca3bb9f815f47e192641cad3aa58ed7343f67b835d735b28cec11a1bb4",
+      "declared_csid": "a565f",
+      "derived_csid": "a565f",
+      "description": "One-byte short path row: indicator 0x0b, m/270028'/0'/0'/1'. Clean.",
+      "expect_mismatch_warning": false,
+      "name": "SB03_one_byte_path_0x0b",
+      "strings": [
+        "mk1pp54jlpqpcq4xsszpdf9yqstpvzg3vs7zqsrpq3g9q5zs2pg9q5zs2pg9q5zs2pg9q5zs2pg9q5zs2pg9q5zs2pg9qphutdyypqqmr5gdvrs",
+        "mk1pp54jlppl7ru5waelq2lglseyequ45a2trkhxslk0wp46u6m9r8vzxsmkjjkt7xdmrpffx3j2gf7x"
+      ],
+      "warning_text": ""
+    },
+    {
+      "canonical_bytecode_hex": "0e01534203185252031818043587cf10203083292929292929292929292929292929292929292929292929292929292929292902b96359049e97f49d871e856f37e54d0978bae2cc936b4484d96df984cd20daa1",
+      "declared_csid": "ce425",
+      "derived_csid": "ce425",
+      "description": "One-byte short path row: indicator 0x18, m/48'/1'/0'/3'. Clean.",
+      "expect_mismatch_warning": false,
+      "name": "SB04_one_byte_path_0x18",
+      "strings": [
+        "mk1ppeep9pqpcq4xssrrpf9yqccrqzrtp70zqsrpqef9y5jj2ff9y5jj2ff9y5jj2ff9y5jj2ff9y5jj2ff9y5jj2ff9yptjh329herz4pqwhgu",
+        "mk1ppeep9ppvdvsf85h7jwcw859dum72ngf0zaw9nynddzgfktdlxzv6gx6588yy5dmus9ghzllrhl6e"
+      ],
+      "warning_text": ""
+    },
+    {
+      "canonical_bytecode_hex": "0e015342041a5252041a1a043587cf102030842e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e02048968943184ce8a0239ab2141641e8eaead35a6dc8e6b55ad33ac1eca975a47",
+      "declared_csid": "8a990",
+      "derived_csid": "8a990",
+      "description": "One-byte short path row: indicator 0x1a, m/270028'/1'/0'/0'. Clean.",
+      "expect_mismatch_warning": false,
+      "name": "SB05_one_byte_path_0x1a",
+      "strings": [
+        "mk1pp32vspqpcq4xssyrff9ypq6rgzrtp70zqsrpppw9chzut3w9chzut3w9chzut3w9chzut3w9chzut3w9chzut3w9cpqgvghy7pt94nlsdfc",
+        "mk1pp32vspp395fgvvye69qywdty9qkg85w46kntfku3e44ttfn4s0v4966g79fjpq09qpnfv6v5z6ev"
+      ],
+      "warning_text": ""
+    },
+    {
+      "canonical_bytecode_hex": "0e015342051b5252051b1b043587cf102030852f2f2f2f2f2f2f2f2f2f2f2f2f2f2f2f2f2f2f2f2f2f2f2f2f2f2f2f2f2f2f2f03bc14bc97e2d818ee360a9ba7782bd6a6dfc2c1e335fffc584a095fdac5fea641",
+      "declared_csid": "572b0",
+      "derived_csid": "572b0",
+      "description": "One-byte short path row: indicator 0x1b, m/270028'/1'/0'/1'. Clean.",
+      "expect_mismatch_warning": false,
+      "name": "SB06_one_byte_path_0x1b",
+      "strings": [
+        "mk1pp2u4spqpcq4xss9rdf9ypgmrvzrtp70zqsrppf09uhj7te09uhj7te09uhj7te09uhj7te09uhj7te09uhj7te09upmc6sg2ee9fu5k57u9",
+        "mk1pp2u4sppzj7f0ckcrrhrvz5m5auzh44xmlpvrce4ll79sjsftldvtl4xg9tjkpfxa87vxqttape5c"
+      ],
+      "warning_text": ""
+    },
+    {
+      "canonical_bytecode_hex": "0e015342064052520640400488b21e102030862c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c02a9368b473d09cdffff159f8f6a7cc83a35c4be0a5d7b9131c00ad045d58ea41c",
+      "declared_csid": "3d234",
+      "derived_csid": "3d234",
+      "description": "One-byte short path row: indicator 0x40, m/270028'/0'/0'. Clean.",
+      "expect_mismatch_warning": false,
+      "name": "SB07_one_byte_path_0x40",
+      "strings": [
+        "mk1pp8535pqpcq4xssxgpf9ypjqgqzg3vs7zqsrpp3v9skzctpv9skzctpv9skzctpv9skzctpv9skzctpv9skzctpv9sp2jh8pe2ulm8e83q2e",
+        "mk1pp8535ppx695w0gfehll79vl3a48ejp6xhztuzja0wgnrsq26pzatr4yrs7jxnx0a2rq6ztn9eq4g"
+      ],
+      "warning_text": ""
+    },
+    {
+      "canonical_bytecode_hex": "0e015342075f5252075f5f0488b21e102030872d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d03beb567daad38df60574437eab52477c66650027b6f2fa2172931afd0ca276d8c",
+      "declared_csid": "cc04d",
+      "derived_csid": "cc04d",
+      "description": "One-byte short path row: indicator 0x5f, m/270028'/0'/31'. Clean.",
+      "expect_mismatch_warning": false,
+      "name": "SB08_one_byte_path_0x5f",
+      "strings": [
+        "mk1ppeszdpqpcq4xss8taf9yp6ltuzg3vs7zqsrpped95kj6tfd95kj6tfd95kj6tfd95kj6tfd95kj6tfd95kj6tfd95pmux3k2496yje06jjw",
+        "mk1ppeszdppk4na4tfcmas9w3pha26jga7xvegqy7m0973pw2f34lgv5fmd3nxqfhj0tszkcp9jjrzgv"
+      ],
+      "warning_text": ""
+    },
+    {
+      "canonical_bytecode_hex": "0e01534208605252086060043587cf102030882222222222222222222222222222222222222222222222222222222222222222021617d38ed8d8657da4d4761e8057bc396ea9e4b9d29776d4be096016dbd2509b",
+      "declared_csid": "ae30d",
+      "derived_csid": "ae30d",
+      "description": "One-byte short path row: indicator 0x60, m/270028'/1'/0'. Clean.",
+      "expect_mismatch_warning": false,
+      "name": "SB09_one_byte_path_0x60",
+      "strings": [
+        "mk1pp4ccdpqpcq4xssgvpf9yzrqvqzrtp70zqsrpzpzyg3zyg3zyg3zyg3zyg3zyg3zyg3zyg3zyg3zyg3zyg3zyg3zygppvtp62d0t49d9x7yk",
+        "mk1pp4ccdppzlfcakxcv476f4rkr6q900ped657fwwjjamdf0sfvqtdh5jsnwhrphx00sgyqcz4g96ky"
+      ],
+      "warning_text": ""
+    },
+    {
+      "canonical_bytecode_hex": "0e015342097f5252097f7f043587cf102030892323232323232323232323232323232323232323232323232323232323232323025b0da52533a1620fe947cb658c35e1772f39ef1253753493b7dc4b8d8f31f40e",
+      "declared_csid": "bfe79",
+      "derived_csid": "bfe79",
+      "description": "One-byte short path row: indicator 0x7f, m/270028'/1'/31'. Clean.",
+      "expect_mismatch_warning": false,
+      "name": "SB10_one_byte_path_0x7f",
+      "strings": [
+        "mk1pphlnepqpcq4xssf0af9yztl0uzrtp70zqsrpzfryv3jxgeryv3jxgeryv3jxgeryv3jxgeryv3jxgeryv3jxgeryvp9kuwc336uldnqzlna",
+        "mk1pphlnepppkjj2vapvg87j37tvkxrtcth9uu77yjnw56f8d7ufwxc7v05p6l70xzxsu5m3r5j6dqr2"
+      ],
+      "warning_text": ""
+    },
+    {
+      "canonical_bytecode_hex": "0e01534800215151002121010488b21e10203060cacacacacacacacacacacacacacacacacacacacacacacacacacacacacacacaca025b013d39d4005c2d47e1c2d8b68049687e4a7c2d42ffe7a0ffd35d1b98b6a4ac",
+      "declared_csid": "4ed39",
+      "derived_csid": "4ed39",
+      "description": "ACCOUNT_PATHS coverage row: indicator 0x21, m/44'/0'/1'. Clean.",
+      "expect_mismatch_warning": false,
+      "name": "SH01_account_path_0x21",
+      "strings": [
+        "mk1ppfmfepqpcq4xjqqy9g4zqppyyqsfz9jrcgzqvrqet9v4jk2et9v4jk2et9v4jk2et9v4jk2et9v4jk2et9v4jk2et9qy95dlry6yrjgeat3",
+        "mk1ppfmfepptvqn6ww5qpwz63lpctvtdqzfdply5lpdgtl70g8l6dw3hx9k5jkya5uud5ed7fv6q7zhrgf"
+      ],
+      "warning_text": ""
+    },
+    {
+      "canonical_bytecode_hex": "0e01534801225151012222010488b21e10203061cbcbcbcbcbcbcbcbcbcbcbcbcbcbcbcbcbcbcbcbcbcbcbcbcbcbcbcbcbcbcbcb02e5a018b3a2e155316109d9cdc5eab739759c0e07e0c00bf9fccb8237fe4d7f02",
+      "declared_csid": "a6ef7",
+      "derived_csid": "a6ef7",
+      "description": "ACCOUNT_PATHS coverage row: indicator 0x22, m/49'/0'/1'. Clean.",
+      "expect_mismatch_warning": false,
+      "name": "SH02_account_path_0x22",
+      "strings": [
+        "mk1pp5mhhpqpcq4xjqpyfg4zqfzygqsfz9jrcgzqvrpe09uhj7te09uhj7te09uhj7te09uhj7te09uhj7te09uhj7te09sy74rhmnctjzmnv7p",
+        "mk1pp5mhhppuksp3vazu92nzcgfm8xut64h896ecrs8urqqh70uewpr0ljd0up2dmmsfyggak7q3ax6769"
+      ],
+      "warning_text": ""
+    },
+    {
+      "canonical_bytecode_hex": "0e01534802235151022323010488b21e10203062c8c8c8c8c8c8c8c8c8c8c8c8c8c8c8c8c8c8c8c8c8c8c8c8c8c8c8c8c8c8c8c803cb144659ef300200912762786a173663150592d78f4408390c47e9956d9a6c31",
+      "declared_csid": "b3dc2",
+      "derived_csid": "b3dc2",
+      "description": "ACCOUNT_PATHS coverage row: indicator 0x23, m/84'/0'/1'. Clean.",
+      "expect_mismatch_warning": false,
+      "name": "SH03_account_path_0x23",
+      "strings": [
+        "mk1ppk0wzpqpcq4xjqzydg4zq3ryvqsfz9jrcgzqvrzeryv3jxgeryv3jxgeryv3jxgeryv3jxgeryv3jxgeryv3jxgeryqxvyek4sqfkzrvf8d",
+        "mk1ppk0wzppev2yvk00xqpqpyf8vfux59ekvv2stykh3azqswgvgl5e2mv6dscm8hpykssd9u5p6w7x3ft"
+      ],
+      "warning_text": ""
+    },
+    {
+      "canonical_bytecode_hex": "0e01534803245151032424010488b21e10203063c9c9c9c9c9c9c9c9c9c9c9c9c9c9c9c9c9c9c9c9c9c9c9c9c9c9c9c9c9c9c9c9031195a8046dcbb8e17034bca630065e7a0982e4e36f6f7e5a8d4554e4846fcd99",
+      "declared_csid": "0d1fc",
+      "derived_csid": "0d1fc",
+      "description": "ACCOUNT_PATHS coverage row: indicator 0x24, m/86'/0'/1'. Clean.",
+      "expect_mismatch_warning": false,
+      "name": "SH04_account_path_0x24",
+      "strings": [
+        "mk1ppp50upqpcq4xjqry3g4zqeyysqsfz9jrcgzqvrre8yunjwfe8yunjwfe8yunjwfe8yunjwfe8yunjwfe8yunjwfe8ysxjz728yuk90zx7zy",
+        "mk1ppp50uppzx26sprdewuwzup5hjnrqpj70gyc9e8rdahhuk5dg42wfpr0ekvs687gvvu2pd2m05rjgpf"
+      ],
+      "warning_text": ""
+    },
+    {
+      "canonical_bytecode_hex": "0e01534804255151042525010488b21e10203064cececececececececececececececececececececececececececececececece028ab6cae041834cf12edef9eee966bce3ba95135eaead3d32d78bacadf5349d55",
+      "declared_csid": "8ed55",
+      "derived_csid": "8ed55",
+      "description": "ACCOUNT_PATHS coverage row: indicator 0x25, m/48'/0'/1'/2'. Clean.",
+      "expect_mismatch_warning": false,
+      "name": "SH05_account_path_0x25",
+      "strings": [
+        "mk1pp3m24pqpcq4xjqyy4g4zpp9y5qsfz9jrcgzqvryem8vankwem8vankwem8vankwem8vankwem8vankwem8vankwem8qyqghhz7wfnmwmxrk",
+        "mk1pp3m24pp32mv4czpsdx0ztk7l8hwje4uuwaf2y6746kn6vkh3wk2maf5n42ca42j9uf42sp2g5audfz"
+      ],
+      "warning_text": ""
+    },
+    {
+      "canonical_bytecode_hex": "0e01534805265151052626010488b21e10203065cfcfcfcfcfcfcfcfcfcfcfcfcfcfcfcfcfcfcfcfcfcfcfcfcfcfcfcfcfcfcfcf032e5fdd11aac4372915c9960466b8b7b5ac74f3a91180d605f6e51a8798370773",
+      "declared_csid": "10994",
+      "derived_csid": "10994",
+      "description": "ACCOUNT_PATHS coverage row: indicator 0x26, m/48'/0'/1'/1'. Clean.",
+      "expect_mismatch_warning": false,
+      "name": "SH06_account_path_0x26",
+      "strings": [
+        "mk1ppzzv5pqpcq4xjq9yeg4zpfxycqsfz9jrcgzqvr9el8uln70el8uln70el8uln70el8uln70el8uln70el8uln70el8sxg4m4an69ps2xydm",
+        "mk1ppzzv5pp9e0a6yd2csmjj9wfjczxdw9hkkk8fuafzxqdvp0ku5dg0xphqae3px2fwuldtdn4ysmvj57"
+      ],
+      "warning_text": ""
+    },
+    {
+      "canonical_bytecode_hex": "0e01534806275151062727010488b21e10203066cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc035ab4689e400a4a160cf01cd44730845a54768df8547dcdf073d964f109f18c30",
+      "declared_csid": "c6f2d",
+      "derived_csid": "c6f2d",
+      "description": "ACCOUNT_PATHS coverage row: indicator 0x27, m/87'/0'/1'. Clean.",
+      "expect_mismatch_warning": false,
+      "name": "SH07_account_path_0x27",
+      "strings": [
+        "mk1ppcmedpqpcq4xjqxyag4zp38yuqsfz9jrcgzqvrxenxvenxvenxvenxvenxvenxvenxvenxvenxvenxvenxvenxvenxqxmuc283rcvarx58e",
+        "mk1ppcmedppt26x38jqpf9pvr8srn2ywvyytf28dr0c237umurnm9j0zz033scvduks4s9g9wev5zvvmvj"
+      ],
+      "warning_text": ""
+    },
+    {
+      "canonical_bytecode_hex": "0e01534807285151072828010488b21e10203067cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd02a1474ca48f28ec81e0c4bade52a4ccdf9ace80b438382464f14f7ba15ea3dc58",
+      "declared_csid": "d1401",
+      "derived_csid": "d1401",
+      "description": "ACCOUNT_PATHS coverage row: indicator 0x28, m/48'/0'/1'/3'. Clean.",
+      "expect_mismatch_warning": false,
+      "name": "SH08_account_path_0x28",
+      "strings": [
+        "mk1pp69qppqpcq4xjq89pg4zpeg9qqsfz9jrcgzqvr8ehxumnwdehxumnwdehxumnwdehxumnwdehxumnwdehxumnwdehxsyfeezgauyudjuhef",
+        "mk1pp69qppp59r5efy09rkgrcxyht099fxvm7dvaq958quzge83faa6zh4rm3vdzsq53gn0vkpjth3cfmz"
+      ],
+      "warning_text": ""
+    },
+    {
+      "canonical_bytecode_hex": "0e01534808295151082929200488b21e10203068c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c203652d1b5efa70cb3b83a53cdf536172d205001f0dd54ca766a6a4ef766a48e6fb",
+      "declared_csid": "e5606",
+      "derived_csid": "e5606",
+      "description": "ACCOUNT_PATHS coverage row: indicator 0x29, m/270028'/0'/32'. Clean.",
+      "expect_mismatch_warning": false,
+      "name": "SH09_account_path_0x29",
+      "strings": [
+        "mk1ppu4sxpqpcq4xjqg99g4zzpf9ysqfz9jrcgzqvrgctpv9skzctpv9skzctpv9skzctpv9skzctpv9skzctpv9skzctpqxljx9znp9n7jxmsy",
+        "mk1ppu4sxppv5k3khh6wr9nhqa98n04xctj6gzsq8cd64x2we4x5nhhv6jguma72crvt5x44r79uwhw07a"
+      ],
+      "warning_text": ""
+    },
+    {
+      "canonical_bytecode_hex": "0e015348092a5151092a2a010488b21e10203069c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c302666bdf2025e32f41088899f2bcb4bf6983187f380e72fc7dee115b1f9957cc72",
+      "declared_csid": "f6e27",
+      "derived_csid": "f6e27",
+      "description": "ACCOUNT_PATHS coverage row: indicator 0x2a, m/270028'/0'/1'/0'. Clean.",
+      "expect_mismatch_warning": false,
+      "name": "SH10_account_path_0x2a",
+      "strings": [
+        "mk1pp7m38pqpcq4xjqf9fg4zzf29gqsfz9jrcgzqvrfc0pu8s7rc0pu8s7rc0pu8s7rc0pu8s7rc0pu8s7rc0pu8s7rc0psyfm7w8lpk9nvdgrd",
+        "mk1pp7m38ppve4a7gp9uvh5zzygn8eted9ldxp3slecpee0cl0wz9d3lx2he3e0dcn5aunlpuhtygk343g"
+      ],
+      "warning_text": ""
+    },
+    {
+      "canonical_bytecode_hex": "0e0153480a2b51510a2b2b010488b21e1020306ac0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0038618529f22f7926835ec85ba469a6897e1939def8e48d877c54ddd84a97692d6",
+      "declared_csid": "d6fef",
+      "derived_csid": "d6fef",
+      "description": "ACCOUNT_PATHS coverage row: indicator 0x2b, m/270028'/0'/1'/1'. Clean.",
+      "expect_mismatch_warning": false,
+      "name": "SH11_account_path_0x2b",
+      "strings": [
+        "mk1pp6ml0pqpcq4xjq29dg4zz3t9vqsfz9jrcgzqvr2crqvpsxqcrqvpsxqcrqvpsxqcrqvpsxqcrqvpsxqcrqvpsxqcrqqx55nuganrg9x3p2r",
+        "mk1pp6ml0ppscv998ez77fxsd0vskaydxngjlse88003eydsa79fhwcf2tkjttddlhm4g0l83y5ml8eeqp"
+      ],
+      "warning_text": ""
+    },
+    {
+      "canonical_bytecode_hex": "0e0153480b3151510b313101043587cf1020306bc1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c103e53ad26503d4037f9410ac309be101ef58dd512cf463ff62782c7b47e837fc39",
+      "declared_csid": "da46c",
+      "derived_csid": "da46c",
+      "description": "ACCOUNT_PATHS coverage row: indicator 0x31, m/44'/1'/1'. Clean.",
+      "expect_mismatch_warning": false,
+      "name": "SH12_account_path_0x31",
+      "strings": [
+        "mk1ppmfrvpqpcq4xjqtx9g4zze3xyqsgdv8eugzqvrtc8qurswpc8qurswpc8qurswpc8qurswpc8qurswpc8qurswpc8qsxcyp7gp76ky09stn",
+        "mk1ppmfrvppu5adyegr6sphl9qs4scfhcgpaavd65fv733l7cnc93a506phlsua53kgxcxvyxxrs88275a"
+      ],
+      "warning_text": ""
+    },
+    {
+      "canonical_bytecode_hex": "0e0153480c3251510c323201043587cf1020306cc6c6c6c6c6c6c6c6c6c6c6c6c6c6c6c6c6c6c6c6c6c6c6c6c6c6c6c6c6c6c6c6027df1f4b66058f8be34b6b7d17be9bcf35ba5c98edf8d4e763b95964bad655fe4",
+      "declared_csid": "0574f",
+      "derived_csid": "0574f",
+      "description": "ACCOUNT_PATHS coverage row: indicator 0x32, m/49'/1'/1'. Clean.",
+      "expect_mismatch_warning": false,
+      "name": "SH13_account_path_0x32",
+      "strings": [
+        "mk1ppq460pqpcq4xjqvxfg4zrpjxgqsgdv8eugzqvrvcmrvd3kxcmrvd3kxcmrvd3kxcmrvd3kxcmrvd3kxcmrvd3kxcmrqyllfpghw7afdfp89",
+        "mk1ppq460pp0hclfdnqtrutud9kklghh6du7dd6tjvwm7x5ua3mjktyhtt9tljq2a852ct009q6n7dk7dz"
+      ],
+      "warning_text": ""
+    },
+    {
+      "canonical_bytecode_hex": "0e0153480d3351510d333301043587cf1020306dc7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c70368bca1bdc0c97d299223321eb63e8d47779d776db73963c193c763bbe0cb44c8",
+      "declared_csid": "bf1a2",
+      "derived_csid": "bf1a2",
+      "description": "ACCOUNT_PATHS coverage row: indicator 0x33, m/84'/1'/1'. Clean.",
+      "expect_mismatch_warning": false,
+      "name": "SH14_account_path_0x33",
+      "strings": [
+        "mk1pphudzpqpcq4xjqdxdg4zrfnxvqsgdv8eugzqvrdclru0378clru0378clru0378clru0378clru0378clru0378clrsxtwkn6dhzsgxryzk",
+        "mk1pphudzppdz72r0wqe97jny3rxg0tv05dgame6amdkuuk8svnca3mhcxtgnyt7x39xgc6ddc55qetzpf"
+      ],
+      "warning_text": ""
+    },
+    {
+      "canonical_bytecode_hex": "0e0153480e3451510e343401043587cf1020306ec4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c402bef64d55efcd09b5ccb57f70a9163ee307cbe9c74872f0d8d10811d8838ea04e",
+      "declared_csid": "aa979",
+      "derived_csid": "aa979",
+      "description": "ACCOUNT_PATHS coverage row: indicator 0x34, m/86'/1'/1'. Clean.",
+      "expect_mismatch_warning": false,
+      "name": "SH15_account_path_0x34",
+      "strings": [
+        "mk1pp42tepqpcq4xjqwx3g4zr35xsqsgdv8eugzqvrwcnzvf3xycnzvf3xycnzvf3xycnzvf3xycnzvf3xycnzvf3xycnzqyfnswy2ngyujtfql",
+        "mk1pp42tepphmmy6400e5ymtn940ac2j937uvruh6w8fpe0pkx3pqga3quw5p8249ue3gja5u8jhntw8x5"
+      ],
+      "warning_text": ""
+    },
+    {
+      "canonical_bytecode_hex": "0e0153480f3551510f353501043587cf1020306fc5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5036a27aedb12c9a3015ecdf2ead78755cfc3ef72d2c60ccd0033da18fbf9979641",
+      "declared_csid": "47c3b",
+      "derived_csid": "47c3b",
+      "description": "ACCOUNT_PATHS coverage row: indicator 0x35, m/48'/1'/1'/2'. Clean.",
+      "expect_mismatch_warning": false,
+      "name": "SH16_account_path_0x35",
+      "strings": [
+        "mk1ppglpmpqpcq4xjq0x4g4zre4x5qsgdv8eugzqvr0chzut3w9chzut3w9chzut3w9chzut3w9chzut3w9chzut3w9chzsxah08369uynmtz8t",
+        "mk1ppglpmppdgn6akcjex3szhkd7t4d0p64elp77ukjccxv6qpnmgv0h7vhjeq50sakxg3eq7vthyfsau0"
+      ],
+      "warning_text": ""
+    },
+    {
+      "canonical_bytecode_hex": "0e0153481036515110363601043587cf10203070dadadadadadadadadadadadadadadadadadadadadadadadadadadadadadadada039fbe8ad98eb962605c09d4541bf3ea4f95323236e3d729824e946376160f7031",
+      "declared_csid": "94791",
+      "derived_csid": "94791",
+      "description": "ACCOUNT_PATHS coverage row: indicator 0x36, m/48'/1'/1'/1'. Clean.",
+      "expect_mismatch_warning": false,
+      "name": "SH17_account_path_0x36",
+      "strings": [
+        "mk1ppj3u3pqpcq4xjqsxeg4zypkxcqsgdv8eugzqvrsmtdd4kk6mtdd4kk6mtdd4kk6mtdd4kk6mtdd4kk6mtdd4kk6mtdqxeghjedes3p48mcw",
+        "mk1ppj3u3ppn7lg4kvwh93xqhqf632phul2f72nyv3ku0tjnqjwj33hv9s0wqceg7g5dg8lpl8kwfcaesf"
+      ],
+      "warning_text": ""
+    },
+    {
+      "canonical_bytecode_hex": "0e0153481137515111373701043587cf10203071dbdbdbdbdbdbdbdbdbdbdbdbdbdbdbdbdbdbdbdbdbdbdbdbdbdbdbdbdbdbdbdb028ec4245d6160a3797d84882cc973f20e1cbbaf47b77c46900a5b36afdc245951",
+      "declared_csid": "b4ad2",
+      "derived_csid": "b4ad2",
+      "description": "ACCOUNT_PATHS coverage row: indicator 0x37, m/87'/1'/1'. Clean.",
+      "expect_mismatch_warning": false,
+      "name": "SH18_account_path_0x37",
+      "strings": [
+        "mk1ppkjkjpqpcq4xjq3xag4zyfhxuqsgdv8eugzqvr3m0dahk7mm0dahk7mm0dahk7mm0dahk7mm0dahk7mm0dahk7mm0dsy33jxevegxspmnl8",
+        "mk1ppkjkjpp3mzzghtpvz3hjlvy3qkvjuljpcwtht68ka7ydyq2tvm2lhpyt9gmftfg4vajpxxn5etar98"
+      ],
+      "warning_text": ""
+    },
+    {
+      "canonical_bytecode_hex": "0e0153481238515112383801043587cf10203072d8d8d8d8d8d8d8d8d8d8d8d8d8d8d8d8d8d8d8d8d8d8d8d8d8d8d8d8d8d8d8d803b83130de0d1386592fe7b9f407f5f1ae8f1db91d772e484b3d81df0fa2e88f24",
+      "declared_csid": "61073",
+      "derived_csid": "61073",
+      "description": "ACCOUNT_PATHS coverage row: indicator 0x38, m/48'/1'/1'/3'. Clean.",
+      "expect_mismatch_warning": false,
+      "name": "SH19_account_path_0x38",
+      "strings": [
+        "mk1ppvyrnpqpcq4xjqj8pg4zy3c8qqsgdv8eugzqvrjmrvd3kxcmrvd3kxcmrvd3kxcmrvd3kxcmrvd3kxcmrvd3kxcmrvqxrt94x0vlwynm2c4",
+        "mk1ppvyrnpphqcnphsdzwr9jtl8h86q0a034683mwgawuhysjeas80slghg3ujxzpeef5tlh776dlss0tv"
+      ],
+      "warning_text": ""
+    },
+    {
+      "canonical_bytecode_hex": "0e0153481339515113393920043587cf10203073d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d903d2dd684ff080264c3185ff87d357d9b4e1f9c9902ba26d998ac8eb54a610fcd2",
+      "declared_csid": "c6854",
+      "derived_csid": "c6854",
+      "description": "ACCOUNT_PATHS coverage row: indicator 0x39, m/270028'/1'/32'. Clean.",
+      "expect_mismatch_warning": false,
+      "name": "SH20_account_path_0x39",
+      "strings": [
+        "mk1ppc6z5pqpcq4xjqn89g4zyee8ysqgdv8eugzqvrnm8vankwem8vankwem8vankwem8vankwem8vankwem8vankwem8vsxte89hugfseyrjrn",
+        "mk1ppc6z5pp6twksnlssqnycvv9l7rax47eknslnjvs9w3xmxv2er44ffsslnfvdp2v7vp9z2wadjuala5"
+      ],
+      "warning_text": ""
+    },
+    {
+      "canonical_bytecode_hex": "0e015348143a5151143a3a01043587cf10203074dededededededededededededededededededededededededededededededede02740251987fcc607d27e967c0ff0b72229de31d21e73408af14c606649958f479",
+      "declared_csid": "01e10",
+      "derived_csid": "01e10",
+      "description": "ACCOUNT_PATHS coverage row: indicator 0x3a, m/270028'/1'/1'/0'. Clean.",
+      "expect_mismatch_warning": false,
+      "name": "SH21_account_path_0x3a",
+      "strings": [
+        "mk1ppq8sspqpcq4xjq58fg4z9p68gqsgdv8eugzqvr5mm0dahk7mm0dahk7mm0dahk7mm0dahk7mm0dahk7mm0dahk7mm0qyavz4u9q9rmlx38l",
+        "mk1ppq8ssppwsp9rxrle3s86flfvlq07zmjy2w7x8fpuu6q3tc5ccrxfx2c73usrcgd5ystnqktc03s5lk"
+      ],
+      "warning_text": ""
+    },
+    {
+      "canonical_bytecode_hex": "0e015348153b5151153b3b01043587cf10203075dfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdf034cb0879131039692aa3787d1c6e12c87f026b2dd3b58153288bf33d7f6daf10c",
+      "declared_csid": "09888",
+      "derived_csid": "09888",
+      "description": "ACCOUNT_PATHS coverage row: indicator 0x3b, m/270028'/1'/1'/1'. Clean.",
+      "expect_mismatch_warning": false,
+      "name": "SH22_account_path_0x3b",
+      "strings": [
+        "mk1pppxygpqpcq4xjq48dg4z9fm8vqsgdv8eugzqvr4ml0alh7lml0alh7lml0alh7lml0alh7lml0alh7lml0alh7lml0sx87krrnjtygqm9at",
+        "mk1pppxygppfjcg0yf3qwtf923hslgudcfvslczdvka8dvp2v5ghuea0ak67yxqnzyy4c0ed3asssmwm34"
       ],
       "warning_text": ""
     },

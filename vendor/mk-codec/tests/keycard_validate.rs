@@ -1,5 +1,5 @@
-//! FIX_mkc_keycard_validation rows V1-V2: `KeyCard::validate` on decoded cards
-//! (T46: decode still reads a legacy invalid-master card; validate reports it).
+//! FIX_mkc_keycard_validation rows V1-V2: a decoded card passes `KeyCard::validate`
+//! (T46 is turned round: version 1 has no earlier encoders, so an invalid master is refused).
 use mk_codec::decode;
 
 const LEGACY_I8: [&str; 2] = [
@@ -12,21 +12,20 @@ const LEGACY_I9: [&str; 2] = [
 ];
 
 #[test]
-fn kv_validate_reports_legacy_master_cards() {
-    let c8 = decode(&LEGACY_I8).expect("legacy I8 card still decodes");
-    assert_eq!(
-        c8.validate()
-            .expect_err("validate accepted I8 card")
-            .to_string(),
-        "depth-0 key has parent fingerprint 01010101; BIP 32 requires 00000000 for a master key"
-    );
-    let c9 = decode(&LEGACY_I9).expect("legacy I9 card still decodes");
-    assert_eq!(
-        c9.validate()
-            .expect_err("validate accepted I9 card")
-            .to_string(),
-        "origin fingerprint deadbeef is not the depth-0 key's own fingerprint 751e76e8"
-    );
+fn kv_decode_refuses_invalid_master_cards() {
+    for (strings, text) in [
+        (
+            LEGACY_I8,
+            "depth-0 key has parent fingerprint 01010101; BIP 32 requires 00000000 for a master key",
+        ),
+        (
+            LEGACY_I9,
+            "origin fingerprint deadbeef is not the depth-0 key's own fingerprint 751e76e8",
+        ),
+    ] {
+        let e = decode(&strings).expect_err("an invalid master card was read");
+        assert_eq!(e.to_string(), text);
+    }
 }
 
 #[test]

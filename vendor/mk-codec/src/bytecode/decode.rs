@@ -5,8 +5,9 @@
 
 use bitcoin::bip32::Fingerprint;
 
+use crate::bytecode::encode::check_key_rules;
 use crate::bytecode::header::BytecodeHeader;
-use crate::bytecode::path::decode_path;
+use crate::bytecode::path::{decode_path, is_short_indicator};
 use crate::bytecode::xpub_compact::{decode_xpub_compact, reconstruct_xpub};
 use crate::consts::{ORIGIN_FINGERPRINT_BYTES, WALLET_TIE_BYTES};
 use crate::error::{Error, Result};
@@ -44,6 +45,7 @@ pub fn decode_bytecode(bytes: &[u8]) -> Result<KeyCard> {
         None
     };
 
+    let short_path = cursor.first().is_some_and(|b| is_short_indicator(*b));
     let origin_path = decode_path(&mut cursor)?;
     let compact = decode_xpub_compact(&mut cursor)?;
     let xpub = reconstruct_xpub(&compact, &origin_path)?;
@@ -52,12 +54,15 @@ pub fn decode_bytecode(bytes: &[u8]) -> Result<KeyCard> {
         return Err(Error::TrailingBytes);
     }
 
-    Ok(KeyCard {
+    let card = KeyCard {
         wallet_ties,
         origin_fingerprint,
         origin_path,
         xpub,
-    })
+        short_path,
+    };
+    check_key_rules(&card)?;
+    Ok(card)
 }
 
 fn read_u8(cursor: &mut &[u8]) -> Result<u8> {
@@ -94,6 +99,7 @@ mod tests {
             origin_fingerprint: Some(Fingerprint::from([0xD3, 0x4D, 0xB3, 0x3F])),
             xpub: synthetic_xpub(&path),
             origin_path: path,
+            short_path: false,
         }
     }
 
@@ -104,6 +110,7 @@ mod tests {
             origin_fingerprint: None,
             xpub: synthetic_xpub(&path),
             origin_path: path,
+            short_path: false,
         }
     }
 
@@ -114,6 +121,7 @@ mod tests {
             origin_fingerprint: Some(Fingerprint::from([0xAB, 0xCD, 0xEF, 0x01])),
             xpub: synthetic_xpub(&path),
             origin_path: path,
+            short_path: false,
         }
     }
 
@@ -200,15 +208,12 @@ mod tests {
     fn rejects_invalid_path_indicator() {
         let card = fixture_card_tied_with_fp();
         let mut wire = encode_bytecode(&card).unwrap();
-        // path indicator is at offset 1+1+4+4 = 10. Use 0x18, the
-        // smallest reserved testnet-range indicator (0x18..=0xFD are
-        // all reserved). 0x16 was the obvious choice in v0.1.x but
-        // graduated to a defined indicator in v0.2.0 — see
-        // `bytecode/path::round_trip_indicator_0x16_added_in_v0_2`.
-        wire[10] = 0x18;
+        // path indicator is at offset 1+1+4+4 = 10. Use 0x19, the smallest
+        // reserved testnet-range indicator.
+        wire[10] = 0x19;
         assert!(matches!(
             decode_bytecode(&wire),
-            Err(Error::InvalidPathIndicator(0x18)),
+            Err(Error::InvalidPathIndicator(0x19)),
         ));
     }
 

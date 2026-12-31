@@ -25,7 +25,7 @@
 //! this file — confirmed green alongside this suite, not re-asserted here
 //! (duplicating a pin risks the two drifting out of sync).
 
-use mk_codec::bytecode::{STANDARD_PATHS, encode_bytecode};
+use mk_codec::bytecode::{ACCOUNT_PATHS, STANDARD_PATHS, encode_bytecode};
 use mk_codec::test_vectors::csid_ext::CSID_EXT_JSON;
 use mk_codec::{decode, derive_chunk_set_id};
 use serde_json::Value;
@@ -43,7 +43,7 @@ use sha2::{Digest, Sha256};
 ///
 /// SEPARATE from `tests/vectors.rs::V0_1_SHA256` — the legacy corpus is
 /// untouched by this cycle (plan P0).
-const CSID_EXT_SHA256: &str = "8674e2b58539e40acd4a4bdb16431b3a3b6c5af679695cf361f9267e431e8e17";
+const CSID_EXT_SHA256: &str = "a9958903b765abedb0d523be3c1bfb615ffea7bbe1b494475a2c6abb2a3a8568";
 
 fn doc() -> Value {
     serde_json::from_str(CSID_EXT_JSON).expect("parse csid_ext_v0.1.json")
@@ -168,4 +168,33 @@ fn standard_paths_table_fully_covered() {
          entry 1:1 — a table entry was added/removed without regenerating this corpus \
          (spec r4 L1-I1: this must trip a TEST, not a silent field warning)"
     );
+}
+
+/// The twin of `standard_paths_table_fully_covered` for the short form: ten
+/// `SB##` rows for the one-byte indicators, and an `SH##` row for each row of
+/// `ACCOUNT_PATHS`.
+#[test]
+fn short_path_rows_cover_both_tables() {
+    let doc = doc();
+    let names: Vec<&str> = rows(&doc)
+        .iter()
+        .map(|r| r["name"].as_str().expect("row.name is string"))
+        .collect();
+    let count = |prefix: &str| names.iter().filter(|n| n.starts_with(prefix)).count();
+    let one_byte: [u8; 10] = [0x08, 0x0a, 0x0b, 0x18, 0x1a, 0x1b, 0x40, 0x5f, 0x60, 0x7f];
+
+    assert_eq!(count("SB"), one_byte.len(), "one-byte short path rows");
+    for (i, indicator) in one_byte.iter().enumerate() {
+        let name = format!("SB{:02}_one_byte_path_0x{indicator:02x}", i + 1);
+        assert!(names.contains(&name.as_str()), "no row {name}");
+    }
+    assert_eq!(
+        count("SH"),
+        ACCOUNT_PATHS.len(),
+        "a row of ACCOUNT_PATHS without a vector, or a vector too many"
+    );
+    for (i, row) in ACCOUNT_PATHS.iter().enumerate() {
+        let name = format!("SH{:02}_account_path_0x{:02x}", i + 1, row.0);
+        assert!(names.contains(&name.as_str()), "no row {name}");
+    }
 }

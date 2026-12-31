@@ -70,6 +70,7 @@ enum ErrorVariantName {
     WalletTieCountZero,
     WalletTiesNotAscending,
     InvalidPathIndicator,
+    NoShortPath,
     PathTooDeep,
     InvalidPathComponent,
     InvalidXpubVersion,
@@ -107,6 +108,7 @@ impl ErrorVariantName {
             Self::WalletTieCountZero => "mk1: the card says that it names a wallet, and names none",
             Self::WalletTiesNotAscending => "mk1: the wallets on the card are not in order",
             Self::InvalidPathIndicator => "invalid path indicator byte",
+            Self::NoShortPath => "mk1: this origin path has no short form",
             Self::PathTooDeep => "path too deep",
             Self::InvalidPathComponent => "invalid path component",
             Self::InvalidXpubVersion => "invalid xpub version",
@@ -116,8 +118,10 @@ impl ErrorVariantName {
             Self::CardPayloadTooLarge => "card payload too large",
             Self::XpubOriginPathMismatch => "xpub origin-path mismatch",
             Self::MasterParentFingerprintNonzero => "depth-0 key has parent fingerprint",
-            Self::MasterFingerprintMismatch => "origin fingerprint",
-            Self::OriginParentFingerprintMismatch => "origin fingerprint",
+            Self::MasterFingerprintMismatch => "origin fingerprint deadbeef is not the depth-0",
+            Self::OriginParentFingerprintMismatch => {
+                "origin fingerprint deadbeef is not the depth-1"
+            }
         }
     }
 }
@@ -130,6 +134,9 @@ fn is_exempt(variant: &ErrorVariantName) -> Option<&'static str> {
         ErrorVariantName::InvalidSymbol => Some(
             "encoder-only: raw symbols are checked in the BCH encoder unit test. Decoding maps alphabet characters to five-bit values.",
         ),
+        ErrorVariantName::NoShortPath => Some(
+            "encoder-only: a decoded card has short_path set only when its path has a short form.",
+        ),
         ErrorVariantName::CardPayloadTooLarge => Some(
             "encoder-only: emitted from `split_into_chunks` (chunk.rs); not \
              reachable via `decode`'s string-input path because chunked input \
@@ -141,13 +148,6 @@ fn is_exempt(variant: &ErrorVariantName) -> Option<&'static str> {
              KeyCard's xpub.depth/child_number disagree with origin_path; not \
              reachable via `decode`'s string-input path (depth/child_number are \
              not carried on-wire, so there is nothing for a decoder to violate).",
-        ),
-        ErrorVariantName::MasterParentFingerprintNonzero
-        | ErrorVariantName::MasterFingerprintMismatch
-        | ErrorVariantName::OriginParentFingerprintMismatch => Some(
-            "encoder-side invariant (T46): `decode` still reads a legacy card that \
-             breaks it, so no negative vector can pin it; `KeyCard::validate` and \
-             `mk verify` report it.",
         ),
         _ => None,
     }
