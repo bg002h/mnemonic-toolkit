@@ -10,3 +10,4 @@
 # Recovery: any 2 of 3 signing keys + md1 (template card).
 note: the 3 key cards name wallet 7ce4e0f1
 note: stdout is watch-only — public keys only, cannot spend
+note: nothing in this descriptor proves who made it, and a [fingerprint] proves no key. Compare the rule, every whole key and the address with every other signer before the wallet receives coins: rule wsh(sortedmulti(2,@0[73c5da0a]/<0;1>/*,@1[b8688df1]/<0;1>/*,@2[28645006]/<0;1>/*)), first address bc1qkssenl2m6t3aynza394sr9m86vt6md2v76kj52jun2xlwrdeaa4q84qtpl

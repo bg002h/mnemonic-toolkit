@@ -13,7 +13,7 @@ the failure as a top-of-form banner or an output-panel error.
 | `Pinned: mnemonic ?` (literal `?`) in the top-of-form banner | The `mnemonic` binary is not on `$PATH` | Install `mnemonic-toolkit` per [chapter 21/22/23](#install-linux); add its directory to the GUI process’s `$PATH` and restart the GUI. |
 | `Pinned: md ?` / `Pinned: ms ?` / `Pinned: mk ?` | The matching sibling CLI is missing from `$PATH` | Install `md-cli` / `ms-cli` / `mk-cli` (each ships as a separate `cargo install` target — see [§12 relation-to-cli](#relation-to-cli)). |
 | Top-of-form banner reads `Pinned: <name> <version-string>` but the version differs from the chapter's pinned upstream | The GUI was built against a different release than this manual documents | Re-install the matching pinned version per `docs/manual-gui/pinned-upstream.toml`; help-text and refusal messages may differ from this manual. |
-| The `mr` tab is greyed out | `mr` is not on `$PATH`, or the `mr` found there failed the identity probe. mnemonic-refugium has no release archive, so the installer does not install it | Build an `mr` at `0.1.0-alpha.7` or newer from its tag and put it on `$PATH`. See [the `mr` tab](#mr-availability). |
+| The `mr` tab is greyed out | `mr` is not on `$PATH`, or the `mr` found there failed the identity probe. mnemonic-refugium has no release archive, so the installer does not install it | Build an `mr` at `0.1.0-alpha.9` or newer from its tag and put it on `$PATH`. See [the `mr` tab](#mr-availability). |
 | The `mt` or `me` tab is greyed out although a binary of that name is installed | The binary is some other program (the tape tool is also called `mt`) or too old to answer `gui-schema`; the tooltip names the path the GUI found | Put the constellation's `mt` / `me` first on `$PATH` (re-run the toolkit installer). |
 | `error: failed to spawn subprocess: …` in the output panel after **Run** | Binary on `$PATH` but not executable, or sandboxed away (Flatpak / Snap) | Ensure the intended executable is on the GUI process’s `$PATH`. Flatpak users: GUI cannot reach binaries outside the sandbox without an `--filesystem=host` permission. |
 | GUI window never appears (process exits silently on Linux) | wgpu / egui graphics-stack mismatch — Wayland\index{Wayland} compositor without vulkan, or older Mesa | Verify `vulkaninfo` returns at least one device; fall back to OpenGL via `WGPU_BACKEND=gl`. See [chapter 21 wgpu/egui notes](#install-linux). winit ≥ 0.30 auto-selects the windowing-system backend from the standard `WAYLAND_DISPLAY` / `DISPLAY` env vars (the pre-0.29 `WINIT_UNIX_BACKEND` override no longer exists). |
@@ -55,17 +55,16 @@ The GUI's `Pinned:` labels are the CLI releases it was built
 against. `docs/manual-gui/pinned-upstream.toml` records the same tags
 for this manual. The GUI was built against:
 
-- `mnemonic-toolkit-v0.117.0`
-- `descriptor-mnemonic-md-cli-v0.28.0`
+- `mnemonic-toolkit-v0.118.0`
+- `descriptor-mnemonic-md-cli-v0.29.0`
 - `ms-cli-v0.28.0`
-- `mk-cli-v0.24.0`
-- `mr-cli-v0.1.0-alpha.7`
+- `mk-cli-v0.25.0`
+- `mr-cli-v0.1.0-alpha.9`
 - `mt-cli-v0.6.0`
 - `v0.18.0` (mnemonic-engrave, for `me`)
 
-The toolkit installer installs these releases, except a newer `mnemonic`,
-`md` and `mk` (see [When the installer is ahead of the GUI](#installer-ahead)) and
-`mr`, which it does not install. Run each binary with
+The toolkit installer installs these releases, except `mr`, which it does
+not install. Run each binary with
 `--version` to compare. The GUI checks
 only before a **Run that carries a secret**: it asks the binary for
 `--version` and refuses the Run unless the binary is the expected CLI
@@ -81,27 +80,6 @@ card. The GUI's secret channels were measured
 against exactly these binaries, so an older release can misread or
 refuse the channel spellings the GUI writes (for example `ms derive
 --passphrase @env:…` before `ms` 0.20). See [Version pinning](#version-pinning).
-
-## When the installer is ahead of the GUI {#installer-ahead}
-
-The toolkit installer currently installs three CLI releases newer than this
-GUI was built against: `mnemonic-toolkit-v0.118.0` (the GUI's label reads
-`Pinned: mnemonic 0.117.0`), `descriptor-mnemonic-md-cli-v0.29.0`
-(`Pinned: md 0.28.0`) and `mk-cli-v0.25.0` (`Pinned: mk 0.24.0`).
-`--version` printing the newer number is expected, and the GUI runs it: it
-asks for the pinned version or newer. Measured with `gui-schema`: the newer
-releases have one choice that the forms do not show,
-`template-with-fingerprints` of `--md1-form` (Bundle), and take none away.
-What reads differently in the output panel:
-
-- **`bundle` refuses a wallet in which two keys give one public key at one
-  address** (exit 2).
-- **`restore --md1` with a card that holds its keys refuses what it does not
-  use** (exit 64), such as the search flags or an `--account`.
-- **A key card that breaks a BIP 32 key rule is refused by every command that
-  reads it** (exit 2).
-- **A new `note:` for a wallet that nobody signed** says what to compare before
-  the wallet receives coins.
 
 ## When the GUI is older than the CLI
 

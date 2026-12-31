@@ -16,7 +16,7 @@ from this phrase — chain watchers have swept it continuously since
 2017. The literal secret — including a BIP-39 phrase on the slot editor's
 secret-bearing rows — is never drawn in the Preview or the run-confirm modal: on Linux each goes to
 `mnemonic` privately and the run-confirm modal shows only a reference
-(`--slot @0.phrase=-`, or `@env:MNEMONIC_GUI_S1` and so on for a second secret); on macOS and Windows the field is disabled (see [§14 Defense 2](#secret-handling) for the exact
+(`--slot @0.phrase=-`, or `@fd:3` and so on for a second secret); on macOS and Windows the field is disabled (see [§14 Defense 2](#secret-handling) for the exact
 masking semantics and the residual flag-name exposure). The
 cold/airgapped operational practice remains good hygiene for every
 secret-bearing invocation under this subcommand, even though it is no
@@ -557,6 +557,7 @@ GUI renders this flag with a `?` help-icon deep-linking here.
 
 - [`policy`](#mnemonic-bundle-md1-form-policy)
 - [`template`](#mnemonic-bundle-md1-form-template)
+- [`template-with-fingerprints`](#mnemonic-bundle-md1-form-template-with-fingerprints)
 
 ### `policy` {#mnemonic-bundle-md1-form-policy}
 
@@ -580,6 +581,11 @@ thresh policies, and `tr(NUMS, multi_a)`, emitting one keyless template
 key-ordering warning. Still refused: other single-key scripts — use
 `policy` for those. A wallet with a hardened step after a key (as in
 `/*h`) gets no cards in either form.
+
+### `template-with-fingerprints` {#mnemonic-bundle-md1-form-template-with-fingerprints}
+
+The same as `template`, with the master fingerprint of each key, for one wallet
+of two or more keys: it says which seed goes with which key.
 
 ## `--privacy-preserving` {#mnemonic-bundle-privacy-preserving}
 
@@ -758,9 +764,9 @@ mk1pppv6epqpcqjfn5hrpeutks2qvzg3vs70mejhk622ws2kgdemj2cd8zwj2skzx2wq0qw70l4q99vd
 mk1pppv6epp0f30mtxzd65mvwcur9usdatwuqvq6z70r9nwrgk6xn6l8gy6nv9ntxxnk03cwradr3dwn
 
 # md1 (wallet policy)
-md1pean9ssqyq802gggqpsq95peutks2z4qsjjn5z4jrwwujkrfcn5x7u88nrnyrygv
-md1pean9ss99gtpr98q8s808l6szjkxjt6r83rk2jg0cqns0f30mtxq4agmphnztunt
-md1pean9ssgym4fkca3cxteqm6kacqcp59u7xtxux3d5d847wsf4xclsk42kngjkxqx
+md1p4rspqsqyq802gggqpsq95peutks2x4zslhn90d555aq4vsmnhy4s6mew0chc9pj5w7
+md1p4rspqs9cn5j59s3jnsrcrhnlagpftrf9apnc3m9fy8uqfc85cha4nnwn0lgrgu5ya0
+md1p4rspqsgym4fkca3cxteqm6kacqcp59u7xtxux3d5d847wsf4xcljxz393hhvwmx
 ```
 
 Plus the engraving-card panel on stderr (rendered in the output

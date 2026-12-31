@@ -30,7 +30,7 @@ In the subcommand selector the form is titled **Member (a seat's descriptor)**.
 - [`--beyond-horizon`](#mr-member-beyond-horizon) — Hand out a member beyond the heir's default scan
 - [`--min-lead`](#mr-member-min-lead) — The minimum lead, in days (default 30)
 - [`--for-spend`](#mr-member-for-spend) — Print the member as the source of a spend: importdescriptors JSON (inactive, timestamp 0) on stdout, the spend recipe on stderr; skips the tip check, the deadline and horizon guardrails and the hand-out consents, but an open slot still needs --open-slot
-- [`--accept-stub-mismatch`](#mr-member-accept-stub-mismatch) — Seat a plate whose policy-id stub is not this card's
+- [`--accept-tie-mismatch`](#mr-member-accept-tie-mismatch) — Go on with key plates that name another wallet than the one the keys make
 - [`--accept-unconfirmed-seeds`](#mr-member-accept-unconfirmed-seeds) — Use seeds nothing on the card confirms
 - [`--seat-check`](#mr-member-seat-check) — A seat's seat check as its holder compared it, as the kit notes give it: the card's set id (or its 8-hex-digit prefix) and a colon (optional on a run of one card), then `@i=sc:` and the 32 hex digits; ties a seat nothing on the card ties, and refuses a different key
 - [`--min-deposit`](#mr-member-min-deposit) — The minimum sensible deposit to print, in sat (replaces the reference figure)
@@ -134,9 +134,9 @@ Number field. A whole number, at least 0 and at most 4294967295. The minimum lea
 
 Checkbox. Print the member as the source of a spend: importdescriptors JSON (inactive, timestamp 0) on stdout, the spend recipe on stderr; skips the tip check, the deadline and horizon guardrails and the hand-out consents, but an open slot still needs --open-slot.
 
-## `--accept-stub-mismatch` {#mr-member-accept-stub-mismatch}
+## `--accept-tie-mismatch` {#mr-member-accept-tie-mismatch}
 
-Checkbox. Seat a plate whose policy-id stub is not this card's.
+Checkbox. Go on with key plates that name another wallet than the one the keys make.
 
 ## `--accept-unconfirmed-seeds` {#mr-member-accept-unconfirmed-seeds}
 

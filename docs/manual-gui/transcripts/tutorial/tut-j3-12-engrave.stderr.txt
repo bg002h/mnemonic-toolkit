@@ -1,3 +1,6 @@
+note: after(1000000) is block height 1000000, not a date and not 1000000 blocks from now. Bitcoin mainnet reaches it about May 2027.
+note: after(1893456000) is the Unix time 1893456000: 1 January 2030, 00:00 UTC.
+warning: a hash path opens only with a secret of exactly 32 bytes (64 hex characters). mnemonic sees only the hash, so it cannot check that. The hash of anything else, such as the text of a passphrase or the 64 characters themselves, gives a path that nobody can ever spend. For a new wallet, `ms hashlock` makes a secret of the right length, and its hash.
 # === Wallet bundle: descriptor, mainnet ===
 # Cosigners:
 #   @0: (no ms1; watch-only),mk1:51636 (73c5da0a @ m/84'/0'/0')
@@ -17,3 +20,4 @@
 # Recovery: general policy, not k-of-n (the md1 policy decides which key sets can spend); keep all 11 signing keys, any hash preimages it names, and md1 (template card).
 note: the 11 key cards name wallet 06eadf6a
 note: stdout is watch-only — public keys only, cannot spend
+note: nothing in this descriptor proves who made it, and a [fingerprint] proves no key. Compare the rule, every whole key and the address with every other signer before the wallet receives coins: rule wsh(or_i(and_v(v:after(1000000),and_v(v:sha256(a84dce40975727c398023cfbd50d5db3b9662375521d0f1ac62dbd829b9a08ad),multi(3,@0[73c5da0a]/<0;1>/*,@1[73c5da0a]/<0;1>/*,@2[73c5da0a]/<0;1>/*))),or_i(and_v(v:after(1893456000),and_v(v:sha256(a84dce40975727c398023cfbd50d5db3b9662375521d0f1ac62dbd829b9a08ad),multi(2,@3[73c5da0a]/<0;1>/*,@4[b8688df1]/<0;1>/*,@5[b8688df1]/<0;1>/*))),or_i(and_v(v:older(65535),multi(2,@6[b8688df1]/<0;1>/*,@7[b8688df1]/<0;1>/*)),and_v(v:older(4255898),multi(1,@8[28645006]/<0;1>/*,@9[28645006]/<0;1>/*,@10[28645006]/<0;1>/*)))))), first address bc1q4g7564xxd9hj68hqwu5e558cqafhsklerkr0asfzqp6puq74veesrp6qss

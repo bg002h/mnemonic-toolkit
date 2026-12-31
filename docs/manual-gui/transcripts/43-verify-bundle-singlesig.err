@@ -3,11 +3,14 @@ warning: argument 8 (50 characters) looks like a secret (an ms1 share); it is no
         --ms1 -   (stdin, one card; or --ms1 @env:VAR)
 
   While a command runs, every user of this machine can read its arguments (`ps`, /proc/$PID/cmdline), and `mnemonic` cannot prevent that. Your shell has ALREADY written the line to its history. If other people have accounts here, treat the secret as seen.
-  TO PURGE WHAT ALREADY LEAKED -- match on the COMMAND, never on the secret, or you type it into history a second time. Run ALL of the steps: your shell is still holding that entry in MEMORY, so editing the history FILE alone changes nothing and the entry is written back when you exit.
-            zsh:    fc -W; sed -i '/\bmnemonic[^[:alnum:]_./-][^[:alnum:]_./-]*verify-bundle\b/d' "$HISTFILE"; h=$HISTSIZE; HISTSIZE=0; HISTSIZE=$h; fc -R
-            bash:   history -w; sed -i '/\bmnemonic[^[:alnum:]_./-][^[:alnum:]_./-]*verify-bundle\b/d' "$HISTFILE"; history -c; history -r
-            fish:   history clear-session
-            (fish's recipe clears the whole session's history, not just the leaked line -- unrelated commands from this shell go with it, and entries from EARLIER fish sessions are not reached, so run it in the shell that leaked. Every `history delete` spelling has to be handed the secret to match on at a prompt that records it, and --prefix blocks on that prompt without deleting anything.)
-            and `shred -u` any file you pasted it from.
-        (On zsh, `history -d` does NOT delete -- -d prints timestamps. It would report success and purge nothing. Editing the file on its own is the SAME trap, measured on stock zsh 5.9.2 and bash 5: the entry is only in memory, sed exits 0 having changed a file that never held it, and the shell saves it at exit anyway.)
-  Then look at your history and see that the entry is gone; do not type the secret to search for it. If it is still there, run the steps again with `mnemonic` in place of `mnemonic[^[:alnum:]_./-][^[:alnum:]_./-]*verify-bundle`: that removes every line that names `mnemonic`.
+  YOUR SHELL MAY HAVE KEPT THIS COMMAND, WITH THE SECRET, IN ITS HISTORY. If the secret guards real money, the safe way is a new one: copies can stay behind that nobody finds.
+  To take the command out, close every other terminal (tmux and screen sessions too), and in this one type:
+    bash or zsh:  f=$HISTFILE; unset HISTFILE; nano "$f"
+                  then delete every line of the command, and save.
+    fish:         history merge
+                  history delete --contains "mnemonic verify-bundle"
+                  then answer with the number of every line that shows the command, each typed twice with two dots, as in 1..1 or 1..1 2..2
+  Look for the command, never for the secret: typing the secret would put it there again.
+  This does not prove that the secret is gone: your editor, your shell or a backup can hold a copy.
+  Then delete any file you pasted the secret from.
+  Last, close this terminal too: until then the up arrow can bring the command back.

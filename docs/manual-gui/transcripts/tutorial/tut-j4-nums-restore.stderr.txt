@@ -1,2 +1,2 @@
-UNVERIFIED: no --from/--cosigner cross-check supplied; verify each cosigner fingerprint above against your records before importing
+UNVERIFIED: no --from/--cosigner cross-check supplied. The card states each fingerprint, and a fingerprint proves no key: a changed card can have your cosigner's fingerprint beside a stranger's key. Before importing, give each cosigner's own key card or xpub, not one copied from this card, with --cosigner @N=<mk1|xpub>, and compare the rule and the first address with ones you know
 note: stdout is watch-only — public keys only, cannot spend

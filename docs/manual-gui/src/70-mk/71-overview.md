@@ -8,8 +8,8 @@ names the wallet or wallets it belongs to, each by a tie of 8 hex
 characters, unless it was made with `--untied`.
 
 The `mk` tab's pinned upstream version is
-`mk-cli v0.24.0` (per `docs/manual-gui/pinned-upstream.toml`).
-Pinned-banner format `Pinned: mk 0.24.0`.
+`mk-cli v0.25.0` (per `docs/manual-gui/pinned-upstream.toml`).
+Pinned-banner format `Pinned: mk 0.25.0`.
 
 ## Subcommand index
 
@@ -50,7 +50,7 @@ The eight subcommands group into four families:
 
 All eight subcommands follow the same form scaffolding described
 in [chapter 31](#first-launch-walkthrough): top-of-form
-`Pinned: mk 0.24.0` label + subcommand selector ComboBox +
+`Pinned: mk 0.25.0` label + subcommand selector ComboBox +
 per-subcommand `?` help-icon; per-flag widgets; an action bar
 with **Copy command**, **Run** buttons; an always-on `Preview:`
 line. None of the mk-tab subcommands accept slot input

@@ -7,8 +7,8 @@ wallet-policy template plus the bound public-key references that
 the bundle's `mk1` cards carry.
 
 The `md` tab's pinned upstream version is
-`md-cli v0.28.0` (per `docs/manual-gui/pinned-upstream.toml`).
-Pinned-banner format `Pinned: md 0.28.0`. It reads the `md1` cards of
+`md-cli v0.29.0` (per `docs/manual-gui/pinned-upstream.toml`).
+Pinned-banner format `Pinned: md 0.29.0`. It reads the `md1` cards of
 the current format only (see [Older cards](#older-cards)).
 
 ## Subcommand index
@@ -79,9 +79,9 @@ path (consistent with the bundle/verify-bundle worked examples
 in chapter 42 / 43). The three canonical `md1` strings are:
 
 ```text
-md1pean9ssqyq802gggqpsq95peutks2z4qsjjn5z4jrwwujkrfcn5x7u88nrnyrygv
-md1pean9ss99gtpr98q8s808l6szjkxjt6r83rk2jg0cqns0f30mtxq4agmphnztunt
-md1pean9ssgym4fkca3cxteqm6kacqcp59u7xtxux3d5d847wsf4xclsk42kngjkxqx
+md1p4rspqsqyq802gggqpsq95peutks2x4zslhn90d555aq4vsmnhy4s6mew0chc9pj5w7
+md1p4rspqs9cn5j59s3jnsrcrhnlagpftrf9apnc3m9fy8uqfc85cha4nnwn0lgrgu5ya0
+md1p4rspqsgym4fkca3cxteqm6kacqcp59u7xtxux3d5d847wsf4xcljxz393hhvwmx
 ```
 
 These are public material — `md1` cards encode wallet-policy

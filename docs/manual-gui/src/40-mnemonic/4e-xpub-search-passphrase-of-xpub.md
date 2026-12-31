@@ -247,8 +247,8 @@ path-lookup separately via [`path-of-xpub`](#mnemonic-xpub-search-path-of-xpub).
 2. Type the seed into **`--phrase`** and the candidate passphrase
    into **`--passphrase`**. Only one secret can use stdin per run, so
    on Linux the GUI sends the phrase over `--phrase-stdin` and the
-   passphrase, which has no stdin left, through its own environment
-   variable (`--passphrase @env:MNEMONIC_GUI_S1`); neither reaches argv. See
+   passphrase, which has no stdin left, through a descriptor of its
+   own (`--passphrase @fd:3`); neither reaches argv. See
    [Secret channels](#secret-channels).
 3. Paste the target xpub (or `mk1` card) into `--target-xpub`, and
    choose its network in `--network`.

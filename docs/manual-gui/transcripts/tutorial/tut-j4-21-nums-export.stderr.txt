@@ -1,1 +1,2 @@
 note: stdout is watch-only — public keys only, cannot spend
+note: nothing in this descriptor proves who made it, and a [fingerprint] proves no key. Compare the rule, every whole key and the address with every other signer before the wallet receives coins: rule tr(50929b74c1a04954b78b4b6035e97a5e078a5a0f28ec96d547bfee9ace803ac0,sortedmulti_a(2,@0[73c5da0a]/<0;1>/*,@1[b8688df1]/<0;1>/*,@2[28645006]/<0;1>/*)), first address bc1p550zvnachy40z6hh8llka93mkm0c3635samp264ck6rfd0dcdc8s00n8c8

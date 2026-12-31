@@ -398,7 +398,7 @@ syntax and refusal table at the matching per-flag section.
 [`--accept-clamped`](#mr-member-accept-clamped) ·
 [`--accept-deadline`](#mr-member-accept-deadline) ·
 [`--accept-seed-language`](#mr-member-accept-seed-language) ·
-[`--accept-stub-mismatch`](#mr-member-accept-stub-mismatch) ·
+[`--accept-tie-mismatch`](#mr-member-accept-tie-mismatch) ·
 [`--accept-tip`](#mr-member-accept-tip) ·
 [`--accept-unconfirmed-seeds`](#mr-member-accept-unconfirmed-seeds) ·
 [`--as`](#mr-member-as) ·
@@ -432,7 +432,7 @@ syntax and refusal table at the matching per-flag section.
 [`--accept-clamped`](#mr-address-accept-clamped) ·
 [`--accept-deadline`](#mr-address-accept-deadline) ·
 [`--accept-seed-language`](#mr-address-accept-seed-language) ·
-[`--accept-stub-mismatch`](#mr-address-accept-stub-mismatch) ·
+[`--accept-tie-mismatch`](#mr-address-accept-tie-mismatch) ·
 [`--accept-tip`](#mr-address-accept-tip) ·
 [`--accept-unconfirmed-seeds`](#mr-address-accept-unconfirmed-seeds) ·
 [`--beyond-horizon`](#mr-address-beyond-horizon) ·

@@ -202,15 +202,14 @@ The GUI renders this as a Text widget with `repeatable: true` and
 modal at paste time and opens the run-confirm modal before
 subprocess spawn. The seed is never drawn in the Preview or the run-confirm modal, and on Linux it
 never reaches argv either: each `--ms1` row goes to the toolkit
-through the GUI's own environment variable (see
+through a descriptor of its own (see
 [Env-var seed channel](#iw-env-var-channel) below).
 
 ### Env-var seed channel {#iw-env-var-channel}
 
 On Linux the GUI does this for you: a seed typed into a `--ms1` or
-secret `--slot` row is placed in a variable of the child process
-(`MNEMONIC_GUI_S0`, `MNEMONIC_GUI_S1`, …) and the toolkit is handed
-`--ms1 @env:MNEMONIC_GUI_S0`, so the seed never appears on argv (see
+secret `--slot` row goes to a file descriptor of the child process
+and the toolkit is handed `--ms1 @fd:3` (a second one `@fd:4`), so the seed never appears on argv (see
 [Secret channels](#secret-channels-linux)). You can also type
 `@env:MY_VAR` into the row, with `MY_VAR` exported in the shell that
 launched the GUI: the **GUI** then reads `MY_VAR` itself and sends its
@@ -395,7 +394,7 @@ embedded in the descriptor's key sources.
 7. Click **Run**.
    - If a `--ms1` or secret-bearing `--slot` row is filled, the
      run-confirm modal opens. On Linux its argv shows only
-     `--ms1 @env:MNEMONIC_GUI_S0`, and its **Secrets:** line names the
+     `--ms1 @fd:3`, and its **Secrets:** line names the
      channel; on macOS and Windows these rows are disabled. The
      seed is never drawn in the Preview or the run-confirm modal. Confirm.
    - Output panel renders the synthesized engraving cards (stdout)
@@ -439,7 +438,7 @@ writes a `note:` on stderr. Read it there: the exit line stays `exit: 0 — done
 The full refusal + advisory matrix lives in the CLI manual at
 [`mnemonic import-wallet` refusals](#mnemonic-import-wallet). Key
 GUI-relevant behaviors: on Linux a typed `--ms1` value never reaches
-argv (the GUI sends it through its own environment variable); on
+argv (the GUI sends it through a descriptor of its own); on
 macOS and Windows the rows are disabled and nothing goes on argv (see
 [§9.3](#iw-env-var-channel)). Bitcoin
 Core round-trip DROPS the `timestamp` / `next` / `next_index`

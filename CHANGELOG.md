@@ -8,6 +8,8 @@ Releases under the `tech-manual-vX.Y.Z` tag namespace are documented inline belo
 
 ## [Unreleased]
 
+**The manual and the installer move to `mnemonic-gui-v0.77.0`.** The GUI pins the releases that the installer installs (`mr`, which it does not install, at 0.1.0-alpha.9), so `[installer-ahead]` and §82's *When the installer is ahead of the GUI* section are gone.
+
 ## mnemonic-toolkit [0.118.0] — 2026-12-31
 
 - **Fix (funds): the advice no longer offers a fingerprint as the check of a key.** A changed card, file or descriptor can
