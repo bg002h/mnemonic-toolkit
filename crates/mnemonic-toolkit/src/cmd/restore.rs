@@ -2587,18 +2587,20 @@ pub(crate) fn address_apart_from_twin(
     let mut there = vec![];
     'search: for index in ctx.search_addr_min..ctx.search_addr_max {
         for &chain in chains {
-            if script_pubkey_at(&desc, chain, index)? == target {
+            // A wallet of bare `/*` keys has no change address: no match, as in the search.
+            if script_pubkey_at(&desc, chain, index).is_ok_and(|script| script == target) {
                 there = whole_multis_at(&desc, chain, index)?;
                 break 'search;
             }
         }
     }
-    // A `multi` whose keys are not in sorted order there shares it with no other.
+    // A `multi` whose keys are not in sorted order there shares it with no other. Of one
+    // key both kinds are the same script everywhere, so it never tells anything apart.
     let twins: Vec<(usize, Vec<usize>)> = there
         .into_iter()
         .enumerate()
         .filter_map(|(leaf, multi)| multi.map(|(sorted, order)| (leaf, sorted, order)))
-        .filter(|(_, sorted, order)| *sorted || order.is_sorted())
+        .filter(|(_, sorted, order)| order.len() > 1 && (*sorted || order.is_sorted()))
         .map(|(leaf, _, order)| (leaf, order))
         .collect();
     if twins.is_empty() {

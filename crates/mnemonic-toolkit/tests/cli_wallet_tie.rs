@@ -1343,6 +1343,101 @@ fn restore_by_address_asks_for_a_multisig_in_a_tree_of_two_leaves() {
     assert!(r.err.contains(&note), "{note}\n{}", r.err);
 }
 
+/// A leaf `multi_a(1,B)` beside the multisig: of one key both kinds are the same
+/// script, so that leaf must not keep the other one from being told apart.
+#[test]
+fn restore_by_address_asks_for_a_multisig_beside_a_leaf_of_one_key() {
+    use miniscript::{Descriptor, DescriptorPublicKey};
+    const NUMS: &str = "50929b74c1a04954b78b4b6035e97a5e078a5a0f28ec96d547bfee9ace803ac0";
+    let key = |n: &str| {
+        let (_, fp) = FPS.iter().find(|(name, _)| *name == n).unwrap();
+        format!("[{fp}/{P48}]{}/<0;1>/*", strings(&format!("tpub_{n}"))[0])
+    };
+    let [b, a, c] = ["B", "A", "C"].map(key);
+    let policy = |kind: &str| format!("tr({NUMS},{{multi_a(1,{b}),{kind}(2,{a},{c})}})");
+    let wallet = |kind: &str, index: u32| {
+        let both = Descriptor::<DescriptorPublicKey>::from_str(&policy(kind)).unwrap();
+        let receive = both.into_single_descriptors().unwrap().remove(0);
+        let one = receive.derive_at_index(index).unwrap();
+        one.address(bitcoin::Network::Signet).unwrap().to_string()
+    };
+    let (card, real) = ("multi_a", "sortedmulti_a");
+    let apart = (0..)
+        .find(|i| wallet(card, *i) != wallet(real, *i))
+        .unwrap();
+    let shared = (0..20)
+        .find(|i| wallet(card, *i) == wallet(real, *i))
+        .unwrap();
+    let target = wallet(real, shared);
+    let policy = policy(card);
+    let bundled = ["bundle", "--network", "signet", "--descriptor", &policy];
+    let bundled = mnemonic(&[&bundled[..], &["--md1-form", "template"]].concat());
+    assert_eq!(bundled.code, 0, "{}", bundled.err);
+    let mut args = vec!["--network", "signet", "--from", SEED_A];
+    args.extend(["--search-address", &target]);
+    for md1 in bundled.out.lines().filter(|l| l.starts_with("md1")) {
+        args.extend(["--md1", md1]);
+    }
+    let (b0, c0) = (strings("B0"), strings("C0"));
+    for card in b0.iter().chain(&c0) {
+        args.extend(["--cosigner", card]);
+    }
+    let a0 = strings("A0");
+    let plates = [&a0, &b0, &c0].into_iter().flatten();
+    let plates: Vec<&str> = plates.flat_map(|card| ["--mk1", card]).collect();
+    for r in [
+        mnemonic(&[&["restore"], &args[..]].concat()),
+        mnemonic(&[&["verify-bundle"], &args[..], &plates[..]].concat()),
+    ] {
+        assert_eq!(r.code, 0, "{}", r.err);
+        assert!(r.says(&format!("warning: {BY_ADDRESS}")), "{}", r.err);
+        let note = format!(
+            "note: address {apart} (chain 0, index {apart}) is {} ",
+            wallet(card, apart)
+        );
+        assert!(r.err.contains(&note), "{note}\n{}", r.err);
+    }
+}
+
+/// Keys that end in a bare `/*` make no change addresses. `--search-chain both`,
+/// which the NO MATCH note names, finds the receive address all the same.
+#[test]
+fn restore_by_address_of_a_wallet_without_change_addresses() {
+    use miniscript::{Descriptor, DescriptorPublicKey};
+    let key = |n: &str| {
+        let (_, fp) = FPS.iter().find(|(name, _)| *name == n).unwrap();
+        format!("[{fp}/{P48}]{}/*", strings(&format!("tpub_{n}"))[0])
+    };
+    let policy = format!("wsh(sortedmulti(2,{},{}))", key("A"), key("B"));
+    let wallet = Descriptor::<DescriptorPublicKey>::from_str(&policy).unwrap();
+    let address = |index: u32| {
+        let one = wallet.derive_at_index(index).unwrap();
+        one.address(bitcoin::Network::Signet).unwrap().to_string()
+    };
+    let bundled = ["bundle", "--network", "signet", "--descriptor", &policy];
+    let bundled = mnemonic(&[&bundled[..], &["--md1-form", "template"]].concat());
+    assert_eq!(bundled.code, 0, "{}", bundled.err);
+    let (a0, b0) = (strings("A0"), strings("B0"));
+    for index in 0..4 {
+        let target = address(index);
+        let mut args = vec!["--network", "signet", "--from", SEED_A];
+        args.extend(["--search-address", &target, "--search-chain", "both"]);
+        for md1 in bundled.out.lines().filter(|l| l.starts_with("md1")) {
+            args.extend(["--md1", md1]);
+        }
+        b0.iter().for_each(|c| args.extend(["--cosigner", c]));
+        let plates = a0.iter().chain(&b0).flat_map(|c| ["--mk1", c]);
+        let plates: Vec<&str> = plates.collect();
+        for r in [
+            mnemonic(&[&["restore"], &args[..]].concat()),
+            mnemonic(&[&["verify-bundle"], &args[..], &plates[..]].concat()),
+        ] {
+            assert_eq!(r.code, 0, "address {index}: {}", r.err);
+            assert!(r.out.contains(&address(0)), "{}", r.out);
+        }
+    }
+}
+
 /// The receive address at `index` of the 2-of-2 `wsh` wallet of `keys` in this
 /// order, by rust-bitcoin alone.
 fn two_keys(sorted: bool, keys: [bitcoin::bip32::Xpub; 2], index: u32) -> String {
