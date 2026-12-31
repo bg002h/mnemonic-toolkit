@@ -15,7 +15,7 @@
   --json                  checkbox  -> [ ] off
   --no-engraving-card     checkbox  -> [ ] off
   --multisig-path-family  dropdown[(choose),bip48,bip87]  -> <empty> [disabled]
-  --md1-form              dropdown[policy,template]  -> policy
+  --md1-form              dropdown[policy,template,template-with-fingerprints]  -> policy
   --untied                checkbox  -> [ ] off
   --privacy-preserving    checkbox  -> [ ] off
   --self-check            checkbox  -> [ ] off

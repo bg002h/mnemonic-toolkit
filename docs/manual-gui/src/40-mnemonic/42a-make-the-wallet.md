@@ -44,8 +44,9 @@ against the seed, and writes the wallet files. The result area then shows:
   Bitcoin Core, make a new wallet with private keys disabled. Press **Copy the
   command for Bitcoin Core's console**, and paste it in Window > Console with
   that wallet chosen. The window also shows the line for a terminal;
-- `one-click-wallet-sparrow.json`, the wallet file for Sparrow: File > Import
-  Wallet;
+- `one-click-wallet-sparrow.json`, the wallet file for Sparrow. In Sparrow,
+  choose File > Import Wallet, scroll down to "Sparrow" and press its
+  "Import File..." button;
 - the key card (`mk1`), the wallet card (`md1`) and, masked until you tick
   **reveal**, the seed card (`ms1`).
 
@@ -54,6 +55,10 @@ and amounts, but cannot spend. Whoever has the seed card can spend everything:
 save it, and anything else that holds the seed, only in `/run/seed`.
 
 The program does not change or delete the seed file.
+
+A press of "Make the wallet" that makes no cards, for example because the wallet
+files are there already, keeps the earlier result on the screen, below the new
+error.
 
 ## Afterwards {#one-click-wallet-close}
 

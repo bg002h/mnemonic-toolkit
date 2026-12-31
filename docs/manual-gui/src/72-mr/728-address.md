@@ -30,7 +30,7 @@ In the subcommand selector the form is titled **Address (a receive or change add
 - [`--accept-deadline`](#mr-address-accept-deadline) — Accept a deadline already past or closer than --min-lead
 - [`--beyond-horizon`](#mr-address-beyond-horizon) — Hand out a member beyond the heir's default scan
 - [`--min-lead`](#mr-address-min-lead) — The minimum lead, in days (default 30)
-- [`--accept-stub-mismatch`](#mr-address-accept-stub-mismatch) — Seat a plate whose policy-id stub is not this card's
+- [`--accept-tie-mismatch`](#mr-address-accept-tie-mismatch) — Go on with key plates that name another wallet than the one the keys make
 - [`--accept-unconfirmed-seeds`](#mr-address-accept-unconfirmed-seeds) — Use seeds nothing on the card confirms
 - [`--seat-check`](#mr-address-seat-check) — A seat's seat check as its holder compared it, as the kit notes give it: the card's set id (or its 8-hex-digit prefix) and a colon (optional on a run of one card), then `@i=sc:` and the 32 hex digits; ties a seat nothing on the card ties, and refuses a different key
 - [`--min-deposit`](#mr-address-min-deposit) — The minimum sensible deposit to print, in sat (replaces the reference figure)
@@ -127,9 +127,9 @@ Checkbox. Hand out a member beyond the heir's default scan.
 
 Number field. A whole number, at least 0 and at most 4294967295. The minimum lead, in days (default 30). The CLI's default is `30`.
 
-## `--accept-stub-mismatch` {#mr-address-accept-stub-mismatch}
+## `--accept-tie-mismatch` {#mr-address-accept-tie-mismatch}
 
-Checkbox. Seat a plate whose policy-id stub is not this card's.
+Checkbox. Go on with key plates that name another wallet than the one the keys make.
 
 ## `--accept-unconfirmed-seeds` {#mr-address-accept-unconfirmed-seeds}
 

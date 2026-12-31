@@ -180,8 +180,8 @@ the threat-model rationale.
 
 **The phrase is not in the argv at all.** On Linux the GUI sends it
 to the child on its standard input and passes `mnemonic` the reference
-`phrase=-` (a run with several secrets gives stdin to one, then a pipe
-or `MNEMONIC_GUI_S0`-style environment variables to the rest);
+`phrase=-` (a run with several secrets gives stdin to one, and a
+descriptor of its own, such as `@fd:3`, to each of the rest);
 the **Secrets:** line says so, and `(typed)` says the value came from
 the field. The same argv and line appear under the form's `Preview:`
 before you click **Run**. On macOS and Windows the secret field is
@@ -259,7 +259,7 @@ copy and **reveal** together.
   scrollback.
 - It does **not** echo secrets in the `argv:` line. On Linux the
   line shows the private references the run used
-  (`phrase=-`, `phrase=@env:MNEMONIC_GUI_S0`, `--passphrase-stdin`). The flag
+  (`phrase=-`, `phrase=@fd:3`, `--passphrase-stdin`). The flag
   NAMES remain visible (the same residual exposure as the modal).
 
 The next chapter (33) covers the `?` help-icons that deep-link

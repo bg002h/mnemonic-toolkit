@@ -119,12 +119,8 @@ until EOF.
 The output panel emits exit 0 and stdout:
 
 ```{.text include="75-mk-verify-bare.out"}
-OK: mk1 string(s) decode cleanly (and any --xpub / --origin-* / --tie / --untied / --from-md1 inputs match)
+OK: mk1 string(s) decode cleanly. Nothing was given to compare the card with
 ```
-
-(The suffix mentions the content-match flags unconditionally per
-`cmd/verify.rs:128-137`; the trailing parenthetical is literal
-even when no content-match flags were supplied.)
 
 This run compared no wallet: none was given. The exit line therefore
 reads `exit: 0 — done, but the wallet tie of a key card was not

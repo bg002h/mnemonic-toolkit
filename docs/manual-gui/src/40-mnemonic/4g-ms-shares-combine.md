@@ -172,13 +172,13 @@ plain recovered-secret line.
    the value editors (they show the shares).
 3. Leave `--to` at its default `phrase` and `--language` at `english`.
 4. On Linux the `Preview:` line resembles (the first share goes over stdin,
-   the next through its own environment variable; on macOS and Windows the
+   the next through a descriptor of its own; on macOS and Windows the
    field is disabled):
 
    ```text
-   mnemonic ms-shares combine --share - --share @env:MNEMONIC_GUI_S1 …
+   mnemonic ms-shares combine --share - --share @fd:3 …
      --share ← stdin via `-` + '\r\n' (typed)
-     --share ← env MNEMONIC_GUI_S1 (typed)
+     --share ← socket fd via `@fd:3` + '\r\n' (typed)
    ```
 
 5. Click **Run**; redact-confirm in the modal.

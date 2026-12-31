@@ -20,7 +20,7 @@ four regions, top to bottom:
   `mnemonic`, `md`, `ms`, `mk`, `mr`, `mt`, `me`. The active tab is
   marked with `◀`. Every journey in this book stays on the `mnemonic`
   tab. A CLI missing from your `$PATH` would render greyed out.
-- **The subcommand row.** A `Pinned: mnemonic 0.117.0` label, the
+- **The subcommand row.** A `Pinned: mnemonic 0.118.0` label, the
   **subcommand** ComboBox (the drop-down that selects `bundle`,
   `convert`, `export-wallet`, `restore`, and so on), and a `?`
   help-icon that deep-links into the reference manual.
@@ -69,7 +69,7 @@ bytes; read the screenshot for what the panel looks like in the app.
 
 ## Why the outputs are reproducible
 
-The book pins a single **tier**: the `Pinned: mnemonic 0.117.0` line you
+The book pins a single **tier**: the `Pinned: mnemonic 0.118.0` line you
 see in every shot is the command-line release the GUI was built
 against. The capture harness refuses to render or run a single step
 unless every spawned CLI reports that exact version — a wrong-tier
@@ -114,8 +114,9 @@ Journey 1 shots:
   secret saying how it travels (`` --slot @N.phrase= ← stdin via `-` +
   '\r\n' (typed) ``). Chapter 14 explains how stdin is assigned. A stdin-only
   secret takes priority, then the first input with its own `--…-stdin`
-  switch, then the first that takes `-`. Other secrets use inherited pipes
-  or child-only environment variables where supported.
+  switch, then the first that takes `-`. Every other secret
+  gets a descriptor of its own (`@fd:3`), or a child-only environment variable
+  where the program takes no descriptor.
 - **The confirm modal.** The "Confirm secret-bearing run" dialog lists
   the same argument vector and the same per-secret lines, and makes you
   click **Run** a second time before anything spawns.

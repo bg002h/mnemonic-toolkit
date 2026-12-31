@@ -26,7 +26,7 @@ The worked example uses the canonical all-`abandon` BIP-39 test vector.
 **Never engrave or fund** a wallet derived from this phrase — chain
 watchers have swept it continuously since 2017. The literal secret — the `--from` own-seed and any `--passphrase` —
 is never drawn in the Preview or the run-confirm modal: on Linux both go to `mnemonic` privately
-(`phrase=@env:MNEMONIC_GUI_S0`, `--passphrase-stdin`) and the
+(`phrase=@fd:3`, `--passphrase-stdin`) and the
 run-confirm modal shows only those references; on macOS and Windows the field is disabled (see [§14 Defense 2](#secret-handling) for the
 masking semantics and the residual flag-name exposure). Restore is
 watch-only-out: no `xprv` / WIF / seed reaches stdout, stderr, or
@@ -91,7 +91,7 @@ Without it Run stays off with
 The value is the master secret, and a run with it raises the
 run-confirm modal, which shows
 `phrase=-` on Linux (the phrase goes on stdin; it is
-`phrase=@env:MNEMONIC_GUI_S0` when another secret of the run, such as a
+`phrase=@fd:3` when another secret of the run, such as a
 `--passphrase` with its own stdin switch, already has stdin); on macOS
 and Windows the field is disabled.
 On the command line the suffix `=-` reads from stdin; in the GUI a

@@ -194,23 +194,18 @@
 # v0.75.0 -> v0.76.0 ("Make the wallet"): the only pin change is
 # mnemonic-toolkit-v0.116.0 -> mnemonic-toolkit-v0.117.0, which the installer
 # already installs, so the [installer-ahead] table is gone.
+#
+# v0.76.0 -> v0.77.0: mnemonic-toolkit 0.118.0, md-cli 0.29.0, mk-cli 0.25.0 and
+# mr-cli 0.1.0-alpha.9. ms, mt and me stay. The installer installs these, so
+# the [installer-ahead] table is gone.
 [mnemonic-gui]
-tag = "mnemonic-gui-v0.76.0"
+tag = "mnemonic-gui-v0.77.0"
 
 [manual-gui]
-toolkit-tag-implied = "mnemonic-toolkit-v0.117.0"
-md-cli-tag-implied  = "descriptor-mnemonic-md-cli-v0.28.0"
-ms-cli-tag-implied  = "ms-cli-v0.28.0"
-mk-cli-tag-implied  = "mk-cli-v0.24.0"
-mr-cli-tag-implied  = "mr-cli-v0.1.0-alpha.7"
-mt-cli-tag-implied  = "mt-cli-v0.6.0"
-me-tag-implied      = "v0.18.0"
-
-# mnemonic-toolkit 0.118.0, md-cli 0.29.0 and mk-cli 0.25.0 are out before the
-# GUI pins them: the installer runs ahead on mnemonic, md and mk. Remove this
-# table, and the section {#installer-ahead} in
-# src/80-troubleshooting/82-binary-and-launch.md, when the GUI's pins move.
-[installer-ahead]
 toolkit-tag-implied = "mnemonic-toolkit-v0.118.0"
 md-cli-tag-implied  = "descriptor-mnemonic-md-cli-v0.29.0"
+ms-cli-tag-implied  = "ms-cli-v0.28.0"
 mk-cli-tag-implied  = "mk-cli-v0.25.0"
+mr-cli-tag-implied  = "mr-cli-v0.1.0-alpha.9"
+mt-cli-tag-implied  = "mt-cli-v0.6.0"
+me-tag-implied      = "v0.18.0"

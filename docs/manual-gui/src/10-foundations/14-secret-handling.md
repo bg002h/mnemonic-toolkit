@@ -79,7 +79,7 @@ requiring a deliberate click. This guards against:
 What the modal shows depends on how the secret travels (see
 [Secret channels](#secret-channels) below). On Linux no secret is on
 the command line at all: the modal's argv carries only a private
-reference such as `phrase=-`, `phrase=@env:MNEMONIC_GUI_S0` or
+reference such as `phrase=-`, `phrase=@fd:3` or
 `--passphrase-stdin`, its first line reads *"This invocation sends
 these secrets privately to mnemonic:"*, and a **Secrets:** list names
 each secret and its channel. On macOS and Windows no secret goes on
@@ -91,8 +91,8 @@ secret field is disabled (see
 `--slot @N.phrase=`), so anything that can read the screen can tell a
 secret-bearing run is in progress. The secret never reaches the
 child's command line, so another user's `ps` does not show it: on
-Linux it reaches the child through its standard input, a pipe, or (the
-last resort) its environment. In every case the secret is
+Linux it reaches the child through its standard input, a descriptor of
+its own, or (the last resort) its environment. In every case the secret is
 still in the GUI's memory until the on-exit zeroize sweep runs (see
 Defense 3).
 
@@ -200,24 +200,27 @@ CLI. It tries them in this order:
   inputs in one run are refused); otherwise the first input, in
   argument order, with its own `--…-stdin` switch; otherwise the first
   remaining secret whose input takes `-`.
-- **A pipe.** For a secret that cannot have stdin (it is taken), a pipe
-  the child inherits, named on the command line as `/dev/fd/N` (for
+- **A descriptor of its own.** For a secret that cannot have stdin (it
+  is taken), a file descriptor the child inherits. `mnemonic` takes it as
+  `@fd:3` in the place of the value: `--from phrase=@fd:3`,
+  `--slot @0.phrase=@fd:3`. Another CLI takes it as a path (for
   example `--in /dev/fd/3`). The payload is written and closed before
   the child starts; it is limited to 4096 bytes.
 - **Its own environment variable**, the fallback. The GUI puts the value
   in a variable of the child process, `MNEMONIC_GUI_S0`,
-  `MNEMONIC_GUI_S1`, …, and passes the CLI's own reference to it: `--from
-  phrase=@env:MNEMONIC_GUI_S0`, `--slot @0.phrase=@env:MNEMONIC_GUI_S0`.
+  `MNEMONIC_GUI_S1`, …, and passes the CLI's own reference to it:
+  `--passphrase @env:MNEMONIC_GUI_S1`. Only `ms derive` from a phrase or a
+  hex value with a passphrase still needs it.
   Before spawning it removes every `MNEMONIC_GUI_*` variable it
   inherited, so only its own are set. A run with several secrets thus
-  has one on stdin and the rest on pipes or in variables; if no channel
+  has one on stdin and the rest on descriptors or in variables; if no channel
   is left for one of them, the run is refused.
 
 The command line then carries only these references. For example,
 `restore` with a typed phrase and passphrase runs as
 
 ```text
-mnemonic restore --from 'phrase=@env:MNEMONIC_GUI_S0' --format bitcoin-core --scheme bip84 --network mainnet --language english --passphrase-stdin
+mnemonic restore --from 'phrase=@fd:3' --format bitcoin-core --scheme bip84 --network mainnet --language english --passphrase-stdin
 ```
 
 with no `--allow-argv-secret` and no CLI warning about argv.
@@ -240,7 +243,7 @@ the characters themselves as your secret**, on any OS:
   `@env:VAR`.
 
 A consequence: a secret that is literally `-`, or that starts with
-`@env`, cannot be entered in the GUI at all (see the lookalike rule
+`@env` or `@fd:`, cannot be entered in the GUI at all (see the lookalike rule
 below). Nobody should choose such a passphrase.
 
 ### Refusals {#secret-channels-refusals}
@@ -259,7 +262,7 @@ the GUI's source and its own tests:
 | `@env:VAR`, `VAR` empty | `C1-env-empty` | `$VAR` is empty (after the CLI's @env: rule) |
 | `@env:my_var` (not `[A-Z_][A-Z0-9_]*`) | `C1-bad-name` | `"my_var" is not a valid name ([A-Z_][A-Z0-9_]*)` |
 | `@env:MNEMONIC_GUI_S0` | `C1-reserved-name` | MNEMONIC_GUI_* names are the GUI's own |
-| a value that reads like `-` or `@env…` after normalizing: ` - `, `@ENV:X`, `@environment`, a zero-width space before `-`, a full-width hyphen-minus (U+FF0D), or a variable holding `@env:OTHER` | `value-looks-like-a-channel` | after trimming and case-folding this value reads like `-` or `@env…`, which a CLI may treat as a channel; nobody wants that as a secret |
+| a value that reads like `-`, `@env…` or `@fd:…` after normalizing: ` - `, `@ENV:X`, `@environment`, a zero-width space before `-`, a full-width hyphen-minus (U+FF0D), or a variable holding `@env:OTHER` | `value-looks-like-a-channel` | after trimming and case-folding this value reads like `-`, `@env…` or `@fd:…`, which a CLI may treat as a channel; nobody wants that as a secret |
 | a value ending in CR or LF: typed, or read from a variable that still ends in one after the CLI's `@env:` rule (see below) | `value-ends-in-newline` | the value ends in a newline or CR (check how the variable was set); CLIs differ in how many they strip, so the GUI does not send it |
 | a value containing a NUL byte | `nul-in-value` | the value contains a NUL byte |
 | any secret, on macOS or Windows | `secret-field-linux-only` | secret input over a private channel is Linux-only in this release; on this system, give the file in `<flag>` instead (or: use the CLI directly) |
@@ -267,12 +270,12 @@ the GUI's source and its own tests:
 | a private key or `ms1` card in a public-only field | `private-key-in-public-field` | this field takes public values only; it holds a private key or an ms1 card, which would go to the CLI on its command line (and the CLI refuses it). Remove it |
 | text that does not parse as its public type in a public node or slot row | `invalid-public-input` | the input does not parse as the selected public node type (or: public slot type) |
 | 12 to 24 words from one BIP-39 list in a public text field | `invalid-public-input` | this looks like seed words; a public field never takes a seed, and this value is not run, copied or saved: clear the field |
-| more secrets than channels (stdin taken, no pipe or environment route) | `no-channel-left` | stdin already used and no env/fd channel |
+| more secrets than channels (stdin taken, no descriptor or environment route) | `no-channel-left` | stdin already used and no env/fd channel |
 
 The **lookalike rule** normalizes the value first (Unicode NFKC,
 control and invisible format characters removed, surrounding
 whitespace stripped, case folded) and refuses it if the result is `-`
-or starts with `@env`. It applies to typed values and to values read
+or starts with `@env` or `@fd:`. It applies to typed values and to values read
 from `@env:VAR` alike, so a variable can never smuggle a channel
 spelling to the CLI. A value that merely *starts* with `-` (such as
 `-lead`) is not a lookalike and goes privately on Linux.
@@ -287,6 +290,8 @@ taken verbatim, so a variable ending in a newline is refused there.
 
 The `@env:MNEMONIC_GUI_…` refusal applies in **every** field, public
 ones included, because those names belong to the GUI's own channels.
+So does the refusal of `@fd:` with a number after it: the only
+descriptors that the child has are the GUI's.
 
 ### What you see: Preview, the dialog, and Copy {#secret-channels-what-you-see}
 
@@ -295,8 +300,8 @@ ones included, because those names belong to the GUI's own channels.
   secret: the field, its channel, and where the value came from.
 
   ```text
-  Preview: mnemonic restore --from 'phrase=@env:MNEMONIC_GUI_S0' … --passphrase-stdin
-    --from phrase= ← env MNEMONIC_GUI_S0 (typed)
+  Preview: mnemonic restore --from 'phrase=@fd:3' … --passphrase-stdin
+    --from phrase= ← socket fd via `@fd:3` + '\r\n' (typed)
     --passphrase ← stdin via --passphrase-stdin + '\r\n' (value of $MY_PW)
   ```
 
@@ -354,7 +359,9 @@ ones included, because those names belong to the GUI's own channels.
 
   A dedicated stdin toggle gets first choice. For remaining fields the
   Windows copy tries an environment variable before stdin or a pipe.
-  The POSIX copy and Run try stdin, then a pipe, then the environment.
+  Run tries stdin, then a descriptor, then the environment. The POSIX copy
+  does too, but it never has `@fd:`: that descriptor is the GUI's own, so
+  the copy names a variable there.
 
 ### Private keys in public fields {#secret-private-key-public}
 
@@ -557,7 +564,7 @@ What the GUI accepts from the file:
   rule). An extra trailing line end asks you to remove the blank line.
   A file with multiple lines is refused ("one card or share per row"),
   and so are an empty value, a value over 4094 bytes, and a value that
-  reads as a channel (`-` or `@env:…`). Other whitespace is kept.
+  reads as a channel (`-`, `@env…` or `@fd:…`). Other whitespace is kept.
 
 A refusal never names the path or shows a byte of the file. The answer
 applies only if the field is as it was when you clicked, and is dropped

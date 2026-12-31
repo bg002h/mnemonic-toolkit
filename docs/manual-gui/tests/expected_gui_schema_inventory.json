@@ -1598,7 +1598,8 @@
               "repeating": false,
               "variants": [
                 "policy",
-                "template"
+                "template",
+                "template-with-fingerprints"
               ]
             },
             {
@@ -4410,7 +4411,7 @@
             },
             {
               "kind": "Boolean",
-              "name": "--accept-stub-mismatch",
+              "name": "--accept-tie-mismatch",
               "repeating": false,
               "variants": []
             },
@@ -4932,7 +4933,7 @@
             },
             {
               "kind": "Boolean",
-              "name": "--accept-stub-mismatch",
+              "name": "--accept-tie-mismatch",
               "repeating": false,
               "variants": []
             },
