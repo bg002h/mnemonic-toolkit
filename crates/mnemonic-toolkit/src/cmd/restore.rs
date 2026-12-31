@@ -5509,7 +5509,16 @@ fn tie_verdict<E: Write>(
     for line in lines {
         writeln!(stderr, "{line}").map_err(ToolkitError::Io)?;
     }
-    if verdict.wants_a_second_address() {
+    // No card names a wallet, and the address is that of a `multi`: a
+    // `sortedmulti` of the same keys can have it too.
+    let twin = verdict == wallet_tie::Verdict::Nothing
+        && asked.reference == Some(wallet_tie::Reference::Address)
+        && crate::synthesize::has_unsorted_multi(&d.tree);
+    if twin {
+        let line = wallet_tie::ACCEPTED_BY_ADDRESS;
+        writeln!(stderr, "warning: {line}").map_err(ToolkitError::Io)?;
+    }
+    if twin || verdict.wants_a_second_address() {
         let descriptor = candidate_descriptor_string(&outcome.completed, network)?;
         emit_addresses_not_shown(&descriptor, addresses_on_stdout(args), network, stderr)?;
     }

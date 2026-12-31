@@ -418,6 +418,24 @@ pub(crate) fn is_order_independent_shape(tree: &md_codec::tree::Node) -> bool {
     }
 }
 
+/// Whether the leaf of a multisig policy is `multi` or `multi_a`, so that the
+/// order of the keys is part of the wallet.
+pub(crate) fn has_unsorted_multi(tree: &md_codec::tree::Node) -> bool {
+    use md_codec::tag::Tag;
+    use md_codec::tree::Body;
+    match (&tree.tag, &tree.body) {
+        (Tag::Multi | Tag::MultiA, _) => true,
+        (_, Body::Children(children)) if children.len() == 1 => has_unsorted_multi(&children[0]),
+        (
+            Tag::Tr,
+            Body::Tr {
+                tree: Some(leaf), ..
+            },
+        ) => has_unsorted_multi(leaf),
+        _ => false,
+    }
+}
+
 /// `is_order_independent_shape`, and every key at the same use-site: with
 /// `sortedmulti(2,@0/<0;1>/*,@1/<2;3>/*)` another placement is another wallet.
 pub(crate) fn is_order_independent(d: &Descriptor) -> bool {

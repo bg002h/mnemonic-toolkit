@@ -8,6 +8,8 @@ Releases under the `tech-manual-vX.Y.Z` tag namespace are documented inline belo
 
 ## [Unreleased]
 
+- **Fix (funds): `restore --search-address` asks for a second address for a `multi` wallet** with untied key cards or
+  bare xpubs: a `sortedmulti` wallet of the same keys can have the address given. It prints the warning and address 1.
 - **Fix (funds): `import-wallet` holds line 4 of a 6-line BSMS record to the path limit rule** when it begins with `/`
   (exit 2), as it holds line 3 of the 4-line one. A line such as `/2/*,/3/*` made cards that watch `/0/*` and `/1/*`.
 - **`mnemonic repair --mt1` checks the signatures against the set number** (mt-codec 0.6.0): the number is taken from the

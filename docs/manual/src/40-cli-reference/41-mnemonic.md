@@ -1186,6 +1186,13 @@ with the cards:
   reference, or a place for each card (`--cosigner @N=`), and compare the
   first two addresses with ones you know.
 
+With `--search-address`, a `multi` or `multi_a` wallet whose key cards name no
+wallet, or whose keys are bare xpubs, has the address that you gave, and that
+alone does not show that it is your wallet: `warning: Accepted, because this
+wallet has the address given with --search-address. Another wallet of these keys
+can share that address: compare a second one with one you know before you trust
+it.` The second address follows, as below.
+
 Wherever a warning asks for two addresses, `restore` shows both: an address that
 `--count` leaves out of the output, or that goes to a file with `--out`, stands in
 a `note: address 0 …` or `note: address 1 …` line on
