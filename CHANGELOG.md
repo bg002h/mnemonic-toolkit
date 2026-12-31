@@ -8,6 +8,8 @@ Releases under the `tech-manual-vX.Y.Z` tag namespace are documented inline belo
 
 ## [Unreleased]
 
+## mnemonic-toolkit [0.118.0] — 2026-12-31
+
 - **Fix (funds): the advice no longer offers a fingerprint as the check of a key.** A changed card, file or descriptor can
   hold a stranger's key beside the fingerprint of an honest signer. `restore --md1` now asks you to compare the rule,
   every cosigner's whole key and the first address (for a template card of one key: the whole key and the first address).
@@ -147,6 +149,7 @@ Releases under the `tech-manual-vX.Y.Z` tag namespace are documented inline belo
   now needs `--path-exact`.
 - The dependency `crypto-bigint` is gone (RUSTSEC-2026-0387); libsecp256k1 does its one calculation.
 - `scripts/install.sh` names the version of `mnemonic-gui` that it installs and the page of newer ones.
+- `scripts/install.sh` installs `md` 0.29.0 (was 0.28.0) and `mk` 0.25.0 (was 0.24.0).
 - Manuals: what an heir needs beside the words (a passphrase, the account, the network, the script type and the
   threshold); marked Seed XOR shares; which programs read what. The technical manual's facts on
   `ms1`, `md1` and `mk1` are those of the present formats, and the GUI manual gives the words and the exit code of a

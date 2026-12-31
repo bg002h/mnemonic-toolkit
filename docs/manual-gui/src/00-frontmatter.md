@@ -18,7 +18,8 @@ This manual (released under its own `manual-gui-v*` tags) tracks
 (toolkit `v0.117.0`, md-cli `v0.28.0`, ms-cli `v0.28.0`, mk-cli
 `v0.24.0`, mr-cli `v0.1.0-alpha.7`, mt-cli `v0.6.0` and
 mnemonic-engrave `v0.18.0`). The toolkit installer installs these, all
-but `mr`. The manual
+but `mr`, or a newer release where it has moved ahead (see
+[When the installer is ahead of the GUI](#installer-ahead)). The manual
 is a *living document*:
 each `manual-gui-v*` tag attaches a fresh PDF asset to the
 corresponding GitHub release and pushes the rendered HTML to
