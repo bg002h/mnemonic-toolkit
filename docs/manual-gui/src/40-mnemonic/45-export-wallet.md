@@ -478,9 +478,10 @@ Wallet label. Optional for most formats (defaults to
 20-codepoint cap for `coldcard` + `jade` multisig text formats
 (silently truncates longer names).
 
-The name in a Coldcard or Jade multisig setup file holds only the letters `A` to
-`Z` and `a` to `z`, the digits `0` to `9` and spaces. Another character, typed here
-or taken from an imported file, stops the export (exit 2).
+The name in a Coldcard or Jade multisig setup file begins with a letter (`A` to
+`Z`, `a` to `z`) or a digit (`0` to `9`), and holds only letters, digits, spaces,
+hyphens, underscores and periods. Another name, typed here or taken from an
+imported file, stops the export (exit 2).
 
 ## `--bsms-form` {#mnemonic-export-wallet-bsms-form}
 

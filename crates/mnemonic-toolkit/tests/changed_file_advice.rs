@@ -216,6 +216,70 @@ fn import_of_a_one_key_file_says_what_to_compare() {
     }
 }
 
+/// The conditions that a file of one key can hold beside the key: a wait, a hash,
+/// and an internal key that nobody can spend with.
+fn one_key_with_a_condition(phrase: &str) -> [String; 3] {
+    const NUMS: &str = "50929b74c1a04954b78b4b6035e97a5e078a5a0f28ec96d547bfee9ace803ac0";
+    let owner = key(C[0], "fingerprint");
+    let key = format!(
+        "[{owner}/84'/0'/0']{}/<0;1>/*",
+        key_at(phrase, "m/84'/0'/0'")
+    );
+    [
+        format!("wsh(and_v(v:pk({key}),older(65535)))"),
+        format!("wsh(and_v(v:pk({key}),sha256({})))", "ab".repeat(32)),
+        format!("tr({NUMS},pk({key}))"),
+    ]
+}
+
+/// The rule of such a wallet, as the note shows it.
+fn rule_of_one_key(descriptor: &str) -> String {
+    let at = descriptor.find('[').unwrap();
+    let end = descriptor.find("/<0;1>/*").unwrap();
+    let owner = key(C[0], "fingerprint");
+    format!("{}@0[{owner}]{}", &descriptor[..at], &descriptor[end..])
+}
+
+/// The seed proves the key of a one-key file, and not the condition beside it, so
+/// the note stays and shows the rule. A plain one-key file has no other rule.
+#[test]
+fn a_seed_does_not_prove_the_condition_beside_the_one_key() {
+    for descriptor in one_key_with_a_condition(C[0]) {
+        let rule = rule_of_one_key(&descriptor);
+        let address = first_address(&descriptor);
+        let xpub = key_at(C[0], "m/84'/0'/0'");
+        for json in [false, true] {
+            let err = import_descriptor(&descriptor, json, Some(C[0]));
+            let note = format!(
+                "note: {UNPROVED}. The seed that you gave proves the key, not the rule. Compare \
+                 the rule and the address with your own records before the wallet receives coins: \
+                 rule {rule}, first address {address}\n"
+            );
+            assert!(err.contains(&note), "{json}: {err}");
+            assert_eq!(err.matches(UNPROVED).count(), 1, "{err}");
+            let err = import_descriptor(&descriptor, json, None);
+            let note = format!(
+                "note: {UNPROVED}, and a [fingerprint] proves no key. Compare the rule, the whole \
+                 key and the address with your own records before the wallet receives coins: rule \
+                 {rule}, key {xpub}, first address {address}\n"
+            );
+            assert!(err.contains(&note), "{json}: {err}");
+        }
+    }
+    let owner = key(C[0], "fingerprint");
+    for (open, path, close) in [
+        ("pkh(", "44'/0'/0'", ")"),
+        ("wpkh(", "84'/0'/0'", ")"),
+        ("sh(wpkh(", "49'/0'/0'", "))"),
+        ("tr(", "86'/0'/0'", ")"),
+    ] {
+        let xpub = key_at(C[0], &format!("m/{path}"));
+        let descriptor = format!("{open}[{owner}/{path}]{xpub}/<0;1>/*{close}");
+        let err = import_descriptor(&descriptor, false, Some(C[0]));
+        assert!(!err.contains(UNPROVED), "{descriptor}: {err}");
+    }
+}
+
 /// The seed of one signer proves neither the other keys nor the rule.
 #[test]
 fn a_seed_for_one_of_several_keys_keeps_the_note() {
@@ -364,31 +428,41 @@ fn a_descriptor_for_cards_or_an_export_says_what_to_compare() {
 }
 
 /// A Coldcard or Jade setup file is plain text, so a line end in the name would
-/// write lines of its own. The name holds ASCII letters, digits and spaces.
+/// write lines of its own. The name begins with an ASCII letter or digit, and
+/// holds letters, digits, spaces, hyphens, underscores and periods.
 #[test]
-fn signer_setup_file_takes_a_name_of_letters_digits_and_spaces() {
+fn signer_setup_file_takes_a_plain_name_only() {
     let export = |format: &str, name: Option<&str>| {
         let mut c = Command::cargo_bin("mnemonic").unwrap();
         c.args(["export-wallet", "--scheme", "wsh-sortedmulti"])
             .args(["--threshold", "2", "--format", format])
             .args(slots(C[2]));
         if let Some(name) = name {
-            c.args(["--wallet-name", name]);
+            // One word, since a name can begin with a hyphen.
+            c.arg(format!("--wallet-name={name}"));
         }
         c.output().unwrap()
     };
     for format in ["coldcard", "coldcard-multisig", "jade"] {
-        for (name, first) in [
-            ("x\nPolicy: 1 of 3", "U+000A"),
-            ("a\rb", "U+000D"),
-            ("a\u{1b}[2Jb", "U+001B"),
-            ("a\tb", "U+0009"),
-            ("my-vault", "'-'"),
-            ("my_vault:2", "'_'"),
-            ("Caf\u{e9}", "U+00E9"),
-            ("a\u{202e}b", "U+202E"),
+        for (name, fault) in [
+            ("x\nPolicy: 1 of 3", "has the character U+000A"),
+            ("a\rb", "has the character U+000D"),
+            ("a\u{1b}[2Jb", "has the character U+001B"),
+            ("a\tb", "has the character U+0009"),
+            ("my_vault:2", "has the character ':'"),
+            ("O'Brien", "has the character '\''"),
+            ("Caf\u{e9}", "has the character U+00E9"),
+            ("a\u{202e}b", "has the character U+202E"),
+            // A hyphen and a dash that are not the ASCII one.
+            ("a\u{2010}b", "has the character U+2010"),
+            ("a\u{2013}b", "has the character U+2013"),
             // Past the 20 characters that the file keeps.
-            ("aaaaaaaaaaaaaaaaaaaaaaaa.", "'.'"),
+            ("aaaaaaaaaaaaaaaaaaaaaaaa/", "has the character '/'"),
+            (".vault", "begins with '.'"),
+            ("-vault", "begins with '-'"),
+            ("_vault", "begins with '_'"),
+            (" vault", "begins with a space"),
+            (" ", "begins with a space"),
         ] {
             let out = export(format, Some(name));
             let err = String::from_utf8(out.stderr).unwrap();
@@ -396,19 +470,28 @@ fn signer_setup_file_takes_a_name_of_letters_digits_and_spaces() {
             assert!(out.stdout.is_empty(), "{format} {name:?}");
             assert!(
                 err.contains(&format!(
-                    "the wallet name (--wallet-name, or the name in the imported file) has the \
-                     character {first}. The setup file of a Coldcard or Jade takes only the \
-                     letters A to Z and a to z, the digits 0 to 9 and spaces. Give another name \
-                     with --wallet-name"
+                    "the wallet name (--wallet-name, or the name in the imported file) {fault}. A \
+                     name in the setup file of a Coldcard or Jade begins with a letter (A to Z, a \
+                     to z) or a digit (0 to 9), and holds only letters, digits, spaces, hyphens, \
+                     underscores and periods. Give another name with --wallet-name"
                 )),
                 "{format} {name:?}: {err}"
             );
         }
-        let out = export(format, Some("My Vault 2"));
-        assert_eq!(out.status.code(), Some(0));
-        let file = String::from_utf8(out.stdout).unwrap();
-        assert!(file.contains("Name: My Vault 2\n"), "{file}");
-        // The program's own name has a hyphen, and stays.
+        for name in [
+            "My Vault 2",
+            "CC-2-of-4",
+            "family_vault",
+            "Vault 2.0",
+            "2",
+            "a.",
+        ] {
+            let out = export(format, Some(name));
+            assert_eq!(out.status.code(), Some(0), "{format} {name}");
+            let file = String::from_utf8(out.stdout).unwrap();
+            assert!(file.contains(&format!("Name: {name}\n")), "{file}");
+        }
+        // The name that the program makes itself.
         let out = export(format, None);
         assert_eq!(out.status.code(), Some(0));
         let file = String::from_utf8(out.stdout).unwrap();
@@ -467,6 +550,65 @@ fn an_imported_name_is_refused_only_in_a_text_setup_file() {
         let json: Value = serde_json::from_slice(&kept.stdout).unwrap();
         let held = json.pointer(at).and_then(Value::as_str).unwrap_or_default();
         assert!(held.starts_with(name), "{format}: {json}");
+    }
+}
+
+/// A name with hyphens comes back as it was: the one that Coldcard's published
+/// file has, and the one that this program gives a wallet without a name.
+#[test]
+fn a_name_with_hyphens_comes_back_in_a_text_setup_file() {
+    let run = |args: &[&str], stdin: &[u8]| {
+        let out = Command::cargo_bin("mnemonic")
+            .unwrap()
+            .args(args)
+            .write_stdin(stdin)
+            .output()
+            .unwrap();
+        let err = String::from_utf8(out.stderr).unwrap();
+        assert_eq!(out.status.code(), Some(0), "{args:?}: {err}");
+        out.stdout
+    };
+    let published = "tests/fixtures/wallet_import/published/coldcard/export-p2wsh-myself.txt";
+    let mut files = vec![(
+        "CC-2-of-4",
+        "coldcard-multisig",
+        "testnet",
+        std::fs::read(published).unwrap(),
+    )];
+    for (made, format) in [
+        ("coldcard", "coldcard-multisig"),
+        ("jade", "coldcard-multisig"),
+        ("sparrow", "sparrow"),
+    ] {
+        let slots = slots(C[2]);
+        let mut args = vec!["export-wallet", "--scheme", "wsh-sortedmulti"];
+        args.extend(["--threshold", "2", "--format", made]);
+        args.extend(slots.iter().map(String::as_str));
+        if made == "sparrow" {
+            args.extend(["--wallet-name", "wsh-sortedmulti-0"]);
+        }
+        files.push(("wsh-sortedmulti-0", format, "mainnet", run(&args, b"")));
+    }
+    for (name, format, network, file) in files {
+        let envelope = run(
+            &[
+                "import-wallet",
+                "--format",
+                format,
+                "--network",
+                network,
+                "--json",
+                "--blob",
+                "-",
+            ],
+            &file,
+        );
+        for to in ["coldcard", "coldcard-multisig", "jade"] {
+            let args = ["export-wallet", "--network", network, "--format", to];
+            let args = [&args[..], &["--from-import-json", "-"]].concat();
+            let again = String::from_utf8(run(&args, &envelope)).unwrap();
+            assert!(again.contains(&format!("Name: {name}\n")), "{to}: {again}");
+        }
     }
 }
 
@@ -586,4 +728,14 @@ fn an_envelope_for_cards_or_an_export_says_what_to_compare() {
     assert!(!err.contains(UNPROVED), "{err}");
     let err = run(cards, Some(C[0]), &envelope(&several, None));
     assert!(err.contains(UNPROVED), "{err}");
+    for descriptor in one_key_with_a_condition(C[0]) {
+        let err = run(cards, Some(C[0]), &envelope(&descriptor, None));
+        let shown = format!(
+            "The seed that you gave proves the key, not the rule. Compare the rule and the address \
+             with your own records before the wallet receives coins: rule {}, first address {}\n",
+            rule_of_one_key(&descriptor),
+            first_address(&descriptor)
+        );
+        assert!(err.contains(&shown), "{err}");
+    }
 }

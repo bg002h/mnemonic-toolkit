@@ -1068,7 +1068,13 @@ pub fn run<W: Write, E: Write>(
     }
     if args.descriptor.is_some() {
         let network = args.network.to_bitcoin_network();
-        crate::unsigned_note::show_for_descriptor("descriptor", &canonical, network, stderr)?;
+        crate::unsigned_note::show_for_descriptor(
+            "descriptor",
+            &canonical,
+            false,
+            network,
+            stderr,
+        )?;
     }
     if args.format == CliExportFormat::ColdcardEdge {
         for line in crate::wallet_export::coldcard_edge_warnings(&inputs) {
@@ -1472,6 +1478,7 @@ fn run_from_import_json<W: Write, E: Write>(
     crate::unsigned_note::show_for_descriptor(
         "file",
         &canonical_descriptor,
+        false,
         bitcoin_network,
         stderr,
     )?;

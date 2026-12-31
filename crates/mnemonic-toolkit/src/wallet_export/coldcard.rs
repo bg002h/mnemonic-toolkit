@@ -317,21 +317,28 @@ pub(crate) fn emit_coldcard_multisig_text(inputs: &EmitInputs) -> Result<String,
     }
 
     // Coldcard and Jade read the same plain text, one field on a line, so a line
-    // end in the name would write lines of its own. The names that the program
-    // makes itself have a hyphen, and stay.
-    let allowed = |c: char| c.is_ascii_alphanumeric() || c == ' ';
-    if inputs.wallet_name_is_non_default {
-        if let Some(c) = inputs.wallet_name.chars().find(|c| !allowed(*c)) {
-            let c = match c.is_ascii_graphic() {
-                true => format!("'{c}'"),
-                false => format!("U+{:04X}", u32::from(c)),
-            };
-            return Err(ToolkitError::BadInput(format!(
-                "the wallet name (--wallet-name, or the name in the imported file) has the \
-                 character {c}. The setup file of a Coldcard or Jade takes only the letters A to Z \
-                 and a to z, the digits 0 to 9 and spaces. Give another name with --wallet-name"
-            )));
-        }
+    // end in the name would write lines of its own.
+    let allowed = |c: char| c.is_ascii_alphanumeric() || " -_.".contains(c);
+    let mut chars = inputs.wallet_name.chars();
+    let fault = match chars.clone().find(|c| !allowed(*c)) {
+        Some(c) => Some(("has the character", c)),
+        None => chars
+            .next()
+            .filter(|c| !c.is_ascii_alphanumeric())
+            .map(|c| ("begins with", c)),
+    };
+    if let Some((what, c)) = fault {
+        let c = match c {
+            ' ' => "a space".to_string(),
+            c if c.is_ascii_graphic() => format!("'{c}'"),
+            c => format!("U+{:04X}", u32::from(c)),
+        };
+        return Err(ToolkitError::BadInput(format!(
+            "the wallet name (--wallet-name, or the name in the imported file) {what} {c}. A name \
+             in the setup file of a Coldcard or Jade begins with a letter (A to Z, a to z) or a \
+             digit (0 to 9), and holds only letters, digits, spaces, hyphens, underscores and \
+             periods. Give another name with --wallet-name"
+        )));
     }
     let name: String = inputs.wallet_name.chars().take(20).collect();
 

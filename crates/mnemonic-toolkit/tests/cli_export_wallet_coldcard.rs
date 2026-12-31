@@ -432,7 +432,7 @@ fn setup_file_ascii_only() {
             .code(2)
             .stdout("")
             .stderr(predicates::str::contains(
-                "takes only the letters A to Z and a to z, the digits 0 to 9 and spaces",
+                "holds only letters, digits, spaces, hyphens, underscores and periods",
             ));
     }
 }

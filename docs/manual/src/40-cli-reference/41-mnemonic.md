@@ -2465,7 +2465,7 @@ v31.1): every entry returns `success: true`, every checksum matches Core's own
 
 ### Notes
 
-- **`--wallet-name` for multisig setup files.** The setup file of a Coldcard or Jade is plain text, so the wallet name in it holds only the letters `A` to `Z` and `a` to `z`, the digits `0` to `9` and spaces. Another character stops the export (exit 2, nothing written). The rule holds for a name that you type and for one that comes from an imported file: give another with `--wallet-name`. A name that the program makes itself, such as `wsh-sortedmulti-0`, is written as it is. Only the first 20 characters appear on the `Name:` line. The JSON formats take any name.
+- **`--wallet-name` for multisig setup files.** The setup file of a Coldcard or Jade is plain text, so the wallet name in it begins with a letter (`A` to `Z`, `a` to `z`) or a digit (`0` to `9`), and holds only letters, digits, spaces, hyphens, underscores and periods. Another name stops the export (exit 2, nothing written). The rule holds for a name that you type and for one that comes from an imported file: give another with `--wallet-name`. Only the first 20 characters appear on the `Name:` line. The JSON formats take any name.
 - **A descriptor or a file from somebody else.** With `--descriptor` (one that holds its own keys) or `--from-import-json`, stderr says what to compare before the wallet receives coins: see [What nobody signed](#mnemonic-import-wallet-unsigned-note).
 - **Overlapping keys.** A parent key with a fixed suffix and its child can represent the same signer. Check duplicate-key warnings before relying on a multisig threshold.
 - **Coldcard single-sig account.** The JSON account number comes from the third step of the key origin. Use a three-step hardened path whose first step matches the selected scheme. Other paths are refused (exit 8).
@@ -3153,8 +3153,22 @@ stops if it is another key or another master fingerprint. In a wallet of several
 keys a seed proves one key only, so the note stays. With `--bsms-round1` another
 note stands in its place, since the records sign the keys but not the rule.
 
+A wallet of one key can hold a condition beside the key, such as a wait
+(`older`, `after`) or a hash. The note then shows the rule too:
+
+```text
+note: nothing in this file proves who made it, and a [fingerprint] proves no key. Compare the rule, the whole key and the address with your own records before the wallet receives coins: rule <rule>, key <xpub>, first address <address>
+```
+
+It stays when you give the seed, for the seed does not prove the condition:
+
+```text
+note: nothing in this file proves who made it. The seed that you gave proves the key, not the rule. Compare the rule and the address with your own records before the wallet receives coins: rule <rule>, first address <address>
+```
+
 `bundle --import-json` and `export-wallet --from-import-json` print the same note
-(`bundle` not for a wallet of one key whose seed you give with `--slot @0.phrase=`).
+(`bundle` not for a wallet of one key with no condition whose seed you give with
+`--slot @0.phrase=`).
 `bundle --descriptor`, `bundle --descriptor-file` and `export-wallet --descriptor`
 print it for a descriptor that holds its own keys: `nothing in this descriptor
 proves ...`.

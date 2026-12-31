@@ -936,10 +936,6 @@ fn bsms_record_for_other_paths_stops_by_name() {
 
 /// Import a published file, export it in its own format, return the text.
 fn exported(file: &Path, network: &str, format: &str, index: &str) -> String {
-    exported_with(file, network, format, index, &[])
-}
-
-fn exported_with(file: &Path, network: &str, format: &str, index: &str, extra: &[&str]) -> String {
     let (code, envelope, stderr) = import(file, &["--network", network]);
     assert_eq!(code, 0, "{stderr}");
     let (_d, envelope) = temp_file(&envelope);
@@ -948,7 +944,6 @@ fn exported_with(file: &Path, network: &str, format: &str, index: &str, extra: &
         .args(["export-wallet", "--network", network, "--format", format])
         .args(["--from-import-json-index", index, "--from-import-json"])
         .arg(&envelope)
-        .args(extra)
         .output()
         .unwrap();
     assert!(
@@ -983,16 +978,9 @@ fn setup_file_exports_hold_the_lines_of_the_published_file() {
         ("jade/multisig_file_p2wsh.dat", "mainnet", "jade"),
     ] {
         let file = published(name);
-        // Our text files take no hyphen in a name; the published one has them.
-        let theirs = std::fs::read_to_string(&file)
-            .unwrap()
-            .replace("Name: CC-2-of-4", "Name: CC 2 of 4");
-        let named: &[&str] = match format {
-            "jade" => &[],
-            _ => &["--wallet-name", "CC 2 of 4"],
-        };
+        let theirs = std::fs::read_to_string(&file).unwrap();
         assert_eq!(
-            setup_lines(&exported_with(&file, network, format, "0", named)),
+            setup_lines(&exported(&file, network, format, "0")),
             setup_lines(&theirs),
             "{format}"
         );

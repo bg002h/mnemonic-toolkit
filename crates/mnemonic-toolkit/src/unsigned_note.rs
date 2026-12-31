@@ -7,45 +7,86 @@ use std::io::Write;
 use crate::error::ToolkitError;
 
 /// What to compare, and with whom. `thing` names what was given: a file or a
-/// descriptor. `one_key` is the key of a wallet that has one.
+/// descriptor. `one_key` is the key of a wallet that has one, and `seed_gives_it`
+/// says that the program derived that key from the reader's own seed. `None` when
+/// the seed has proved all that the wallet holds: a plain wallet of that key. A
+/// condition beside the key (a wait, a hash) no seed proves.
 pub(crate) fn unsigned_note(
     thing: &str,
     one_key: Option<String>,
+    seed_gives_it: bool,
     descriptor: &str,
     first_address: Option<String>,
-) -> String {
-    let (compare, shown) = match one_key {
-        Some(key) => (
+) -> Option<String> {
+    const FINGERPRINT: &str = ", and a [fingerprint] proves no key";
+    const SEED: &str = ". The seed that you gave proves the key, not the rule";
+    let rule = || format!("rule {}", rule_text(descriptor));
+    let (known, compare, shown) = match one_key {
+        Some(_) if seed_gives_it && is_plain_single_key(descriptor) => return None,
+        Some(_) if seed_gives_it => (
+            SEED,
+            "the rule and the address with your own records",
+            rule(),
+        ),
+        Some(key) if is_plain_single_key(descriptor) => (
+            FINGERPRINT,
             "the whole key and the address with what your own signing device or seed gives",
             format!("key {key}"),
         ),
+        Some(key) => (
+            FINGERPRINT,
+            "the rule, the whole key and the address with your own records",
+            format!("{}, key {key}", rule()),
+        ),
         None => (
+            FINGERPRINT,
             "the rule, every whole key and the address with every other signer",
-            format!("rule {}", rule_text(descriptor)),
+            rule(),
         ),
     };
     let address = first_address.map_or(String::new(), |a| format!(", first address {a}"));
-    format!(
-        "note: nothing in this {thing} proves who made it, and a [fingerprint] proves no key. \
-         Compare {compare} before the wallet receives coins: {shown}{address}"
-    )
+    Some(format!(
+        "note: nothing in this {thing} proves who made it{known}. Compare {compare} before the \
+         wallet receives coins: {shown}{address}"
+    ))
+}
+
+/// `pkh`, `wpkh`, `sh(wpkh)` or `tr` of a key and nothing beside it. A text that
+/// does not parse is not known to be one.
+fn is_plain_single_key(descriptor: &str) -> bool {
+    use miniscript::descriptor::ShInner;
+    match parsed(descriptor) {
+        Some(Descriptor::Pkh(_) | Descriptor::Wpkh(_)) => true,
+        Some(Descriptor::Sh(sh)) => matches!(sh.as_inner(), ShInner::Wpkh(_)),
+        Some(Descriptor::Tr(tr)) => tr.tap_tree().is_none(),
+        _ => false,
+    }
+}
+
+fn parsed(descriptor: &str) -> Option<Descriptor<DescriptorPublicKey>> {
+    let body = descriptor.split('#').next().unwrap_or(descriptor);
+    let expanded = crate::parse_descriptor::expand_literal_double_star(body);
+    crate::parse_descriptor::parse_descriptor_lenient(expanded.as_ref()).ok()
 }
 
 /// The note for a wallet known by its descriptor with the keys in it.
+/// `seed_gives_the_key`: as in [`unsigned_note`], for a wallet of one key.
 pub(crate) fn show_for_descriptor<E: Write>(
     thing: &str,
     descriptor: &str,
+    seed_gives_the_key: bool,
     network: bitcoin::Network,
     stderr: &mut E,
 ) -> Result<(), ToolkitError> {
-    let expanded = crate::parse_descriptor::expand_literal_double_star(descriptor);
-    let parsed = crate::parse_descriptor::parse_descriptor_lenient(expanded.as_ref()).ok();
+    let parsed = parsed(descriptor);
     let one_key = parsed.as_ref().and_then(only_key);
     let address = parsed
         .as_ref()
         .and_then(|d| crate::derive_address::derive_first_address(d, network).ok());
-    let note = unsigned_note(thing, one_key, descriptor, address);
-    writeln!(stderr, "{note}").map_err(ToolkitError::Io)
+    match unsigned_note(thing, one_key, seed_gives_the_key, descriptor, address) {
+        Some(note) => writeln!(stderr, "{note}").map_err(ToolkitError::Io),
+        None => Ok(()),
+    }
 }
 
 /// The key of a descriptor that has one, wherever it stands. The internal key

@@ -430,6 +430,9 @@ writes a `note:` on stderr. Read it there: the exit line stays `exit: 0 — done
 - A wallet of one key: compare the whole key and the first address with what your
   own signing device or seed gives. The note is absent when you give the seed in
   `--ms1` or `--slot`: the program has then derived the key itself.
+- A wallet of one key with a condition beside it, such as a wait or a hash:
+  compare the rule and the first address with your own records too. The note stays
+  when you give the seed, since a seed proves the key and not the rule.
 
 ## Refusals + advisories
 

@@ -3056,24 +3056,30 @@ fn not_as_signed(records: &[Round1Verification], wallets: &[ParsedImport]) -> Ve
 /// A wallet file without Round-1 records: whoever made or changed it chose every
 /// key, and a fingerprint is only stated.
 ///
-/// No note for one key whose seed was given: `apply_seed_overlay` attaches the
-/// entropy only after the seed gave this very key at the stated path, and the
-/// stated fingerprint. In a wallet of several keys a seed proves neither the
-/// other keys nor the rule, so the note stays.
+/// No note for a plain wallet of one key whose seed was given: `apply_seed_overlay`
+/// attaches the entropy only after the seed gave this very key at the stated path,
+/// and the stated fingerprint. A seed proves neither the other keys of a wallet of
+/// several nor a condition beside one key, so there the note stays.
 fn show_what_nobody_signed<E: Write>(
     wallet: &ParsedImport,
     stderr: &mut E,
 ) -> Result<(), ToolkitError> {
-    let one_key = match wallet.cosigners.as_slice() {
+    let (one_key, seed_gives_it) = match wallet.cosigners.as_slice() {
         [] => return Ok(()),
-        [one] if one.entropy.is_some() => return Ok(()),
-        [one] => Some(one.xpub.to_string()),
-        _ => None,
+        [one] => (Some(one.xpub.to_string()), one.entropy.is_some()),
+        _ => (None, false),
     };
     let address = crate::wallet_import::bsms::first_address(wallet, wallet.network).ok();
-    let note =
-        crate::unsigned_note::unsigned_note("file", one_key, &wallet.original_descriptor, address);
-    writeln!(stderr, "{note}").map_err(ToolkitError::Io)
+    match crate::unsigned_note::unsigned_note(
+        "file",
+        one_key,
+        seed_gives_it,
+        &wallet.original_descriptor,
+        address,
+    ) {
+        Some(note) => writeln!(stderr, "{note}").map_err(ToolkitError::Io),
+        None => Ok(()),
+    }
 }
 
 /// A Round-1 record signs one key and nothing about the wallet that the
