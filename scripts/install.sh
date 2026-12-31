@@ -50,16 +50,16 @@ set -eu
 component_info() {
     case "$1" in
         mnemonic)
-            echo "mnemonic-toolkit|https://github.com/bg002h/mnemonic-toolkit|mnemonic-toolkit-v0.117.0|mnemonic|"
+            echo "mnemonic-toolkit|https://github.com/bg002h/mnemonic-toolkit|mnemonic-toolkit-v0.118.0|mnemonic|"
             ;;
         md)
-            echo "md-cli|https://github.com/bg002h/descriptor-mnemonic|descriptor-mnemonic-md-cli-v0.28.0|md|cli-compiler"
+            echo "md-cli|https://github.com/bg002h/descriptor-mnemonic|descriptor-mnemonic-md-cli-v0.29.0|md|cli-compiler"
             ;;
         ms)
             echo "ms-cli|https://github.com/bg002h/mnemonic-secret|ms-cli-v0.28.0|ms|"
             ;;
         mk)
-            echo "mk-cli|https://github.com/bg002h/mnemonic-key|mk-cli-v0.24.0|mk|"
+            echo "mk-cli|https://github.com/bg002h/mnemonic-key|mk-cli-v0.25.0|mk|"
             ;;
         mt)
             echo "mt-cli|https://github.com/bg002h/mnemonic-transaction|mt-cli-v0.6.0|mt|"
@@ -1062,20 +1062,29 @@ else
 fi
 echo
 
-# Said before anything is replaced: these releases do not read older md1 cards.
-if selected mnemonic || selected md || selected me; then
-    echo "NOTE: the mnemonic, md and me installed here do not read md1 cards made by"
-    echo "      releases from before 2026-12-23. Keep those cards, and keep the earlier"
-    echo "      programs until new cards are made and checked. This installer replaces"
-    echo "      the programs in"
+# Said before anything is replaced: these releases do not read every older card.
+if selected mnemonic || selected md || selected mk; then
+    echo "NOTE: the mnemonic, md and mk installed here do not read:"
+    echo "      - md1 cards with keys made by md 0.28.0, mnemonic 0.117.0 or earlier;"
+    echo "      - any md1 card made by releases from before 2026-12-23;"
+    echo "      - mk1 key cards made by mk 0.23.0, mnemonic 0.115.0 or earlier"
+    echo "        (mk 0.23.0 reads them)."
+    echo "      The me installed here (0.18.0) does not read the md1 cards with keys that"
+    echo "      these make. 'mnemonic repair --mt1' refuses the strings of the mt installed"
+    echo "      here (0.6.0) of a transaction with witness data; 'mt decode' reads them."
+    echo "      Keep your cards and plates, and keep the earlier programs until new ones"
+    echo "      are made and checked. This installer replaces the programs in"
     echo "      $BIN_DIR. To keep the earlier ones, leave them out"
-    echo "      (--exclude mnemonic,md,me) or install into another folder (--root DIR)."
+    echo "      (--exclude mnemonic,md,mk) or install into another folder (--root DIR)."
     echo "      Earlier releases also stay on their GitHub release pages."
 fi
 if selected me; then
-    echo "NOTE: No released SeedHammer II firmware supports the new md1 and mr1 cards yet."
-    echo "      It cannot read the md1 cards, and it does not refuse the mr1 cards but counts"
-    echo "      each chunk of a split card as a separate card, so do not load new mr1 cards on it."
+    echo "NOTE: SeedHammer II firmware fork-v0.0.0-bgcfe57cd and earlier releases do not"
+    echo "      support the new cards. It cannot read the md1 cards or mk1 key cards made"
+    echo "      now, and it does not refuse new mr1 cards but counts each chunk of a split"
+    echo "      card as a separate card. Do not load new cards on it. Newer firmware, once"
+    echo "      released, is at https://github.com/bg002h/seedhammer/releases. After you"
+    echo "      flash it, the older md1 and mk1 cards named above are no longer read."
 fi
 
 check_mt_path=""

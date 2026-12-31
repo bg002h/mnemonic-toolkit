@@ -10,12 +10,12 @@ S="$here/sibling-tags.sh"
 TMP=$(mktemp -d "${SIBLING_TAGS_TEST_TMP:-${TMPDIR:-/tmp}/sibling-tags-test}.XXXXXX")
 trap 'rm -r -- "$TMP"' EXIT
 
-MD_C=cac1b41d7e904607e70e4c236f6bc24d9f83c30c
-MK_C=f91f77ecbe674a1fd39ccdc295d49d49d0559682
+MD_C=@@E4-MD-TAG-COMMIT@@
+MK_C=9c0b5a53de87689b3fc5876ce90bcd9034b8e2f3
 MS_C=59a84ccf63331c391e2ef6c0e61ccd5037c26066
 BAD=0000000000000000000000000000000000000000
-MD_T=descriptor-mnemonic-md-cli-v0.28.0
-MK_T=mk-cli-v0.24.0
+MD_T=descriptor-mnemonic-md-cli-v0.29.0
+MK_T=mk-cli-v0.25.0
 MS_T=ms-cli-v0.28.0
 
 # The stand-in: `ls-remote URL REF REF^{}` prints a tag on $FAKE_<tool>, an
