@@ -148,7 +148,8 @@ pub struct VerifyBundleArgs {
     /// #28 phase 2 — a known receive (or change) ADDRESS of the wallet; triggers
     /// ADDRESS-SEARCH for a multisig template completion (mirrors
     /// `restore --search-address`). Recommended over `--expect-wallet-id`
-    /// (full-scriptPubKey match — collision-free).
+    /// (full-scriptPubKey match). A `multi` and a `sortedmulti` wallet of the
+    /// same keys can share an address.
     // SPEC §3.7 — MUTUALLY EXCLUSIVE with `--expect-wallet-id`, on BOTH surfaces.
     //
     // Before this, supplying both was accepted and the address was SILENTLY

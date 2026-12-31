@@ -634,7 +634,7 @@ cards (unsure which / how many cosigners belong); the search resolves
 the correct cosigner subset too. The space grows
 (`S_opt = Σ_j C(K_own,j)·C(M_sup,N−j)·N!`), so a LONGER
 `--expect-wallet-id` prefix is needed (a too-short prefix refuses;
-`--search-address` is the recommended collision-free mode for large
+`--search-address` is the recommended mode for large
 opt-in pools). Bounded by the §6 hard ceiling (`S_opt ≤ 1e15`). Mutually exclusive with `--cosigner @N=`. Composes
 with `--own-account-max` / `--account`. The GUI renders this as a
 Boolean toggle.
@@ -648,7 +648,8 @@ for other wallets. An unused search address is refused (exit 64).
 triggers **address-search** for a multisig-template completion — the
 search finds the unique key→slot assignment whose scriptPubKey at some
 `(chain, index)` in the range equals this address's. Recommended over
-`--expect-wallet-id` (full-scriptPubKey match — collision-free). On a route
+`--expect-wallet-id` (full-scriptPubKey match). A `multi` and a
+`sortedmulti` wallet of the same keys can share an address. On a route
 that runs no address search (no md1, a keyed md1, a single-sig template md1) it
 is refused (exit 64). The GUI renders this as a Text widget.
 

@@ -187,7 +187,7 @@ pub struct RestoreArgs {
     /// the search resolves the correct cosigner subset too. The space grows to
     /// `S_opt = Σ_j C(K_own,j)·C(M_sup,N−j)·N!`, so a LONGER `--expect-wallet-id`
     /// prefix is needed (a too-short prefix refuses; `--search-address` is the
-    /// recommended collision-free mode for large opt-in pools). Bounded by the §6
+    /// recommended mode for large opt-in pools). Bounded by the §6
     /// hard ceiling. Mutually exclusive with `--cosigner
     /// @N=` (explicit placement). Composes with `--own-account-max` / `--account`.
     #[arg(long = "search-cosigner-subset")]
@@ -197,7 +197,8 @@ pub struct RestoreArgs {
     /// ADDRESS-SEARCH for a multisig template completion. The search finds the
     /// unique key→slot assignment whose scriptPubKey at some `(chain, index)` in
     /// the range equals this address's. Recommended over `--expect-wallet-id`
-    /// (full-scriptPubKey match — collision-free).
+    /// (full-scriptPubKey match). A `multi` and a `sortedmulti` wallet of the
+    /// same keys can share an address.
     // SPEC §3.7 — MUTUALLY EXCLUSIVE with `--expect-wallet-id`, on BOTH surfaces.
     //
     // Before this, supplying both was accepted and the address was SILENTLY
