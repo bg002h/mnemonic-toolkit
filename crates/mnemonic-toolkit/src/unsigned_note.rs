@@ -44,11 +44,22 @@ pub(crate) fn unsigned_note(
             rule(),
         ),
     };
-    let address = first_address.map_or(String::new(), |a| format!(", first address {a}"));
+    let address = address_text(first_address);
     Some(format!(
         "note: nothing in this {thing} proves who made it{known}. Compare {compare} before the \
          wallet receives coins: {shown}{address}"
     ))
+}
+
+/// The end of a note that asks for the address. One that cannot be computed (a
+/// hardened step after the public key) is named, not left out in silence.
+pub(crate) fn address_text(first_address: Option<String>) -> String {
+    match first_address {
+        Some(address) => format!(", first address {address}"),
+        None => ". The first address could not be computed here: take it from your own signing \
+                 device"
+            .to_string(),
+    }
 }
 
 /// `pkh`, `wpkh`, `sh(wpkh)` or `tr` of a key and nothing beside it. A text that
@@ -65,7 +76,8 @@ fn is_plain_single_key(descriptor: &str) -> bool {
 
 fn parsed(descriptor: &str) -> Option<Descriptor<DescriptorPublicKey>> {
     let body = descriptor.split('#').next().unwrap_or(descriptor);
-    let expanded = crate::parse_descriptor::expand_literal_double_star(body);
+    let neutral = crate::wallet_import::pipeline::with_neutral_keys(body);
+    let expanded = crate::parse_descriptor::expand_literal_double_star(&neutral);
     crate::parse_descriptor::parse_descriptor_lenient(expanded.as_ref()).ok()
 }
 

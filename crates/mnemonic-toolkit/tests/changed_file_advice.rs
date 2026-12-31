@@ -216,6 +216,97 @@ fn import_of_a_one_key_file_says_what_to_compare() {
     }
 }
 
+/// `xpub` with the version bytes of another prefix (SLIP-132).
+fn with_prefix(xpub: &str, version: [u8; 4]) -> String {
+    let mut raw = bitcoin::base58::decode_check(xpub).unwrap();
+    raw[..4].copy_from_slice(&version);
+    bitcoin::base58::encode_check(&raw)
+}
+
+/// `zpub` and `Zpub` are other spellings of the same key. A file that uses them
+/// must not lose the address in the note, nor the check of the address that a
+/// BSMS record states: whoever put a stranger's key in leaves the honest address.
+#[test]
+fn keys_with_another_prefix_keep_the_address_to_compare() {
+    const ZPUB: [u8; 4] = [0x04, 0xb2, 0x47, 0x46];
+    const ZPUB_MULTISIG: [u8; 4] = [0x02, 0xaa, 0x7e, 0xd3];
+    let of = |third: &str, version: Option<[u8; 4]>| {
+        let keys: Vec<String> = [C[0], C[1], third]
+            .iter()
+            .zip(C)
+            .map(|(holder, stated)| {
+                let xpub = key_at(holder, "m/48'/0'/0'/2'");
+                let xpub = version.map_or(xpub.clone(), |v| with_prefix(&xpub, v));
+                format!(
+                    "[{}/48'/0'/0'/2']{xpub}/<0;1>/*",
+                    key(stated, "fingerprint")
+                )
+            })
+            .collect();
+        format!("wsh(sortedmulti(2,{}))", keys.join(","))
+    };
+    let honest = first_address(&of(C[2], None));
+    let stranger = first_address(&of(STRANGER, None));
+    let changed = of(STRANGER, Some(ZPUB_MULTISIG));
+    let err = import_descriptor(&changed, false, None);
+    let shown = format!("first address {stranger}\n");
+    assert!(err.contains(UNPROVED) && err.contains(&shown), "{err}");
+
+    let record = |descriptor: &str| {
+        let out = Command::cargo_bin("mnemonic")
+            .unwrap()
+            .args(["import-wallet", "--format", "bsms", "--blob", "-"])
+            .write_stdin(format!("BSMS 1.0\n{descriptor}\n/0/*,/1/*\n{honest}\n"))
+            .output()
+            .unwrap();
+        (
+            out.status.code(),
+            out.stdout.is_empty(),
+            String::from_utf8(out.stderr).unwrap(),
+        )
+    };
+    let (code, nothing, err) = record(&changed);
+    assert_eq!((code, nothing), (Some(2), true), "{err}");
+    assert!(err.contains(&format!("gives {stranger}")), "{err}");
+    let (code, _, err) = record(&of(C[2], Some(ZPUB_MULTISIG)));
+    assert_eq!(code, Some(0), "{err}");
+    assert!(!err.contains("could not run"), "{err}");
+
+    let xpub = key_at(C[0], "m/84'/0'/0'");
+    let origin = format!("[{}/84'/0'/0']", key(C[0], "fingerprint"));
+    let one = format!("wpkh({origin}{}/<0;1>/*)", with_prefix(&xpub, ZPUB));
+    let shown = format!(
+        "key {xpub}, first address {}\n",
+        first_address(&format!("wpkh({origin}{xpub}/<0;1>/*)"))
+    );
+    let err = import_descriptor(&one, false, None);
+    assert!(err.contains(&shown), "{err}");
+    let err = import_descriptor(&one, false, Some(C[0]));
+    assert!(!err.contains(UNPROVED), "{err}");
+    let out = Command::cargo_bin("mnemonic")
+        .unwrap()
+        .args(["bundle", "--network", "mainnet", "--descriptor", &one])
+        .output()
+        .unwrap();
+    let err = String::from_utf8(out.stderr).unwrap();
+    assert_eq!(out.status.code(), Some(0), "{err}");
+    assert!(err.contains(&shown), "{err}");
+}
+
+/// No program can compute an address of a hardened step from the public key. The
+/// note says so, so that the address is not forgotten.
+#[test]
+fn an_address_that_cannot_be_computed_is_named() {
+    let xpub = key_at(C[0], "m/84'/0'/0'");
+    let origin = format!("[{}/84'/0'/0']", key(C[0], "fingerprint"));
+    let err = import_descriptor(&format!("wpkh({origin}{xpub}/<0;1>/*h)"), false, None);
+    let shown = format!(
+        "key {xpub}. The first address could not be computed here: take it from your own signing \
+         device\n"
+    );
+    assert!(err.contains(&shown), "{err}");
+}
+
 /// The conditions that a file of one key can hold beside the key: a wait, a hash,
 /// and an internal key that nobody can spend with.
 fn one_key_with_a_condition(phrase: &str) -> [String; 3] {

@@ -384,8 +384,10 @@ pub(crate) fn first_address(
         .original_descriptor
         .split_once('#')
         .map_or(p.original_descriptor.as_str(), |(body, _)| body);
-    // `/**` is `/<0;1>/*` (BIP-388), which the parser below does not know.
-    let body = crate::parse_descriptor::expand_literal_double_star(body);
+    // The parser below knows neither `Zpub` and the like (SLIP-132) nor `/**`,
+    // which is `/<0;1>/*` (BIP-388).
+    let body = super::pipeline::with_neutral_keys(body);
+    let body = crate::parse_descriptor::expand_literal_double_star(&body);
     // LENIENT: the strict parse refuses policies that this verb takes, and the
     // check would then not be made.
     crate::parse_descriptor::parse_descriptor_lenient(body.as_ref())

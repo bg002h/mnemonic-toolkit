@@ -18,7 +18,10 @@ Releases under the `tech-manual-vX.Y.Z` tag namespace are documented inline belo
   say on stderr what to compare before the wallet receives coins. For one key it is the key and the address, against
   your own signing device or seed; the note is absent when that seed was given and gives the key. If the rule holds more
   than the one key (a wait, a hash), the note shows the rule too, and stays when the seed was given: the seed proves the
-  key, not the rule. Exit codes are unchanged.
+  key, not the rule. When the first address cannot be computed, the note says so. Exit codes are unchanged.
+- **`import-wallet` checks the first address of a BSMS record whose keys are written `ypub`, `zpub`, `Zpub` and the like.**
+  Until now it could not read them there, printed a `notice:` and accepted any address; a wrong one is now refused
+  (exit 2). The notes above show the address of such wallets too.
 - **The wallet name in a Coldcard or Jade multisig setup file begins with a letter (A to Z, a to z) or a digit (0 to 9),
   and holds only letters, digits, spaces, hyphens, underscores and periods** (exit 2 otherwise, nothing written). A line
   end in the name of an imported file could write lines of its own into the setup file. Give another name with

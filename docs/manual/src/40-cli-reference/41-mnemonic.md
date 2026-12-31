@@ -3166,6 +3166,10 @@ It stays when you give the seed, for the seed does not prove the condition:
 note: nothing in this file proves who made it. The seed that you gave proves the key, not the rule. Compare the rule and the address with your own records before the wallet receives coins: rule <rule>, first address <address>
 ```
 
+From a key with a hardened step after it (`/*h`) no address can be computed. The
+note then ends with `. The first address could not be computed here: take it from
+your own signing device`.
+
 `bundle --import-json` and `export-wallet --from-import-json` print the same note
 (`bundle` not for a wallet of one key with no condition whose seed you give with
 `--slot @0.phrase=`).

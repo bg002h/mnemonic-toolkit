@@ -3090,10 +3090,9 @@ fn show_what_no_record_signs<E: Write>(
     wallet: &ParsedImport,
     stderr: &mut E,
 ) -> Result<(), ToolkitError> {
-    let address = match crate::wallet_import::bsms::first_address(wallet, wallet.network) {
-        Ok(address) => format!(", first address {address}"),
-        Err(_) => String::new(),
-    };
+    let address = crate::unsigned_note::address_text(
+        crate::wallet_import::bsms::first_address(wallet, wallet.network).ok(),
+    );
     writeln!(
         stderr,
         "note: a Round-1 record signs one key only, not the rule of the wallet, and a [fingerprint] \
