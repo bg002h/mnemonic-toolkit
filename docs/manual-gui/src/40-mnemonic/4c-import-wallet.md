@@ -283,8 +283,10 @@ With a wallet file as well, the run also compares the file with the records: a
 record whose key is not in the wallet, a key with another origin than the signed
 one, or a wallet key without a record is a warning and exit 4 (exit 1 under
 `--bsms-verify-strict`). No record signs the rule of the wallet: a `note:` shows
-it with the fingerprint of each key and the first address: compare all three with
-every other signer.
+it with the fingerprint of each key and the first address. Compare the rule, every
+signer's whole key with its fingerprint, and the address with every other signer. A
+fingerprint proves no key: a stranger can sign a record of a key of their own with
+another signer's fingerprint in it.
 
 The GUI renders this as a Path widget with `repeating: true`. When
 `--bsms-round1` is supplied without `--blob`, `--blob` is no longer
@@ -415,6 +417,18 @@ each carries `bundle`, `source_format: "bitcoin-core"`,
 `roundtrip: {byte_exact, semantic_match, diff, status: "ok"}`.
 
 Screenshot: TODO post-v0.11.0-GUI tag.
+
+## What to compare before you use the wallet {#iw-what-to-compare}
+
+Nothing in a wallet file proves who made it. Whoever can change the file can put a
+key of their own in it, beside the fingerprint of an honest signer. So the program
+writes a `note:` on stderr; tick **show stderr** to read it.
+
+- A wallet of several keys: compare the rule, every whole key and the first
+  address with every other signer.
+- A wallet of one key: compare the whole key and the first address with what your
+  own signing device or seed gives. The note is absent when you give the seed in
+  `--ms1` or `--slot`: the program has then derived the key itself.
 
 ## Refusals + advisories
 

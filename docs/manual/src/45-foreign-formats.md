@@ -806,7 +806,11 @@ diff coldcard-ms-2of3-p2wsh-with-xfp.txt coldcard_ms_re.txt
 > preserved verbatim through the envelope (v0.37.8 universal
 > source-name lift carries `coldcard_multisig_source_metadata.name`
 > back into the re-emit; pre-v0.37.8 the name was replaced by the
-> `imported-descriptor` placeholder).
+> `imported-descriptor` placeholder). A name with another character than
+> the letters `A` to `Z` and `a` to `z`, the digits `0` to `9` and spaces
+> can be imported, but is not written into a Coldcard or Jade setup file
+> (exit 2): give another one with `--wallet-name`. That holds for the
+> hyphens in `CC-2-of-4` too.
 >
 > **Format-name parity (v0.28.4+).** Both `--format coldcard` and
 > `--format coldcard-multisig` are accepted on the **export** side

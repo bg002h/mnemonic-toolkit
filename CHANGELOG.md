@@ -8,6 +8,20 @@ Releases under the `tech-manual-vX.Y.Z` tag namespace are documented inline belo
 
 ## [Unreleased]
 
+- **Fix (funds): the advice no longer offers a fingerprint as the check of a key.** A changed card, file or descriptor can
+  hold a stranger's key beside the fingerprint of an honest signer. `restore --md1` now asks you to compare the rule,
+  every cosigner's whole key and the first address (for a template card of one key: the whole key and the first address).
+  The note of `import-wallet --bsms-round1` asks for every signer's whole key too: a stranger can sign a record of a key
+  of their own with another signer's fingerprint in it.
+- **New `note:` for a wallet that nobody signed:** `import-wallet`, `bundle --import-json` and
+  `export-wallet --from-import-json`, and `bundle` and `export-wallet` with a `--descriptor` that holds its own keys,
+  say on stderr what to compare before the wallet receives coins. For one key it is the key and the address, against
+  your own signing device or seed; the note is absent when that seed was given and gives the key. Exit codes are
+  unchanged.
+- **The wallet name in a Coldcard or Jade multisig setup file holds only the letters A to Z and a to z, the digits 0 to
+  9 and spaces** (exit 2 otherwise, nothing written). A line end in the name of an imported file could write lines of its
+  own into the setup file. Give another name with `--wallet-name`. Importing such a file still works, the JSON formats
+  take any name, and the names that the program makes itself are unchanged.
 - **`import-wallet` hides more seeds and keys in names, labels and error messages:** a phrase in another Unicode form
   or in Chinese without spaces; old Electrum hex parted by colons, dots, slashes or other marks, or glued to a word; an
   `ms1` card parted by any marks; a seed or card with a line break in it, such as a Coldcard `account` in the error that refused it.
