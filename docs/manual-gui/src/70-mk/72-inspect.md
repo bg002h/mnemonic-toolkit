@@ -30,6 +30,11 @@ The JSON object adds an `origin_path_components` array (one entry
 per BIP-32 child number, each rendered as e.g. `"84h (hardened)"`)
 and a `chunk_variants` array (one entry per supplied chunk).
 
+`short_path` is `true` when the card has its path in the short form, and
+`false` when it has not. The text form then has one more line,
+`path_form:           short`, before `wallet_ties:`; for any other card it has
+no such line.
+
 ## Positional `mk1-strings`
 
 One or more `mk1` strings. **Repeating** positional. Required at

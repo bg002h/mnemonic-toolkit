@@ -321,6 +321,7 @@ syntax and refusal table at the matching per-flag section.
 [`--origin-path`](#mk-encode-origin-path) ·
 [`--path-exact`](#mk-encode-path-exact) ·
 [`--privacy-preserving`](#mk-encode-privacy-preserving) ·
+[`--short-path`](#mk-encode-short-path) ·
 [`--tie`](#mk-encode-tie) ·
 [`--untied`](#mk-encode-untied) ·
 [`--xpub`](#mk-encode-xpub)

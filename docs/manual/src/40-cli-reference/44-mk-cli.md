@@ -67,7 +67,8 @@ mk encode --xpub <XPUB> --origin-path <PATH> (--origin-fingerprint <HEX> | --pri
 | `--privacy-preserving` | emit without master fingerprint; mutually exclusive with `--origin-fingerprint`; a single-card encode needs one of the two (exit 64 otherwise) |
 | `--accept-coin-type-mismatch` | go on when an origin path's coin type (`0h` or `1h`) disagrees with its key or the network; the output is for the run's network, every path is kept as written, and a warning is printed each time (mk-cli v0.22.0; see [below](#mk-coin-type)) |
 | `--path-exact` | take an origin path as it stands, also when it begins with 44, 45, 48, 49, 84, 86, 87, 352 or 270028 and the purpose, coin type, account (for 270028 the seat), (for 48) script type or (for 352) the step after the account has no hardening mark; without it such a path is refused (exit 2; see [below](#mk-path-marks)) |
-| `--chunk-set-id <HEX>` | pin the 20-bit `chunk_set_id` (`0x` prefix optional) instead of deriving it from the payload. Chunked output only. A value over 20 bits is refused, not truncated. For test fixtures, not for a plate: `mk` warns of such a card each time it reads it. The derived default is deterministic, so re-encoding a card reproduces its strings byte for byte. |
+| `--short-path` | write the origin path in its short form where it has one, so fewer characters to engrave: BIP 44, 48, 49, 84, 86, 87 and Refugium paths at any account number. A program that does not know the form refuses the card; read the card with each program you will use before you rely on it. Where a path has no short form, or is one byte already, the card is made as without this flag and a note says so |
+| `--chunk-set-id <HEX>` | pin the 20-bit `chunk_set_id` (`0x` prefix optional) instead of deriving it from the payload. Chunked output only. A value over 20 bits is refused, not truncated. For test fixtures, not for a plate: `mk` warns of such a card each time it reads it. The derived default is deterministic, so re-encoding a card, with --short-path if the card has its path in the short form, reproduces its strings byte for byte. |
 | `--group-size <N>` | group each mk1 string on stdout every N characters, for hand engraving (default `0` = unbroken). `--out` receives the same bytes; `--json` stays unbroken. Separator-stripping on intake means grouped and unbroken cards both re-ingest on `decode`/`verify`/etc. |
 | `--separator <space>` | the separator for `--group-size`: `space` (keyword, the default) or the literal `" "`. Whitespace only: `hyphen` and `comma` (and the literals `-` and `,`) are refused (exit 64); a card already grouped with them still decodes |
 | `--json` | emit a single JSON object on stdout |
@@ -317,6 +318,11 @@ lists them: `[{"string": 1, "characters": 2}]` is two characters in string 1
 of the card. `mk inspect`, `mk verify`, `mk address` and `mk derive` have both
 fields too.
 
+`short_path` is `true` when the card has its path in the short form, and
+`false` when it has not. The text form then has one more line,
+`path_form:           short`, before `wallet_ties:`; for any other card it has
+no such line.
+
 ### What an error names
 
 An error in one string names it, `string 2 of 3, in the order given`, and
@@ -384,6 +390,11 @@ the per-chunk BCH variant; and, for a chunked card, a last
 
 JSON mode adds `xpub_fingerprint`, `origin_path_components` (array of
 strings), and `chunk_variants` (array of `"regular"|"long"`).
+
+`short_path` is `true` when the card has its path in the short form, and
+`false` when it has not. The text form then has one more line,
+`path_form:           short`, before `wallet_ties:`; for any other card it has
+no such line.
 
 ---
 

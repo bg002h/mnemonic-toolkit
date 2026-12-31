@@ -23,8 +23,13 @@ stripped, so a card transcribed in grouped form re-ingests.
 
 Boolean. Emit a structured JSON object on stdout (fields:
 `schema_version`, `xpub`, `origin_fingerprint`, `origin_path`,
-`wallet_ties`, `chunks`, `code_variant`) instead of multi-line
+`short_path`, `wallet_ties`, `chunks`, `code_variant`) instead of multi-line
 labeled text. Default off.
+
+`short_path` is `true` when the card has its path in the short form, and
+`false` when it has not. The text form then has one more line,
+`path_form:           short`, before `wallet_ties:`; for any other card it has
+no such line.
 
 ## Positional `mk1-strings`
 

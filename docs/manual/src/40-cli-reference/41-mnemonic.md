@@ -1654,7 +1654,7 @@ Things to notice in the envelope:
   mk1 chunking for the wrapped key card. Each key card has its own
   `chunk_set_id`, made from the card's content, so the verify-bundle
   intake can group chunks back per cosigner before mk-codec decode. The
-  same card made by `mk encode` has the same strings.
+  same card made by `mk encode` without `--short-path` has the same strings.
 - **`md1`** is a 7-chunk wallet-policy descriptor card, shared across
   all three cosigners (the descriptor body is the same — only the
   cosigner xpubs and origins differ).
