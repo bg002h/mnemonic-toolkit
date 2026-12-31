@@ -10,7 +10,7 @@ S="$here/sibling-tags.sh"
 TMP=$(mktemp -d "${SIBLING_TAGS_TEST_TMP:-${TMPDIR:-/tmp}/sibling-tags-test}.XXXXXX")
 trap 'rm -r -- "$TMP"' EXIT
 
-MD_C=@@E4-MD-TAG-COMMIT@@
+MD_C=060203b7588cb1ead72ea0e08a4cfefff4f2484f
 MK_C=9c0b5a53de87689b3fc5876ce90bcd9034b8e2f3
 MS_C=59a84ccf63331c391e2ef6c0e61ccd5037c26066
 BAD=0000000000000000000000000000000000000000

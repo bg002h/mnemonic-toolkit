@@ -8,7 +8,7 @@ Releases under the `tech-manual-vX.Y.Z` tag namespace are documented inline belo
 
 ## [Unreleased]
 
-## mnemonic-toolkit [0.118.0] — @@E4-DATE@@
+## mnemonic-toolkit [0.118.0] — 2026-12-31
 
 - **Fix (funds): the advice no longer offers a fingerprint as the check of a key.** A changed card, file or descriptor can
   hold a stranger's key beside the fingerprint of an honest signer. `restore --md1` now asks you to compare the rule,

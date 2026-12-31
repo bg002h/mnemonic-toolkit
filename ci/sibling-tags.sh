@@ -33,7 +33,7 @@ lookup() {
     md)
       repo=descriptor-mnemonic pkg=md-cli
       tag=descriptor-mnemonic-md-cli-v0.29.0
-      commit=@@E4-MD-TAG-COMMIT@@
+      commit=060203b7588cb1ead72ea0e08a4cfefff4f2484f
       ;;
     mk)
       repo=mnemonic-key pkg=mk-cli
