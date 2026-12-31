@@ -411,3 +411,59 @@ fn a_card_with_field_02_is_refused() {
         );
     }
 }
+
+/// The keys of `restore --format bip388` carry each signer's parent fingerprint,
+/// from cards that `bundle` makes, with the key cards given or not. A signer
+/// that compares the whole extended key finds its own.
+#[test]
+fn restore_bip388_keeps_the_parent_fingerprint_of_each_key() {
+    let parents_are_stated = |xpub: &str| {
+        let key: bitcoin::bip32::Xpub = xpub.parse().unwrap();
+        key.parent_fingerprint != bitcoin::bip32::Fingerprint::default()
+    };
+    assert!(KEYS.iter().all(|(xpub, _)| parents_are_stated(xpub)));
+
+    let (rc, out, err) = bundle("");
+    assert_eq!(rc, Some(0), "{err}");
+    let md1 = cards(&out, "md1");
+    let mk1 = cards(&out, "mk1");
+    assert_eq!(mk1.len(), 6, "{out}");
+    let cosigners: Vec<(usize, &str)> = mk1.iter().enumerate().map(|(i, c)| (i / 2, *c)).collect();
+    for given in [&cosigners[..0], &cosigners[..]] {
+        let mut args = words("restore --network testnet --format bip388");
+        for card in &md1 {
+            args.extend(["--md1".to_owned(), (*card).to_owned()]);
+        }
+        for (slot, card) in given {
+            args.extend(["--cosigner".to_owned(), format!("@{slot}={card}")]);
+        }
+        let (rc, out, err) = run(&args);
+        assert_eq!(rc, Some(0), "{err}");
+        let policy: serde_json::Value = serde_json::from_str(&out).unwrap();
+        let expected: Vec<String> = KEYS
+            .iter()
+            .map(|(xpub, fp)| format!("[{fp}/48'/1'/0'/2']{xpub}"))
+            .collect();
+        assert_eq!(policy["keys_info"], serde_json::json!(expected), "{out}");
+    }
+
+    // One key, its card made from the seed itself.
+    let abandon = "abandon ".repeat(11) + "about";
+    let mut args = words("--allow-argv-secret bundle --network testnet --template bip84 --slot");
+    args.push(format!("@0.phrase={abandon}"));
+    let (rc, out, err) = run(&args);
+    assert_eq!(rc, Some(0), "{err}");
+    let mut args = words("restore --network testnet --format bip388");
+    for card in cards(&out, "md1") {
+        args.extend(["--md1".to_owned(), card.to_owned()]);
+    }
+    let (rc, out, err) = run(&args);
+    assert_eq!(rc, Some(0), "{err}");
+    let policy: serde_json::Value = serde_json::from_str(&out).unwrap();
+    // The first phrase's key at m/84'/1'/0'.
+    assert_eq!(
+        policy["keys_info"],
+        serde_json::json!(["[73c5da0a/84'/1'/0']tpubDC8msFGeGuwnKG9Upg7DM2b4DaRqg3CUZa5g8v2SRQ6K4NSkxUgd7HsL2XVWbVm39yBA4LAxysQAm397zwQSQoQgewGiYZqrA9DsP4zbQ1M"]),
+        "{out}"
+    );
+}
