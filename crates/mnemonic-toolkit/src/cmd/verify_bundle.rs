@@ -2123,6 +2123,20 @@ fn verify_multisig_template<W: Write, E: Write>(
         }
     }
 
+    // A `multi` and a `sortedmulti` wallet of these keys can share the address
+    // given, and no card says which: `restore` says so too.
+    let by_address = matches!(
+        outcome.mode,
+        crate::cmd::restore::CompletionMode::AddressSearch
+    );
+    if by_address && !any_fail && !a_card_names_it {
+        let apart = crate::cmd::restore::address_apart_from_twin(&descriptor, &ctx)?;
+        if let Some((index, address)) = apart {
+            let line = crate::wallet_tie::ACCEPTED_BY_ADDRESS;
+            let note = crate::cmd::restore::apart_note(index, &address);
+            writeln!(stderr, "warning: {line}\n{note}").map_err(ToolkitError::Io)?;
+        }
+    }
     // One card given twice is one card; codex32 allows either case.
     let seed_cards = args
         .ms1

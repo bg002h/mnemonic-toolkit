@@ -1186,12 +1186,14 @@ with the cards:
   reference, or a place for each card (`--cosigner @N=`), and compare the
   first two addresses with ones you know.
 
-With `--search-address`, a `multi` or `multi_a` wallet whose key cards name no
-wallet, or whose keys are bare xpubs, has the address that you gave, and that
-alone does not show that it is your wallet: `warning: Accepted, because this
-wallet has the address given with --search-address. Another wallet of these keys
-can share that address: compare a second one with one you know before you trust
-it.` The second address follows, as below.
+With `--search-address`, key cards that name no wallet, or bare xpubs, leave one
+thing open: a `multi` and a `sortedmulti` wallet of the same keys can share the
+address that you gave, and the addresses after it too. Where that is so, `restore`
+says `warning: Accepted, because this wallet has the address given with
+--search-address. Another wallet of these keys can share that address: compare a
+second one with one you know before you trust it.` The `note: address …` line
+after it shows the address to compare, the first that the two wallets do not
+share. Compare that one, not the one before it in your list.
 
 Wherever a warning asks for two addresses, `restore` shows both: an address that
 `--count` leaves out of the output, or that goes to a file with `--out`, stands in
@@ -1879,6 +1881,11 @@ The key card of every key with `--mk1` shows a left-out `--passphrase` even when
 the cards name no wallet, so the verdict is then `OK`, with a `warning:`: such
 cards cannot show a card of another wallet or a wrong `@N=`. In both cases the
 second receive address is printed too: compare the two with ones you know.
+
+With `--search-address` and cards that name no wallet the verdict is `OK` too. If
+a `multi` and a `sortedmulti` wallet of these keys share the address given, a
+`warning:` says so, and the `note: address …` line after it shows the address to
+compare, as [`restore`](#restore-wallet-tie) does.
 
 ### A check that did not run {#verify-bundle-not-checked}
 

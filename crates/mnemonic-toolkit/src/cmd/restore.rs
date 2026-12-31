@@ -2466,6 +2466,15 @@ fn script_pubkey_at(
     chain: u32,
     index: u32,
 ) -> Result<Vec<u8>, ToolkitError> {
+    Ok(definite_at(desc, chain, index)?.script_pubkey().to_bytes())
+}
+
+/// The descriptor of the one address at `(chain, index)`.
+fn definite_at(
+    desc: &MsDescriptor<DescriptorPublicKey>,
+    chain: u32,
+    index: u32,
+) -> Result<MsDescriptor<miniscript::descriptor::DefiniteDescriptorKey>, ToolkitError> {
     let branch = if desc.is_multipath() {
         let parts = desc
             .clone()
@@ -2481,16 +2490,132 @@ fn script_pubkey_at(
         // A non-multipath descriptor has only the one (receive) branch.
         return Err(bad("address-search: descriptor has no change branch"));
     };
-    let definite = if branch.has_wildcard() {
+    if branch.has_wildcard() {
         branch
             .derive_at_index(index)
-            .map_err(|e| bad(format!("address-search: derive_at_index({index}): {e}")))?
+            .map_err(|e| bad(format!("address-search: derive_at_index({index}): {e}")))
     } else {
         MsDescriptor::<miniscript::descriptor::DefiniteDescriptorKey>::try_from(branch)
-            .map_err(|e| bad(format!("address-search: definite-key: {e}")))?
+            .map_err(|e| bad(format!("address-search: definite-key: {e}")))
+    }
+}
+
+/// Whether a multisig sorts its keys, and the order of [`whole_multi`].
+type WholeMulti = (bool, Vec<usize>);
+
+/// The multisig that `ms` is as a whole, if it is one: whether it sorts its keys,
+/// and the order that `sortedmulti` gives them (BIP-67, by x-only key in taproot),
+/// as places in the descriptor. A `multi` inside a larger script is none: there is
+/// no `sortedmulti` to take for it.
+fn whole_multi<Ctx: miniscript::ScriptContext>(
+    ms: &miniscript::Miniscript<bitcoin::PublicKey, Ctx>,
+) -> Option<WholeMulti> {
+    use miniscript::Terminal;
+    let (sorted, taproot) = match ms.node {
+        Terminal::Multi(_) => (false, false),
+        Terminal::SortedMulti(_) => (true, false),
+        Terminal::MultiA(_) => (false, true),
+        Terminal::SortedMultiA(_) => (true, true),
+        _ => return None,
     };
-    let spk = definite.script_pubkey();
-    Ok(spk.to_bytes())
+    let keys: Vec<Vec<u8>> = ms
+        .iter_pk()
+        .map(|k| match taproot {
+            true => k.inner.x_only_public_key().0.serialize().to_vec(),
+            false => k.to_bytes(),
+        })
+        .collect();
+    let mut order: Vec<usize> = (0..keys.len()).collect();
+    order.sort_by(|a, b| keys[*a].cmp(&keys[*b]));
+    Some((sorted, order))
+}
+
+/// [`whole_multi`] of the script at `(chain, index)`, or of each leaf in taproot.
+fn whole_multis_at(
+    desc: &MsDescriptor<DescriptorPublicKey>,
+    chain: u32,
+    index: u32,
+) -> Result<Vec<Option<WholeMulti>>, ToolkitError> {
+    use miniscript::descriptor::ShInner;
+    let derived =
+        definite_at(desc, chain, index)?.derived_descriptor(&Secp256k1::verification_only());
+    Ok(match &derived {
+        MsDescriptor::Wsh(wsh) => vec![whole_multi(wsh.as_inner())],
+        MsDescriptor::Sh(sh) => match sh.as_inner() {
+            ShInner::Wsh(wsh) => vec![whole_multi(wsh.as_inner())],
+            ShInner::Ms(ms) => vec![whole_multi(ms)],
+            ShInner::Wpkh(_) => vec![],
+        },
+        MsDescriptor::Tr(tr) => tr.leaves().map(|l| whole_multi(l.miniscript())).collect(),
+        _ => vec![],
+    })
+}
+
+/// The line that shows the address of [`address_apart_from_twin`].
+pub(crate) fn apart_note(index: u32, address: &str) -> String {
+    let ask = match index {
+        0 | 1 => "compare against your wallet software before trusting.",
+        _ => {
+            "compare this one against your wallet software before trusting: the addresses \
+             before it do not tell the two wallets apart."
+        }
+    };
+    format!("note: address {index} (chain 0, index {index}) is {address} — {ask}")
+}
+
+/// The twin of a wallet that was found by its address: `sortedmulti` of the same
+/// keys for a `multi`, and `multi` in one order for a `sortedmulti`. Both have
+/// the address given. `Some`: there is one, and this is the first receive address
+/// (place and text) that the two do not share.
+pub(crate) fn address_apart_from_twin(
+    descriptor: &str,
+    ctx: &MultisigCompletionCtx,
+) -> Result<Option<(u32, String)>, ToolkitError> {
+    let network = ctx.network;
+    let Some(given) = ctx.search_address.as_deref() else {
+        return Ok(None);
+    };
+    let target = address_to_script_pubkey(given, network)?;
+    let desc = MsDescriptor::<DescriptorPublicKey>::from_str(descriptor)
+        .map_err(|e| bad(format!("completed descriptor parse: {e}")))?;
+    let chains: &[u32] = match ctx.search_chain {
+        CliSearchChain::Receive => &[0],
+        CliSearchChain::Change => &[1],
+        CliSearchChain::Both => &[0, 1],
+    };
+    let mut there = vec![];
+    'search: for index in ctx.search_addr_min..ctx.search_addr_max {
+        for &chain in chains {
+            if script_pubkey_at(&desc, chain, index)? == target {
+                there = whole_multis_at(&desc, chain, index)?;
+                break 'search;
+            }
+        }
+    }
+    // A `multi` whose keys are not in sorted order there shares it with no other.
+    let twins: Vec<(usize, Vec<usize>)> = there
+        .into_iter()
+        .enumerate()
+        .filter_map(|(leaf, multi)| multi.map(|(sorted, order)| (leaf, sorted, order)))
+        .filter(|(_, sorted, order)| *sorted || order.is_sorted())
+        .map(|(leaf, _, order)| (leaf, order))
+        .collect();
+    if twins.is_empty() {
+        return Ok(None);
+    }
+    for index in 0..1000 {
+        let here = whole_multis_at(&desc, 0, index)?;
+        let apart = |(leaf, order): &(usize, Vec<usize>)| {
+            here[*leaf].as_ref().is_some_and(|(_, now)| now != order)
+        };
+        if twins.iter().all(apart) {
+            let address = definite_at(&desc, 0, index)?
+                .address(network.to_bitcoin_network())
+                .map_err(|e| bad(format!("address at index {index}: {e}")))?;
+            return Ok(Some((index, address.to_string())));
+        }
+    }
+    Ok(None)
 }
 
 /// The family template of a cosigner origin path with the ACCOUNT component
@@ -5509,18 +5634,30 @@ fn tie_verdict<E: Write>(
     for line in lines {
         writeln!(stderr, "{line}").map_err(ToolkitError::Io)?;
     }
-    // No card names a wallet, and the address is that of a `multi`: a
-    // `sortedmulti` of the same keys can have it too.
-    let twin = verdict == wallet_tie::Verdict::Nothing
-        && asked.reference == Some(wallet_tie::Reference::Address)
-        && crate::synthesize::has_unsorted_multi(&d.tree);
-    if twin {
-        let line = wallet_tie::ACCEPTED_BY_ADDRESS;
-        writeln!(stderr, "warning: {line}").map_err(ToolkitError::Io)?;
+    let descriptor = candidate_descriptor_string(&outcome.completed, network)?;
+    let shown = addresses_on_stdout(args);
+    if verdict.wants_a_second_address() {
+        emit_addresses_not_shown(&descriptor, shown, network, stderr)?;
     }
-    if twin || verdict.wants_a_second_address() {
-        let descriptor = candidate_descriptor_string(&outcome.completed, network)?;
-        emit_addresses_not_shown(&descriptor, addresses_on_stdout(args), network, stderr)?;
+    // A `multi` and a `sortedmulti` wallet of the same keys can share the address
+    // given, and the next one too: show one that they do not share.
+    let nothing = verdict == wallet_tie::Verdict::Nothing;
+    let accepted = matches!(verdict, wallet_tie::Verdict::Accepted { by_id: false });
+    let apart = match asked.reference {
+        Some(wallet_tie::Reference::Address) if nothing || accepted => {
+            address_apart_from_twin(&descriptor, ctx)?
+        }
+        _ => None,
+    };
+    if let Some((index, address)) = apart {
+        if nothing {
+            let line = wallet_tie::ACCEPTED_BY_ADDRESS;
+            writeln!(stderr, "warning: {line}").map_err(ToolkitError::Io)?;
+        }
+        // `emit_addresses_not_shown` has printed this line already, or not.
+        if nothing || index >= 2 || index < shown {
+            writeln!(stderr, "{}", apart_note(index, &address)).map_err(ToolkitError::Io)?;
+        }
     }
     let vouched = verdict == wallet_tie::Verdict::Named;
     let strong = asked.reference.is_some();

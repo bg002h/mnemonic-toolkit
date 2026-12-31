@@ -15,6 +15,8 @@ use std::str::FromStr;
 const CARDS: &str = include_str!("fixtures/wallet_tie/cards.txt");
 
 const SEED_A: &str = "phrase=abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about";
+const SEED_B: &str =
+    "phrase=legal winner thank year wave sausage worth useful legal winner thank yellow";
 
 const FIRST_ONE: &str = "tb1qr3az57pxl8z7q6d9q7v0fmeaphuwe3z0ghvkjr457ch4vqwmtkasmn0gme";
 const FIRST_TWO: &str = "tb1qmv9kucx4tjtyfwddc3698p2flxqvts89n8kllr0hvdv7qs4z476s70nuf5";
@@ -1181,18 +1183,14 @@ fn restore_multi_by_one_address_asks_for_a_second() {
         let r = restore("template_multi", &cards, &target);
         assert_eq!(r.code, 0, "{}", r.err);
         assert!(r.says(&warning) && r.says(&second), "{}", r.err);
-        // Two addresses are on stdout already: the warning alone.
+        // Four addresses on stdout: the note says which of them to compare.
         let r = restore(
             "template_multi",
             &cards,
-            &[&target[..], &["--count", "2"]].concat(),
+            &[&target[..], &["--count", "4"]].concat(),
         );
         assert_eq!(r.code, 0, "{}", r.err);
-        assert!(
-            r.says(&warning) && !r.err.contains("note: address "),
-            "{}",
-            r.err
-        );
+        assert!(r.says(&warning) && r.says(&second), "{}", r.err);
         let r = restore(
             "template_multi",
             &cards,
@@ -1200,11 +1198,11 @@ fn restore_multi_by_one_address_asks_for_a_second() {
         );
         assert_eq!(r.code, 0, "{}", r.err);
         assert!(r.says(&warning) && r.says(&second), "{}", r.err);
-        // The keys of a sorted policy have one wallet at any address: no word.
+        // A sorted policy: the `multi` wallet of one order has the address too.
         let r = restore("template", &cards, &target);
         assert_eq!(r.code, 0, "{}", r.err);
-        assert!(!r.err.contains(BY_ADDRESS), "{}", r.err);
-        assert!(!r.err.contains("note: address "), "{}", r.err);
+        assert!(r.says(&warning), "{}", r.err);
+        assert_eq!(r.err.matches("note: address ").count(), 1, "{}", r.err);
     }
     // Cards that name the wallet: no second address is asked for.
     let r = restore("template_multi", &["B_acb", "C_acb"], &[]);
@@ -1223,6 +1221,177 @@ fn restore_multi_by_one_address_asks_for_a_second() {
     assert_eq!(r.code, 0, "{}", r.err);
     assert!(!r.err.contains(BY_ADDRESS), "{}", r.err);
     assert!(!r.err.contains("note: address "), "{}", r.err);
+}
+
+/// Two keys, D before B: in the `multi` and in the `sortedmulti` wallet addresses
+/// 0 and 1 are the same. `restore` shows address 2, the first that they do not
+/// share, for either policy card and whatever `--count` prints.
+#[test]
+fn restore_by_address_shows_one_that_tells_multi_from_sortedmulti() {
+    use bitcoin::bip32::Xpub;
+    let tpub = |name: &str| strings(&format!("tpub_{name}"))[0].parse::<Xpub>().unwrap();
+    let wallet = |sorted: bool, index: u32| two_keys(sorted, [tpub("D"), tpub("B")], index);
+    let first = wallet(true, 0);
+    assert_eq!(
+        (&first, wallet(true, 1)),
+        (&wallet(false, 0), wallet(false, 1))
+    );
+    assert_ne!(wallet(true, 2), wallet(false, 2));
+    for sorted in [false, true] {
+        let policy = two_key_policy(sorted);
+        for count in ["1", "2", "4"] {
+            let mut args = vec!["restore", "--network", "signet", "--from", SEED_B];
+            args.extend(["--search-address", &first, "--count", count]);
+            policy.iter().for_each(|c| args.extend(["--md1", c]));
+            strings("D0")
+                .iter()
+                .for_each(|c| args.extend(["--cosigner", c]));
+            let r = mnemonic(&args);
+            assert_eq!(r.code, 0, "{}", r.err);
+            assert!(r.says(&format!("warning: {BY_ADDRESS}")), "{}", r.err);
+            let note = format!(
+                "note: address 2 (chain 0, index 2) is {} — compare this one against your wallet \
+                 software before trusting: the addresses before it do not tell the two wallets apart.",
+                wallet(sorted, 2)
+            );
+            assert!(r.says(&note), "{note}\n{}", r.err);
+        }
+        // `verify-bundle` with the same cards says the same.
+        let mut args = vec!["verify-bundle", "--network", "signet", "--from", SEED_B];
+        args.extend(["--search-address", &first]);
+        policy.iter().for_each(|c| args.extend(["--md1", c]));
+        strings("D0")
+            .iter()
+            .for_each(|c| args.extend(["--cosigner", c]));
+        for card in ["B0", "D0"] {
+            strings(card).iter().for_each(|c| args.extend(["--mk1", c]));
+        }
+        let r = mnemonic(&args);
+        assert_eq!(r.code, 0, "{}", r.err);
+        assert!(r.says(&format!("warning: {BY_ADDRESS}")), "{}", r.err);
+        let note = format!(
+            "note: address 2 (chain 0, index 2) is {} ",
+            wallet(sorted, 2)
+        );
+        assert!(r.err.contains(&note), "{note}\n{}", r.err);
+    }
+}
+
+/// The multisig as one of two leaves in taproot: `sortedmulti_a` can stand there
+/// too, so the same is asked.
+#[test]
+fn restore_by_address_asks_for_a_multisig_in_a_tree_of_two_leaves() {
+    use bitcoin::bip32::{ChildNumber, Xpub};
+    use miniscript::{DefiniteDescriptorKey, Descriptor};
+    const NUMS: &str = "50929b74c1a04954b78b4b6035e97a5e078a5a0f28ec96d547bfee9ace803ac0";
+    let secp = bitcoin::secp256k1::Secp256k1::verification_only();
+    let names = ["B", "A", "C"];
+    // The leaves of `multi_a(2,B,A)` or `sortedmulti_a(2,B,A)`, and `pk(C)`.
+    let wallet = |sorted: bool, index: u32| {
+        let path = [0, index].map(|i| ChildNumber::from_normal_idx(i).unwrap());
+        let mut keys = names.map(|n| {
+            let key: Xpub = strings(&format!("tpub_{n}"))[0].parse().unwrap();
+            let child = key.derive_pub(&secp, &path).unwrap().public_key;
+            child.x_only_public_key().0.to_string()
+        });
+        if sorted {
+            keys[..2].sort();
+        }
+        let [a, b, c] = keys;
+        Descriptor::<DefiniteDescriptorKey>::from_str(&format!(
+            "tr({NUMS},{{multi_a(2,{a},{b}),pk({c})}})"
+        ))
+        .unwrap()
+        .address(bitcoin::Network::Signet)
+        .unwrap()
+        .to_string()
+    };
+    let key = |n: &str| {
+        let (_, fp) = FPS.iter().find(|(name, _)| *name == n).unwrap();
+        format!("[{fp}/{P48}]{}/<0;1>/*", strings(&format!("tpub_{n}"))[0])
+    };
+    let [b, a, c] = names.map(key);
+    let card = format!("tr({NUMS},{{multi_a(2,{b},{a}),pk({c})}})");
+    let bundled = ["bundle", "--network", "signet", "--descriptor", &card];
+    let r = mnemonic(&[&bundled[..], &["--md1-form", "template"]].concat());
+    assert_eq!(r.code, 0, "{}", r.err);
+    // The first address that the two wallets do not share, and one they do.
+    let apart = (0..)
+        .find(|i| wallet(false, *i) != wallet(true, *i))
+        .unwrap();
+    let shared = (0..20)
+        .find(|i| wallet(false, *i) == wallet(true, *i))
+        .unwrap();
+    let target = wallet(true, shared);
+    let mut args = vec!["restore", "--network", "signet", "--from", SEED_A];
+    args.extend(["--search-address", &target]);
+    for md1 in r.out.lines().filter(|l| l.starts_with("md1")) {
+        args.extend(["--md1", md1]);
+    }
+    for name in ["B0", "C0"] {
+        strings(name)
+            .iter()
+            .for_each(|c| args.extend(["--cosigner", c]));
+    }
+    let r = mnemonic(&args);
+    assert_eq!(r.code, 0, "{}", r.err);
+    assert!(r.says(&format!("warning: {BY_ADDRESS}")), "{}", r.err);
+    let note = format!(
+        "note: address {apart} (chain 0, index {apart}) is {} ",
+        wallet(false, apart)
+    );
+    assert!(r.err.contains(&note), "{note}\n{}", r.err);
+}
+
+/// The receive address at `index` of the 2-of-2 `wsh` wallet of `keys` in this
+/// order, by rust-bitcoin alone.
+fn two_keys(sorted: bool, keys: [bitcoin::bip32::Xpub; 2], index: u32) -> String {
+    use bitcoin::bip32::ChildNumber;
+    let secp = bitcoin::secp256k1::Secp256k1::verification_only();
+    let path = [0, index].map(|i| ChildNumber::from_normal_idx(i).unwrap());
+    let mut keys = keys.map(|k| k.derive_pub(&secp, &path).unwrap().public_key.serialize());
+    if sorted {
+        keys.sort();
+    }
+    let script = bitcoin::script::Builder::new()
+        .push_int(2)
+        .push_slice(keys[0])
+        .push_slice(keys[1])
+        .push_int(2)
+        .push_opcode(bitcoin::opcodes::all::OP_CHECKMULTISIG)
+        .into_script();
+    bitcoin::Address::p2wsh(&script, bitcoin::Network::Signet).to_string()
+}
+
+/// The 2-of-2 policy card of keys B and D, as `bundle` makes it.
+fn two_key_policy(sorted: bool) -> Vec<String> {
+    let template = if sorted {
+        "wsh-sortedmulti"
+    } else {
+        "wsh-multi"
+    };
+    let mut args: Vec<String> = ["bundle", "--network", "signet", "--threshold", "2"]
+        .into_iter()
+        .chain(["--md1-form", "template", "--template", template])
+        .map(String::from)
+        .collect();
+    for (slot, name) in ["B", "D"].iter().enumerate() {
+        let (_, fp) = FPS.iter().find(|(n, _)| n == name).unwrap();
+        for field in [
+            format!("xpub={}", strings(&format!("tpub_{name}"))[0]),
+            format!("fingerprint={fp}"),
+            format!("path=m/{P48}"),
+        ] {
+            args.extend(["--slot".to_string(), format!("@{slot}.{field}")]);
+        }
+    }
+    let r = mnemonic(&args.iter().map(String::as_str).collect::<Vec<_>>());
+    assert_eq!(r.code, 0, "{}", r.err);
+    r.out
+        .lines()
+        .filter(|l| l.starts_with("md1"))
+        .map(String::from)
+        .collect()
 }
 
 /// The address at `/<chain>/<index>` of the 2-of-3 wallet of `keys` in this
@@ -1377,18 +1546,19 @@ fn random_restores_by_address_agree_with_miniscript() {
 
         // Every order of the three keys that the policy card puts at the address.
         let keys = ["A", others[0], others[1]].map(tpub);
-        let matches: Vec<[&str; 3]> = [
+        const ORDERS: [[usize; 3]; 6] = [
             [0, 1, 2],
             [0, 2, 1],
             [1, 0, 2],
             [1, 2, 0],
             [2, 0, 1],
             [2, 1, 0],
-        ]
-        .iter()
-        .map(|order| order.map(|i| keys[i]))
-        .filter(|order| oracle(script, given_sorted, order, chain, index) == target)
-        .collect();
+        ];
+        let matches: Vec<[&str; 3]> = ORDERS
+            .iter()
+            .map(|order| order.map(|i| keys[i]))
+            .filter(|order| oracle(script, given_sorted, order, chain, index) == target)
+            .collect();
         if matches.is_empty() {
             assert_ne!(r.code, 0, "{what}");
             assert!(!r.out.contains("descriptor:"), "{what}");
@@ -1417,13 +1587,27 @@ fn random_restores_by_address_agree_with_miniscript() {
         );
         // Cards that name wallet one vouch for that wallet alone.
         let named = kind == 2 && script == "wsh" && given_sorted;
+        // The wallet of the other kind that has the address too, if there is one,
+        // and the first receive address that the two do not share.
+        let twin = ORDERS
+            .iter()
+            .map(|order| order.map(|i| keys[i]))
+            .find(|order| oracle(script, !given_sorted, order, chain, index) == target);
+        let apart = twin.map(|twin| {
+            (0..)
+                .map(|i| (i, oracle(script, given_sorted, order, 0, i)))
+                .find(|(i, address)| *address != oracle(script, !given_sorted, &twin, 0, *i))
+                .unwrap()
+        });
         let asks = match kind {
             2 => !named,
-            _ => !given_sorted,
+            _ => twin.is_some(),
         };
         assert_eq!(r.err.contains(BY_ADDRESS), asks, "{what}");
-        let second = shown(1, &oracle(script, given_sorted, order, 0, 1));
-        assert_eq!(r.says(&second), asks, "{what}");
+        if let (true, Some((i, address))) = (asks, apart) {
+            let note = format!("note: address {i} (chain 0, index {i}) is {address} ");
+            assert!(r.err.contains(&note), "{note}: {what}");
+        }
         seen[usize::from(!asks)] += 1;
     }
     println!("asked, not asked, refused: {seen:?}");
