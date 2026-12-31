@@ -395,9 +395,61 @@ pub(crate) fn show_strings(value: &mut Value) {
 ///
 /// Also any long base58 text that is no extended public key: the private keys of
 /// other coins, and a private key that is glued to a public one.
+///
+/// The text is read in one Unicode form (NFKD), and once more with its escapes
+/// read back: an error message writes a line break as `\n`.
 pub(crate) fn reads_as_secret(text: &str) -> bool {
+    holds_secret(text) || (text.contains('\\') && holds_secret(&unescaped(text)))
+}
+
+/// `text` with each escape of JSON or of `{:?}` read back, `\n` and its like as
+/// blanks.
+fn unescaped(text: &str) -> zeroize::Zeroizing<String> {
+    // No escape is shorter than what it stands for.
+    let mut out = zeroize::Zeroizing::new(String::with_capacity(text.len()));
+    let mut chars = text.chars();
+    while let Some(c) = chars.next() {
+        if c != '\\' {
+            out.push(c);
+            continue;
+        }
+        match chars.next() {
+            Some('n' | 'r' | 't' | 'b' | 'f') => out.push(' '),
+            // `\u00e9` or `\u{e9}`.
+            Some('u') => {
+                let rest = chars.as_str();
+                let (digits, used) = match rest.strip_prefix('{') {
+                    Some(braced) => braced
+                        .find('}')
+                        .map_or(("", 0), |end| (&braced[..end], end + 2)),
+                    None => (rest.get(..4).unwrap_or(""), 4),
+                };
+                match u32::from_str_radix(digits, 16)
+                    .ok()
+                    .and_then(char::from_u32)
+                {
+                    Some(c) => {
+                        out.push(c);
+                        chars = rest[used..].chars();
+                    }
+                    None => out.push('u'),
+                }
+            }
+            Some(other) => out.push(other),
+            None => {}
+        }
+    }
+    out
+}
+
+/// [`reads_as_secret`] for the text as it stands.
+fn holds_secret(text: &str) -> bool {
     use unicode_normalization::UnicodeNormalization;
     use zeroize::Zeroizing;
+    let bytes = text.nfkd().map(char::len_utf8).sum();
+    let mut plain = Zeroizing::new(String::with_capacity(bytes));
+    plain.extend(text.nfkd());
+    let text = plain.as_str();
     if crate::cmd::xpub_search::address_of_seed::holds_private_key(text) {
         return true;
     }
@@ -418,17 +470,40 @@ pub(crate) fn reads_as_secret(text: &str) -> bool {
         .split(|c: char| !c.is_ascii_hexdigit())
         .any(|run| run.len() >= 64);
     // BIP-93: a 128-bit seed makes 48 characters, 45 of them after `ms1`.
-    let ms1 = joined
+    // Any other mark can part a card too.
+    let mut letters = Zeroizing::new(String::with_capacity(joined.len()));
+    letters.extend(joined.chars().filter(|c| c.is_alphanumeric()));
+    let ms1 = letters
         .match_indices("ms1")
-        .any(|(i, m)| run_of(&joined[i + m.len()..], "qpzry9x8gf2tvdw0s3jn54khce6mua7l") >= 45);
-    if hex_run || ms1 || hex_digits_stand_alone(text, 32) {
+        .any(|(i, m)| run_of(&letters[i + m.len()..], "qpzry9x8gf2tvdw0s3jn54khce6mua7l") >= 45);
+    if hex_run || ms1 || hex_digits_stand_alone(text, 32) || hex_parted_or_glued(text) {
         return true;
     }
+    // The accents of the word lists, apart from their letters in NFKD.
+    let accent = |c: char| matches!(c, '\u{300}'..='\u{36f}' | '\u{3099}' | '\u{309a}');
     let words: Vec<Zeroizing<String>> = text
-        .split(|c: char| !c.is_alphabetic())
+        .split(|c: char| !c.is_alphabetic() && !accent(c))
+        .map(|w| w.trim_start_matches(accent))
         .filter(|w| !w.is_empty())
-        .map(|w| Zeroizing::new(w.nfkd().flat_map(char::to_lowercase).collect()))
+        .map(|w| Zeroizing::new(w.chars().flat_map(char::to_lowercase).collect()))
         .collect();
+    // Chinese is written without blanks: there each character is a word.
+    let chinese = |c: char| matches!(c, '\u{3400}'..='\u{9fff}' | '\u{f900}'..='\u{faff}' | '\u{20000}'..='\u{3ffff}');
+    let mut characters: Vec<Zeroizing<String>> = Vec::new();
+    if words.iter().any(|w| w.contains(chinese)) {
+        for word in &words {
+            let mut joins = false;
+            for c in word.chars() {
+                if chinese(c) || !joins {
+                    characters.push(Zeroizing::new(String::with_capacity(word.len())));
+                }
+                if let Some(last) = characters.last_mut() {
+                    last.push(c);
+                }
+                joins = !chinese(c);
+            }
+        }
+    }
     let valid = |lang: bip39::Language, phrase: &[Zeroizing<String>]| {
         phrase.iter().all(|w| lang.find_word(w).is_some()) && {
             let mut text = Zeroizing::new(String::with_capacity(512));
@@ -448,13 +523,14 @@ pub(crate) fn reads_as_secret(text: &str) -> bool {
             .windows(n)
             .any(|phrase| phrase.iter().all(|w| old.contains(w.as_str())))
     });
-    old_seed
-        || words.len() >= 20
-        || [12, 13, 15, 18, 21, 24].iter().any(|&n| {
+    let checksum_holds = |words: &[Zeroizing<String>]| {
+        [12, 13, 15, 18, 21, 24].iter().any(|&n| {
             words
                 .windows(n)
                 .any(|phrase| bip39::Language::ALL.iter().any(|&lang| valid(lang, phrase)))
         })
+    };
+    old_seed || words.len() >= 20 || checksum_holds(&words) || checksum_holds(&characters)
 }
 
 /// `text` with a `/` for each extended public key, and whether it holds another
@@ -508,6 +584,41 @@ fn hex_digits_stand_alone(text: &str, n: usize) -> bool {
                     })
             })
         })
+}
+
+/// 32 hex digits of an old Electrum seed, or 64 of a raw key, in groups of two
+/// and more parted by any marks (`ac:b7:…`), or 32 and more glued to a word
+/// (`seedacb7…`). It makes no copy of the text.
+fn hex_parted_or_glued(text: &str) -> bool {
+    // The digits before each group of the run of hex groups.
+    let mut sums = vec![0];
+    let mut total = 0;
+    for word in text.split(|c: char| !c.is_alphanumeric()) {
+        if word.is_empty() {
+            continue;
+        }
+        let digits = word
+            .strip_prefix("0x")
+            .or_else(|| word.strip_prefix("0X"))
+            .unwrap_or(word);
+        if digits.len() >= 2 && digits.chars().all(|c| c.is_ascii_hexdigit()) {
+            total += digits.len();
+            if total >= 64 || (total >= 32 && sums.binary_search(&(total - 32)).is_ok()) {
+                return true;
+            }
+            sums.push(total);
+        } else {
+            if word
+                .split(|c: char| !c.is_ascii_hexdigit())
+                .any(|run| run.len() >= 32)
+            {
+                return true;
+            }
+            sums = vec![0];
+            total = 0;
+        }
+    }
+    false
 }
 
 /// The lines of a setup file that the reader knows, and blank ones; a comment or
@@ -2566,6 +2677,181 @@ FF9DFBCF: xpub6DnEBNkSJKBYQmsbhS1sP9cNdtU5c9PLFGCjTJmxicxc13WB8zNNGQazabQpyFAGW5
             "wsh(multi(2,[73c5da0a/48'/1'/0'/2']A/<0;1>/*,[b8688df1/48'/1'/0'/2']B/<0;1>/*))",
         ] {
             assert!(!hex_digits_stand_alone(desc, 32), "{desc}");
+        }
+    }
+
+    #[test]
+    fn a_phrase_in_another_unicode_form_is_not_shown() {
+        use bip39::Language::{English, TraditionalChinese};
+        use bip39::Language::{French, Japanese, Korean, SimplifiedChinese, Spanish};
+        use unicode_normalization::UnicodeNormalization;
+        let phrase = |lang| {
+            let m = bip39::Mnemonic::from_entropy_in(lang, &[0x5a; 16]).unwrap();
+            m.words().collect::<Vec<_>>()
+        };
+        let mut secret = Vec::new();
+        for lang in [French, Japanese, Korean, Spanish] {
+            let text = phrase(lang).join(" ");
+            secret.push(text.nfc().collect::<String>());
+            secret.push(text.nfd().collect());
+        }
+        for lang in [SimplifiedChinese, TraditionalChinese] {
+            let compact = phrase(lang).concat();
+            secret.push(compact.clone());
+            secret.push(format!("my wallet {compact} (2026)"));
+            secret.push(format!("\u{94b1}\u{5305}:{compact}"));
+        }
+        // Full-width letters and digits, and the ideographic space.
+        let wide = |text: &str| -> String {
+            text.chars()
+                .map(|c| match c {
+                    ' ' => '\u{3000}',
+                    '!'..='~' => char::from_u32(c as u32 + 0xfee0).unwrap(),
+                    c => c,
+                })
+                .collect()
+        };
+        secret.push(wide(&phrase(English).join(" ")));
+        secret.push(wide(OLD_SEED_HEX));
+        for text in secret {
+            assert_eq!(shown_both_ways(&text), [false, false], "{text}");
+        }
+        // Names in ordinary letters stay, composed or not.
+        for name in [
+            "\u{5bb6}\u{5ead}\u{50a8}\u{84c4}\u{94b1}\u{5305}",
+            "\u{c9}pargne familiale",
+            "E\u{301}pargne familiale",
+            "Ahorros de la ni\u{f1}a, 2 de 3",
+            "\u{30d5}\u{30a1}\u{30df}\u{30ea}\u{30fc}\u{8ca1}\u{5e03}",
+        ] {
+            assert_eq!(shown_both_ways(name), [true, true], "{name}");
+        }
+    }
+
+    #[test]
+    fn an_old_hex_seed_parted_or_glued_is_not_shown() {
+        let groups = |n: usize, by: &str| {
+            let groups: Vec<&str> = (0..32 / n)
+                .map(|i| &OLD_SEED_HEX[i * n..(i + 1) * n])
+                .collect();
+            groups.join(by)
+        };
+        for text in [
+            groups(2, ":"),
+            groups(4, ":"),
+            groups(8, "."),
+            groups(4, "/"),
+            groups(2, "_"),
+            groups(4, " | "),
+            format!("seed {}:{}", &OLD_SEED_HEX[..16], &OLD_SEED_HEX[16..]),
+            format!("seed{OLD_SEED_HEX}"),
+            format!("{OLD_SEED_HEX}seed"),
+            format!("my{}", OLD_SEED_HEX.to_uppercase()),
+            // 64 digits, the form of a raw private key.
+            format!("{}:{}", groups(4, ":"), groups(4, ":")),
+        ] {
+            assert_eq!(shown_both_ways(&text), [false, false], "{text}");
+        }
+        for text in [
+            "Vault 2.0, made 2026-12-31 at 10:15",
+            "192.168.100.200 / 10.0.0.1",
+            "de:ad:be:ef",
+            "hash160:6f1b349e7ad3a7e0fd4c9a4a9f9ec4a6f1d0c5b2",
+            "wsh(multi(2,[73c5da0a/48'/1'/0'/2']A/<0;1>/*,[b8688df1/48'/1'/0'/2']B/<0;1>/*))",
+        ] {
+            assert_eq!(shown_both_ways(text), [true, true], "{text}");
+        }
+    }
+
+    #[test]
+    fn a_secret_written_with_escapes_is_not_shown() {
+        let ms1 = "ms10entrsqqqqqqqqqqqqqqqqqqqqqqqqqqqqcj9sxraq34v7f";
+        let words = OLD_SEED.replace(' ', "\n");
+        for secret in [
+            format!("{}\n{}", &ms1[..20], &ms1[20..]),
+            format!("{}\n{}", &OLD_SEED_HEX[..16], &OLD_SEED_HEX[16..]),
+            format!("{}\r\n\t{}", &OLD_SEED_HEX[..9], &OLD_SEED_HEX[9..]),
+            words,
+        ] {
+            // As an error writes a value of a JSON file, and as `{:?}` does.
+            for text in [
+                serde_json::Value::String(secret.clone()).to_string(),
+                format!("{secret:?}"),
+            ] {
+                assert_eq!(printed_text(&text), LEFT_OUT, "{text}");
+            }
+        }
+        for name in [
+            r"C:\wallets\new\family",
+            r#"the \"big\" one"#,
+            r"a\nb\u00e9",
+        ] {
+            assert_eq!(shown_both_ways(name), [true, true], "{name}");
+        }
+    }
+
+    #[test]
+    fn a_key_with_text_around_it_is_not_shown() {
+        use bitcoin::hex::DisplayHex;
+        let key = bitcoin::bip32::Xpriv::new_master(bitcoin::Network::Testnet, &[7u8; 32]).unwrap();
+        let hex = key.private_key.secret_bytes().to_lower_hex_string();
+        let ms1 = "ms10entrsqqqqqqqqqqqqqqqqqqqqqqqqqqqqcj9sxraq34v7f";
+        for secret in [
+            key.to_string(),
+            key.to_priv().to_wif(),
+            hex,
+            ms1.to_string(),
+        ] {
+            for after in [
+                "",
+                " x",
+                "x",
+                "X",
+                "1",
+                "l",
+                "O",
+                "0",
+                "_a",
+                ".",
+                ":",
+                "/0/*",
+                ")",
+                "#abcdefgh",
+                "?",
+                "\u{200b}",
+                "\u{e9}",
+                "\u{6f22}",
+                "\\n",
+                "%",
+                "=",
+                ";",
+                "@",
+                "+",
+            ] {
+                for before in ["", "a", "1", "my_", "\u{e9}", "K", "/", "="] {
+                    let text = format!("{before}{secret}{after}");
+                    assert_eq!(shown_text(&text), LEFT_OUT, "{text}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn an_ms1_card_parted_by_marks_is_not_shown() {
+        let ms1 = "ms10entrsqqqqqqqqqqqqqqqqqqqqqqqqqqqqcj9sxraq34v7f";
+        for by in [":", ".", "/", "_", " | ", "\u{200b}", "\u{ad}"] {
+            for text in [
+                format!("{}{by}{}", &ms1[..20], &ms1[20..]),
+                format!("m{by}{}", &ms1[1..]).to_uppercase(),
+            ] {
+                assert_eq!(shown_both_ways(&text), [false, false], "{text}");
+            }
+        }
+        for name in [
+            "items1: the second, third and fourth vaults",
+            "Forms1.2 / backup of 2026",
+        ] {
+            assert_eq!(shown_both_ways(name), [true, true], "{name}");
         }
     }
 }

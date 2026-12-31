@@ -522,3 +522,25 @@ fn coldcard_legacy_mk1_unrecognized_prefix_refuses() {
         "expected SLIP-132 prefix refusal, got: {stderr}"
     );
 }
+
+/// The error for an `account` that is no number does not print an old hex seed
+/// or an ms1 card that the file holds there, though a line break is in it.
+#[test]
+fn coldcard_account_error_hides_a_secret_with_a_line_break() {
+    for (secret, part) in [
+        ("acb740e454c31349\\n01d7c8f16497cc1c", "acb740e454c31349"),
+        (
+            "ms10entrsqqqqqqqqqqqqqqqqqqq\\nqqqqqqqqqcj9sxraq34v7f",
+            "ms10entrsqqqqqqqqqqqqqqqqqqq",
+        ),
+    ] {
+        let file = tempfile::NamedTempFile::new().unwrap();
+        let body = format!(r#"{{"chain": "XTN", "xfp": "5436D724", "account": "{secret}"}}"#);
+        std::fs::write(file.path(), body).unwrap();
+        let path = file.path().to_str().unwrap();
+        let out = run_import(&["--blob", path, "--format", "coldcard"]).code(2);
+        let stderr = String::from_utf8_lossy(&out.get_output().stderr).into_owned();
+        assert!(stderr.contains("got (left out)"), "{stderr}");
+        assert!(!stderr.contains(part), "{stderr}");
+    }
+}

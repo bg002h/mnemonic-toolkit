@@ -8,6 +8,9 @@ Releases under the `tech-manual-vX.Y.Z` tag namespace are documented inline belo
 
 ## [Unreleased]
 
+- **`import-wallet` hides more seeds and keys in names, labels and error messages:** a phrase in another Unicode form
+  or in Chinese without spaces; old Electrum hex parted by colons, dots, slashes or other marks, or glued to a word; an
+  `ms1` card parted by any marks; a seed or card with a line break in it, such as a Coldcard `account` in the error that refused it.
 - **`verify-bundle` counts a seed card once in `seed card(s) checked`**, however often it is given. One card given for
   every key printed no note.
 - **Fix (funds): `restore --search-address` asks for a second address for a `multi` wallet** with untied key cards or
