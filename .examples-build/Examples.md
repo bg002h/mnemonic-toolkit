@@ -120,25 +120,15 @@ install root: /home/user/.cargo (binaries in /home/user/.cargo/bin)
 platform: linux-x86_64-gnu
 source: pinned GitHub release binaries, sha256-verified
 
-NOTE: the mnemonic, md and mk installed here do not read:
-      - md1 cards with keys made by md 0.28.0, mnemonic 0.117.0 or earlier;
-      - any md1 card made by releases from before 2026-12-23;
-      - mk1 key cards made by mk 0.23.0, mnemonic 0.115.0 or earlier
-        (mk 0.23.0 reads them).
-      The me installed here (0.18.0) does not read the md1 cards with keys that
-      these make. 'mnemonic repair --mt1' refuses the strings of the mt installed
-      here (0.6.0) of a transaction with witness data; 'mt decode' reads them.
-      Keep your cards and plates, and keep the earlier programs until new ones
-      are made and checked. This installer replaces the programs in
-      /home/user/.cargo/bin. To keep the earlier ones, leave them out
-      (--exclude mnemonic,md,mk) or install into another folder (--root DIR).
-      Earlier releases also stay on their GitHub release pages.
+NOTE: me 0.18.0 does not read the md1 cards with keys that mnemonic 0.118.0
+      and md 0.29.0 make.
+NOTE: 'mnemonic repair --mt1' refuses the strings that mt 0.6.0 makes of a
+      transaction with witness data; 'mt decode' reads them.
 NOTE: SeedHammer II firmware fork-v0.0.0-bgcfe57cd and earlier releases do not
       support the new cards. It cannot read the md1 cards or mk1 key cards made
       now, and it does not refuse new mr1 cards but counts each chunk of a split
       card as a separate card. Do not load new cards on it. Newer firmware, once
-      released, is at https://github.com/bg002h/seedhammer/releases. After you
-      flash it, the older md1 and mk1 cards named above are no longer read.
+      released, is at https://github.com/bg002h/seedhammer/releases.
 install  mnemonic (release mnemonic-toolkit-v0.118.0: mnemonic-0.118.0-x86_64-linux-musl.tar.gz)
   [dry-run] download https://github.com/bg002h/mnemonic-toolkit/releases/download/mnemonic-toolkit-v0.118.0/mnemonic-0.118.0-x86_64-linux-musl.tar.gz
   [dry-run] check that SHA256SUMS file's minisign signature (if minisign is installed); refuse a bad one

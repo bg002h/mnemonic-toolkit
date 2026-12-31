@@ -92,11 +92,7 @@ GUI was built against: `mnemonic-toolkit-v0.118.0` (the GUI's label reads
 asks for the pinned version or newer. Measured with `gui-schema`: the newer
 releases have one choice that the forms do not show,
 `template-with-fingerprints` of `--md1-form` (Bundle), and take none away.
-The new releases do not read every older card: an `md1` card with keys made
-by md 0.28.0, mnemonic 0.117.0 or earlier, and an `mk1` key card made by mk
-0.23.0, mnemonic 0.115.0 or earlier. Keep your cards, and keep the earlier
-programs until new ones are made and checked. What else reads differently in
-the output panel:
+What reads differently in the output panel:
 
 - **`bundle` refuses a wallet in which two keys give one public key at one
   address** (exit 2).
