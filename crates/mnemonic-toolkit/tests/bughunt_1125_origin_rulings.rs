@@ -1094,12 +1094,9 @@ fn master_key_card(md1: Vec<String>) -> Vec<String> {
     let refs: Vec<&str> = md1.iter().map(|s| s.as_str()).collect();
     let mut d = md_codec::chunk::reassemble(&refs).expect("decode");
     let master = Xpub::from_str(&xpub_at(A, "m")).unwrap();
-    let mut k65 = [0u8; 65];
-    k65[..32].copy_from_slice(master.chain_code.as_bytes());
-    k65[32..].copy_from_slice(&master.public_key.serialize());
     for (idx, key) in d.tlv.pubkeys.as_mut().expect("keyed card").iter_mut() {
         if *idx == 0 {
-            *key = k65;
+            *key = md_codec::AccountKey::from_xpub(&master);
         }
     }
     md_codec::chunk::split(&d).expect("re-split")

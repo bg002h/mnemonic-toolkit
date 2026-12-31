@@ -2,19 +2,19 @@
   "chains": {
     "0": {
       "addresses": [
-        "bc1pfuyvyhs0qrzngwl99v432nm0lwcpm3rhp3g4qfmucvm3nhce407sum2cf6",
-        "bc1pv2pqza0emy8ne7grhp0ze38qyvkqxghhlphslfycqdrgy7jsk95qphegxw",
-        "bc1pg66xgpxwcdx8hy0curef5f8aejjuf5dekkwrmvw2ce8xeg8qcewqm9yg8j"
+        "bc1pakvwy0a876m2y5ccuqruh65ppgltd2mgvghauqk0lct7euyup64seqn7t9",
+        "bc1p8s8xyme3ayp8fjd2uq3gajqwdrexu5tspqh5v5yjj90puyfl36lqjfuu85",
+        "bc1p7nkqvwmpclfd8z94aypye456hnrk5gfhmxtksjsfpzh4anpd9maq3sewhd"
       ],
-      "descriptor": "tr([73c5da0a/48'/0'/0'/3']xpub6DXuQW1Q2Jpa1R4knHcUvkygN7KwRMuPvpiuSQiqrbK3rEjKdmbwKQbdR8rsPwN9vaRdoCJ3BktbxzwBm3y7mZX5jTBFgZbkV54FcqzxDPw/0/*)#zhzeq6dv"
+      "descriptor": "tr([73c5da0a/48'/0'/0'/3']xpub6DkFAXWQ2dHxr7LX1ByDVebj6u3C5KSKTVXWkiVKb3tdYfh9t7FhXzvUVSxNSikoVTRb2bGjvYoW8PqYBReMeswi3megtqDwRCeVs3vxMeH/0/*)#3x8jl9w3"
     },
     "1": {
       "addresses": [
-        "bc1pfc26n3xw0v448qp2d6knnx0clkujs6rgycjd2uavjvza8vn6zdsq5mll3k",
-        "bc1pn0m8uf6tzjl6rqj5temyhz0seqc3tdq39m258zle7t7rneen3ajqlpwpyl",
-        "bc1pksg7n634qyxf86dnt0kzztxp2pncwflpclqls8smz34yytt2uafsa70pnt"
+        "bc1ps36y99232gfvsduj8sr2mt4nyjm7yj2heewp6lsrwe872tavywks3a9hew",
+        "bc1pj4gnq93396wwfnsuf26nxtx70yup29vk5ylcxwzx0jfzrnvuw4js5cp5h3",
+        "bc1pzt8q57gdurq3k7euv78qsjl8mt83xm4sq2pjyfud68qe5l0hej7qsf7fhh"
       ],
-      "descriptor": "tr([73c5da0a/48'/0'/0'/3']xpub6DXuQW1Q2Jpa1R4knHcUvkygN7KwRMuPvpiuSQiqrbK3rEjKdmbwKQbdR8rsPwN9vaRdoCJ3BktbxzwBm3y7mZX5jTBFgZbkV54FcqzxDPw/1/*)#nr8ca0a5"
+      "descriptor": "tr([73c5da0a/48'/0'/0'/3']xpub6DkFAXWQ2dHxr7LX1ByDVebj6u3C5KSKTVXWkiVKb3tdYfh9t7FhXzvUVSxNSikoVTRb2bGjvYoW8PqYBReMeswi3megtqDwRCeVs3vxMeH/1/*)#qjznzs7f"
     }
   },
   "fingerprints": [
@@ -26,13 +26,13 @@
   "keys": [
     {
       "index": 0,
-      "xpub": "xpub6DkFAXWQ2dHxq2vatrt9qyA3bXYU4ToWQwCHbf5XB2mSTexcHZCeKS1VZYcPoBd5X8yVcbXFHJR9R8UCVpt82VX1VhR28mCyxUFL4r6KFrf"
+      "xpub": "xpub6DkFAXWQ2dHxr7LX1ByDVebj6u3C5KSKTVXWkiVKb3tdYfh9t7FhXzvUVSxNSikoVTRb2bGjvYoW8PqYBReMeswi3megtqDwRCeVs3vxMeH"
     }
   ],
-  "md1_encoding_id": "04bfd822e471a77a55d8bd81901c1eb6",
+  "md1_encoding_id": "e94ecb93319df486c39880c34218060c",
   "name": "keyed_compose_tr_key_path_only",
   "path": null,
   "template": "tr(@0/48'/0'/0'/3'/<0;1>/*)",
   "wallet_descriptor_template_id": "6a69ed9bce2b51c6fa20895e2209a4a2",
-  "wallet_policy_id": "9867a6f19c1cd55e903fe102df69aa91"
+  "wallet_policy_id": "82448c95035d1d74e20942f1e930510e"
 }

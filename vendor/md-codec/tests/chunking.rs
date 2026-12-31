@@ -239,7 +239,12 @@ fn large_descriptor(depth: u32) -> Descriptor {
     }
     let mut tlv = TlvSection::new_empty();
     tlv.fingerprints = Some(fingerprints);
-    tlv.pubkeys = Some(pubkeys);
+    tlv.pubkeys = Some(
+        pubkeys
+            .into_iter()
+            .map(|(i, k)| (i, md_codec::AccountKey::with_unknown_parent(k)))
+            .collect(),
+    );
     Descriptor {
         n: 32,
         path_decl: PathDecl {
@@ -265,9 +270,9 @@ fn large_descriptor(depth: u32) -> Descriptor {
 }
 
 fn near_cap_descriptor() -> Descriptor {
-    // 64 chunks x 320 bits = 20480 bits: 32 keys with 4-component origins
+    // 64 chunks x 320 bits = 20480 bits: 32 keys with 2-component origins
     // land just under it.
-    large_descriptor(4)
+    large_descriptor(2)
 }
 
 fn over_cap_descriptor() -> Descriptor {

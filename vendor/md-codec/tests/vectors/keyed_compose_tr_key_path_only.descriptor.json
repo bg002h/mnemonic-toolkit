@@ -39,7 +39,13 @@
     "pubkeys": [
       [
         0,
-        "bba0c7ca160a870efeb940ab90d0f4284fea1b5e0d2117677e823fc37e2d5763021a3bf5fbf737d0f36993fd46dc4913093beb532d654fe0dfd98bd27585dc9f29"
+        "27b615ed8af0de5eb93f3be49dbcbdd534f54ca288f256be62bc205fc3c331f80396315337b6b29f1de58cc11b8a0c549ff3186e202feb29bc5261091be4f99b21"
+      ]
+    ],
+    "parent_fingerprints": [
+      [
+        0,
+        "1cf29716"
       ]
     ],
     "origin_path_overrides": null,

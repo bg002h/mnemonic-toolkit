@@ -549,9 +549,9 @@ fn the_incomplete_shape_refusal_names_every_cause() {
     assert_eq!(
         SkeletonError::IncompleteShape.to_string(),
         "md cannot break this policy into spend paths: it has a threshold or an or that md \
-         does not summarise, a fragment md does not know, or a spend path with no key, lock \
-         or hashlock (a `0` or `1` alternative); no key can be computed from a partial \
-         decomposition"
+         does not summarise, a fragment md does not know, a spend path with no key, lock \
+         or hashlock (a `0` or `1` alternative), or a spend path that nobody can use because \
+         it needs a `0`; no key can be computed from a partial decomposition"
     );
 }
 
@@ -592,6 +592,7 @@ fn keyed(tree: Node, n: u8) -> Descriptor {
                 p[32..].copy_from_slice(&x.public_key.serialize());
                 (i, p)
             })
+            .map(|(i, k)| (i, md_codec::AccountKey::with_unknown_parent(k)))
             .collect(),
     );
     d
@@ -649,6 +650,6 @@ fn wire_decode_ids_and_addresses_are_unchanged() {
 }
 
 #[cfg(feature = "derive")]
-const PIN_2OF3_LOCK: &str = "0814b61084a800609a088a1c54e66249c0000cd5015c125dd063e50b0543877f5ca055c8687a1427f50daf06908bb3bf411fe1bf16abb1810d1dfafdfb9be879b4c9fea36e2489849df5a996b2a7f06fecc5e93ac2ee4f94cf692f064289a004474c7eb7f72417ca9fdb39df1bc42646445bc94f50d1148640ddd32443f3c1fea5a21ba9e53c3572bb66bf8c2d12e0fdf884eee4a4c39f7d2f40 1281c09fe5f7ec48f893b45252977054 bcf9e1b1c6123cf54a76dd9bbfd4bc26 da0a944d51de9a3e004daf20324751b4 bc1qumcehq8cht43nw5y8u0yeucu5gqhtjpy9djwsvt7p6yncjlhk08qpsur3k";
+const PIN_2OF3_LOCK: &str = "0814b61084a800609a088a1c54e66249c0000cd5035c52000000005dd063e50b0543877f5ca055c8687a1427f50daf06908bb3bf411fe1bf16abb1810d1dfafdfb9be879b4c9fea36e2489849df5a996b2a7f06fecc5e93ac2ee4f94c00000000f692f064289a004474c7eb7f72417ca9fdb39df1bc42646445bc94f50d1148640ddd32443f3c1fea5a21ba9e53c3572bb66bf8c2d12e0fdf884eee4a4c39f7d2f40 81b383182e11bd8b9cc38a520f717952 bcf9e1b1c6123cf54a76dd9bbfd4bc26 da0a944d51de9a3e004daf20324751b4 bc1qumcehq8cht43nw5y8u0yeucu5gqhtjpy9djwsvt7p6yncjlhk08qpsur3k";
 #[cfg(feature = "derive")]
-const PIN_1OF3: &str = "0824b61084a800609a008a0e2938a857878bba0c7ca160a870efeb940ab90d0f4284fea1b5e0d2117677e823fc37e2d5763021a3bf5fbf737d0f36993fd46dc4913093beb532d654fe0dfd98bd27585dc9f294f692f064289a004474c7eb7f72417ca9fdb39df1bc42646445bc94f50d1148640ddd32443f3c1fea5a21ba9e53c3572bb66bf8c2d12e0fdf884eee4a4c39f7d2f6f1f942b0e88729474a381ad756423149232e0775c03eea12b6e19a49634ab43f03b9e755bfcfa978b873f5751a4cf6607e292a65ec5133d10fe26687d26b9b532a 12d03882fb63045072af5c613769be33 dd8cad8eec6baa48c84ef4f20348df31 09280eb823398f0c3bea20a11b0928e0 bc1q7h6ccjkzwlzfqlnfn47r4rp07tsugr8c7z64p9e3lydzyx2sq0fs3y9gjn";
+const PIN_1OF3: &str = "0824b61084a800609a008a0e2938a8d79f800000000bba0c7ca160a870efeb940ab90d0f4284fea1b5e0d2117677e823fc37e2d5763021a3bf5fbf737d0f36993fd46dc4913093beb532d654fe0dfd98bd27585dc9f29400000000f692f064289a004474c7eb7f72417ca9fdb39df1bc42646445bc94f50d1148640ddd32443f3c1fea5a21ba9e53c3572bb66bf8c2d12e0fdf884eee4a4c39f7d2f600000000f1f942b0e88729474a381ad756423149232e0775c03eea12b6e19a49634ab43f03b9e755bfcfa978b873f5751a4cf6607e292a65ec5133d10fe26687d26b9b532a 66cd3baf405090df116072727764fd04 dd8cad8eec6baa48c84ef4f20348df31 09280eb823398f0c3bea20a11b0928e0 bc1q7h6ccjkzwlzfqlnfn47r4rp07tsugr8c7z64p9e3lydzyx2sq0fs3y9gjn";

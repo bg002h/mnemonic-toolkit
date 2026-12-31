@@ -63,7 +63,10 @@ fn divergent_wsh_multi(base: UseSitePath, over_at1: Option<UseSitePath>) -> Desc
     let xpub0 = account_xpub_bytes("m/48'/0'/0'/2'");
     let xpub1 = account_xpub_bytes("m/48'/0'/1'/2'");
     let mut tlv = TlvSection::new_empty();
-    tlv.pubkeys = Some(vec![(0u8, xpub0), (1u8, xpub1)]);
+    tlv.pubkeys = Some(vec![
+        (0u8, md_codec::AccountKey::with_unknown_parent(xpub0)),
+        (1u8, md_codec::AccountKey::with_unknown_parent(xpub1)),
+    ]);
     if let Some(over) = over_at1 {
         tlv.use_site_path_overrides = Some(vec![(1u8, over)]);
     }
@@ -167,7 +170,10 @@ fn bh_md_i5_non_root_tag_refused() {
 #[test]
 fn bh_md_i5_invalid_pubkey_bytes_refused() {
     let mut d = card();
-    d.tlv.pubkeys = Some(vec![(0, [0u8; 65])]);
+    d.tlv.pubkeys = Some(vec![(
+        0,
+        md_codec::AccountKey::with_unknown_parent([0u8; 65]),
+    )]);
     let r = encode_payload(&d);
     assert!(
         matches!(r, Err(Error::InvalidXpubBytes { idx: 0 })),

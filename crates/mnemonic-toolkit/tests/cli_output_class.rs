@@ -656,11 +656,11 @@ fn flip_bech32_p3(s: &str, pos: usize) -> String {
 
 const AUTO_REPAIR_MS1: &str = "ms10entrsqqqqqqqqqqqqqqqqqqqqqqqqqqqqcj9sxraq34v7f";
 const AUTO_REPAIR_MD1_C0: &str =
-    "md1pean9ssqyq802gggqpsq95peutks2z4qsjjn5z4jrwwujkrfcn5x7u88nrnyrygv";
+    "md1plmxzssqyq802gggqpsq95peutks2x4zsqqqqqqy55aq4vsmnhy4s6j40htjz6gcz6k";
 const AUTO_REPAIR_MD1_C1: &str =
-    "md1pean9ss99gtpr98q8s808l6szjkxjt6r83rk2jg0cqns0f30mtxq4agmphnztunt";
+    "md1plmxzss9cn5j59s3jnsrcrhnlagpftrf9apnc3m9fy8uqfc85cha4nc5ht24nzp7mkm";
 const AUTO_REPAIR_MD1_C2: &str =
-    "md1pean9ssgym4fkca3cxteqm6kacqcp59u7xtxux3d5d847wsf4xclsk42kngjkxqx";
+    "md1plmxzssgym4fkca3cxteqm6kacqcp59u7xtxux3d5d847wsf4xc94ng595puywp4";
 
 /// Cycle F (`ms1-repair-demote-to-candidate`) FLIP — was: auto-repair
 /// short-circuit (inspect, 1-char-corrupt ms1) → exit 5, repaired ms1 on

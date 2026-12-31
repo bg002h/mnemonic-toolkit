@@ -8,6 +8,17 @@ Releases under the `tech-manual-vX.Y.Z` tag namespace are documented inline belo
 
 ## [Unreleased]
 
+- **An `md1` card with keys holds the parent fingerprint of each key**, so `restore --md1` gives back the xpubs of the
+  signers character for character. Make such cards again: this release does not read those of an earlier one, and an
+  earlier release refuses the new ones.
+- **`bundle --md1-form=template-with-fingerprints`**: the keyless template with the master fingerprint of each key, for
+  one wallet of two or more keys. `template` states none, as before.
+- `restore` and `verify-bundle` of a template that states master fingerprints ask for a key card that was not given
+  (exit 2). They said that the seed or the passphrase was another one (exit 1).
+- `verify-bundle` warns when an `md1` card and a key card state different parent fingerprints for one key.
+- **Fix (funds): `bundle` refuses a wallet in which two keys give one public key at one address** (exit 2), as a key
+  beside its own child does (`<0;5>/*` of a key and `/*` of its child 5): one signer would hold two seats. It made the
+  cards.
 - **Every flag that takes `@env:VAR` takes `@fd:N` too** (Linux, macOS and other Unix systems): the secret is read from
   the open file descriptor `N` of `mnemonic`. A program that runs `mnemonic` with two secrets can give the second one
   without a variable. An empty descriptor, one that is not open and one that is named twice are refused. A value that

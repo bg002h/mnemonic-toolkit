@@ -78,7 +78,7 @@ fn versioning_vector_file_is_the_pinned_one() {
     let text = vector_file();
     assert_eq!(
         hex::encode(Sha256::digest(text.as_bytes())),
-        "c57066b2784f7f5e2d212a0816de55df3f4da6f681c06b0cf67db6ca0f58e34f"
+        "ab877659162df91fbe45bff4b5eea9fbe99ceb47568d317cd6328190d2ca514c"
     );
     for (format, rows) in [
         ("md1", 122),
@@ -423,12 +423,25 @@ fn versioning_tk_repair_unread() {
 
 /// A chunk set from md-codec's own tests (two chunks of one keyed wallet).
 const KEYED: [&str; 2] = [
-    "md1pud2ksgqyq802guyqqcq92pq7gcgphaexpvgw6p56gmdg3vdcf5c3dp55r3h0xmpqec5g8jav59yw0j75d",
-    "md1pud2ksg8mrq8rzqwugura78ajxxdldjw7qcremsslu7lf938j7ezz82nnyqgp84zgtgadc45le7u6uxr",
+    "md1pu0y3qgqyq802guyqqcqd29qqqqqqq8jxzqdlwfstzrksdxjxm2ytrwzdxytgd9qudmekcgyqzydaf9k5xzle",
+    "md1pu0y3qgxw9ra3sr33q8wywp7lr7errxlke80qvpuacg07005jcne0v3pr4fejqyqn63y95kv3wxr9ujetdg",
 ];
 /// `KEYED[1]` with one data symbol changed and its checksum made again.
 const KEYED_WRONG: &str =
-    "md1pud2ksg8mrq8rzqwugura78ajxxdld3w7qcremsslu7lf938j7ezz82nnyqgp84zgtg36ez8unkm9juu";
+    "md1pu0y3qgxw9ra3sr33q8wywp7lr7errxlke80qapuacg07005jcne0v3pr4fejqyqn63y95w9pzu6qnmhktf";
+
+/// The transaction of `mt1-ok-set` with its set number from the txid, which is
+/// what the pinned `mt-codec` reads. The vector file's row takes the number
+/// from the wtxid: with the `mt-codec` that does so too, this constant goes and
+/// `versioning_repair_complete_group_still_checked` reads the row again.
+const MT1_TXID_SET: [&str; 6] = [
+    "mt1p9h8jqq9qqqqgqqqqqqqyqherdfykhhpey6z2cvafak8804qd7g0dl6v8ex9wr2cvky023skwkeud2229sax",
+    "mt1p9h8jqq9qqphgdqqqqqqqq0mllllupyqj6vqqqqqqqqzcqpfsw7ph2rt5w54kt768636cls8zxg0najlzunp",
+    "mt1p9h8jqq9qqzj8yqpnzw4vl2rwffqyqqqqqkqq282yyhc2vavd20hvk94pz39hts3u5s9a0qd8pwskxfl7ju5",
+    "mt1p9h8jqq9qqrqfrnq3qzyp77h37cnxzvwutegzmzy5zrrrfvrpykdfsckvk03dcq6rcjtvlsfcglv7zx43yaz",
+    "mt1p9h8jqq9qqylgpzqmhcwhuupdvnrc82rncvzzdahpgjsdwgu52jd7vmxsve9x3w5ujeqyssuvddxvwqze4ve",
+    "mt1p9h8jqq9qq9qdcc7h75twfxyf340c4sgqzhfdq6xtgt7zhxngpwa049l0z59l6jqcqqqqqq5k5y2ye5nv8yf",
+];
 
 fn refusal(stderr: &str) -> Vec<&str> {
     stderr
@@ -529,7 +542,7 @@ fn versioning_repair_complete_group_still_checked() {
         );
     }
     // mt1: the same pair, the strings positional.
-    let good = strings("mt1-ok-set");
+    let good = MT1_TXID_SET.map(String::from).to_vec();
     let wrong = {
         let s = &good[1];
         let mut data: Vec<u8> = s[3..s.len() - 13]

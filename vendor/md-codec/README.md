@@ -1,12 +1,19 @@
 # md-codec
 
+> **Not version 1 yet.** This software has not reached v1 and has not been
+> formally released. Every version published so far is an early build, including
+> those that GitHub or this page calls a release. Backward compatibility is not
+> guaranteed: a later build may change commands, file formats and card formats,
+> and may not read what an earlier one made. Nor is it guaranteed that the
+> software and its downloads stay available.
+
 Reference implementation of the **Mnemonic Descriptor (MD)** format —
 an engravable backup format for [BIP 388 wallet policies][bip388].
 
 MD is to *wallet structure* what BIP 39 is to *seed entropy*: a canonical
 engravable backup format. A 24-word BIP 39 phrase restores a wallet's keys; an
 MD string restores a wallet's spending policy — the miniscript template, the
-shared derivation path, and (in future versions) cosigner xpubs.
+derivation paths and, on a card made with keys, the cosigner xpubs.
 
 > **Scope note (v0.6+):** MD is *neutral* on hardware-signer compatibility.
 > An MD-encoded backup is structurally well-formed if and only if the policy

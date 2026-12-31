@@ -282,7 +282,7 @@ fn parse_md1(
     for idx in 0..n {
         let xpub_65 = pubkeys
             .and_then(|v| v.iter().find(|(slot, _)| *slot as usize == idx))
-            .map(|(_, b)| *b);
+            .map(|(_, b)| b.key);
         let fp = md_fp_for(idx).map(Fingerprint::from);
         let path = match md_path_for(idx) {
             Some(op) => Some(crate::cmd::bundle::origin_to_derivation_path(&op)?),

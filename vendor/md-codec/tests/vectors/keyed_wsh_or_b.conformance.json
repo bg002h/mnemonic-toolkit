@@ -6,7 +6,7 @@
         "bc1qvxee3n7r7re00730ln44pljelpmqpycvmrae9hwu42hey8ukej8srfhq3w",
         "bc1qynrlawv3yzxfnjh75wl25md88sx2uzmj60l4jsyh2zpga2r9x9sq4zws4e"
       ],
-      "descriptor": "wsh(or_b(pk([73c5da0a/48'/0'/0'/2']xpub6DXuQW1Q2JpZxsEnFKrPvDuiRMmQgU4fzHU1wsvM5EqgGAWRJ3cmwbtS8u1HQjrEHg3YFb7XGnFovPydJ8qpaGNNd2hSEPoheWd27EABdGH/0/*),s:pk([73c5da0a/48'/0'/1'/2']xpub6DXuQW1Q2JpZxXTg7vTxJjBmWnLdfRbdYGgdLfbHHNf96dtK4UNwjDoqK89JkuyKFoctVsBrXj6jnqxfxbdugyrTQeJsDiUyRCYxgiPSpgC/0/*)))#m4c3mmqy"
+      "descriptor": "wsh(or_b(pk([73c5da0a/48'/0'/0'/2']xpub6DkFAXWQ2dHxq2vatrt9qyA3bXYU4ToWQwCHbf5XB2mSTexcHZCeKS1VZYcPoBd5X8yVcbXFHJR9R8UCVpt82VX1VhR28mCyxUFL4r6KFrf/0/*),s:pk([73c5da0a/48'/0'/1'/2']xpub6DzhyrnFFYQ1HimDiM388xHnDiRPNdZJFBmmxge3Y1WWcHLtMJLfRuhRHqnQCPbTj3fGKTuKFLHzzwpJkp5Dtc3UtLKZKaVZe1yqMBXd6Vk/0/*)))#a894wmmx"
     },
     "1": {
       "addresses": [
@@ -14,7 +14,7 @@
         "bc1q9hsqgw7cedx5ns5egplp69ncuu3hqaacm7rjrusf5nluqe24j3eqcd64gu",
         "bc1qs0rzn5vt2gh0f86m03m3amy2usp2k73ukl3h745kfz4qy2du880s286ex6"
       ],
-      "descriptor": "wsh(or_b(pk([73c5da0a/48'/0'/0'/2']xpub6DXuQW1Q2JpZxsEnFKrPvDuiRMmQgU4fzHU1wsvM5EqgGAWRJ3cmwbtS8u1HQjrEHg3YFb7XGnFovPydJ8qpaGNNd2hSEPoheWd27EABdGH/1/*),s:pk([73c5da0a/48'/0'/1'/2']xpub6DXuQW1Q2JpZxXTg7vTxJjBmWnLdfRbdYGgdLfbHHNf96dtK4UNwjDoqK89JkuyKFoctVsBrXj6jnqxfxbdugyrTQeJsDiUyRCYxgiPSpgC/1/*)))#yaaqchsc"
+      "descriptor": "wsh(or_b(pk([73c5da0a/48'/0'/0'/2']xpub6DkFAXWQ2dHxq2vatrt9qyA3bXYU4ToWQwCHbf5XB2mSTexcHZCeKS1VZYcPoBd5X8yVcbXFHJR9R8UCVpt82VX1VhR28mCyxUFL4r6KFrf/1/*),s:pk([73c5da0a/48'/0'/1'/2']xpub6DzhyrnFFYQ1HimDiM388xHnDiRPNdZJFBmmxge3Y1WWcHLtMJLfRuhRHqnQCPbTj3fGKTuKFLHzzwpJkp5Dtc3UtLKZKaVZe1yqMBXd6Vk/1/*)))#z0qydht6"
     }
   },
   "fingerprints": [
@@ -37,7 +37,7 @@
       "xpub": "xpub6DzhyrnFFYQ1HimDiM388xHnDiRPNdZJFBmmxge3Y1WWcHLtMJLfRuhRHqnQCPbTj3fGKTuKFLHzzwpJkp5Dtc3UtLKZKaVZe1yqMBXd6Vk"
     }
   ],
-  "md1_encoding_id": "b9ad06402d6fc6d56399db2a4bbe2416",
+  "md1_encoding_id": "a681f70d869ac8541bd476315d1abc64",
   "name": "keyed_wsh_or_b",
   "path": null,
   "template": "wsh(or_b(pk(@0/48'/0'/0'/2'/<0;1>/*),s:pk(@1/48'/0'/1'/2'/<0;1>/*)))",

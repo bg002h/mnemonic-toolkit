@@ -8,6 +8,7 @@ The rows are sorted alphabetically (case-insensitive). Add new rows as you add n
 |---|---|
 | `abandon test mnemonic` | [Descriptor to Miniscript to Address](#descriptor-to-miniscript-to-address), [Bundle Anatomy](#bundle-anatomy) |
 | `ACCOUNT_PATHS` | [mk-codec Rust API](#mk-codec-rust-api) |
+| `AccountKey` | [md-codec Rust API](#md-codec-rust-api) |
 | `address derivation` | [Descriptor to Miniscript to Address](#descriptor-to-miniscript-to-address) |
 | `ALPHABET (bech32)` | [mk-codec Rust API](#mk-codec-rust-api) |
 | `Alternative (use-site)` | [md-codec Rust API](#md-codec-rust-api) |

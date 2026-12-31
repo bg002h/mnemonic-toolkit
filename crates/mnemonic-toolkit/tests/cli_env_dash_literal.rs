@@ -14,9 +14,9 @@ const L2: &str = "else garden academic agency away oasis decorate swimming quart
 const MS: &str = "ms10entrsqqqqqqqqqqqqqqqqqqqqqqqqqqqqcj9sxraq34v7f";
 const K1: &str = "mk1pp5nhspqpcqum5dru3eutks2zvzrtp70pm6trteu3ssr0mjvzcsa5rf53k63zcmsnf3z6rfg8rw7dkzpn3glvvquvgpms3re96gd0lngh4st";
 const K2: &str = "mk1pp5nhspp3c8mu0myvvm7myaups8nhpplea7jtz09ajyyw48xgqsz02yskjjw7rhm3g2wavsl90q7d";
-const D1: &str = "md1pnskwssqyq802guyqqcqz6qu79mg9p2sg8jxzqdlwfstzrksdxjvhzd7z83kctgr";
-const D2: &str = "md1pnskwssydk5gkxuy6vgks62pcmhndssvu28mrq8rzqwugura78upr7pulemgszad";
-const D3: &str = "md1pnskwsstyvvm7myaups8nhpplea7jtz09ajyyw48xgqsz02ysks4h7g7galq5gfh";
+const D1: &str = "md1plupyqsqyq802guyqqcqz6qu79mg9r23gqqqqqqpu3ssr0mjvzcsa5xm8gjq2tchs87";
+const D2: &str = "md1plupyqsydxjxm2ytrwzdxytgd9qudmekcgxw9ra3sr33q8wywp7lr7vhefz8spwg6du";
+const D3: &str = "md1plupyqstyvvm7myaups8nhpplea7jtz09ajyyw48xgqsz02ysksgugylvwz6clrl";
 
 const WC: &str = "error: BIP-39 word count 1 invalid (must be 12, 15, 18, 21, or 24)";
 const R6_ERR: &str = "error: seed-xor combine: share number 1 has invalid BIP-39 checksum (not a parseable mnemonic in --language english): mnemonic has an invalid word count: 1. Word count must be 12, 15, 18, 21, or 24";

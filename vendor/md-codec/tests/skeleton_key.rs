@@ -361,9 +361,15 @@ fn leaf_keys_ascending_is_strict_and_order_sensitive() {
     let a = test_xpubs()[0];
     let b = test_xpubs()[1];
     let mut ab = tr_liana_unspendable_two_leaves_with_pubkeys();
-    ab.tlv.pubkeys = Some(vec![(0, a), (1, b)]);
+    ab.tlv.pubkeys = Some(vec![
+        (0, md_codec::AccountKey::with_unknown_parent(a)),
+        (1, md_codec::AccountKey::with_unknown_parent(b)),
+    ]);
     let mut ba = ab.clone();
-    ba.tlv.pubkeys = Some(vec![(0, b), (1, a)]);
+    ba.tlv.pubkeys = Some(vec![
+        (0, md_codec::AccountKey::with_unknown_parent(b)),
+        (1, md_codec::AccountKey::with_unknown_parent(a)),
+    ]);
     let got = [ab, ba].map(|d| skeleton(&d).unwrap().leaf_keys_ascending);
     assert!(
         got == [Some(true), Some(false)] || got == [Some(false), Some(true)],

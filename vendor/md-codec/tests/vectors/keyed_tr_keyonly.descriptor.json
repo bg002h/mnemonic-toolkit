@@ -2,7 +2,7 @@
   "n": 1,
   "path_decl": {
     "tag": "Shared",
-    "data": "m"
+    "data": "m/86'/0'/0'"
   },
   "use_site_path": {
     "multipath": [
@@ -39,7 +39,13 @@
     "pubkeys": [
       [
         0,
-        "bba0c7ca160a870efeb940ab90d0f4284fea1b5e0d2117677e823fc37e2d5763021a3bf5fbf737d0f36993fd46dc4913093beb532d654fe0dfd98bd27585dc9f29"
+        "c61a8f27e98182314d2444da3e600eb5836ec8ad183c86c311f95df8082b18aa03418278a2885c8bb98148158d1474634097a179c642f23cf1cc04da629ac6f0fb"
+      ]
+    ],
+    "parent_fingerprints": [
+      [
+        0,
+        "035270da"
       ]
     ],
     "origin_path_overrides": null,

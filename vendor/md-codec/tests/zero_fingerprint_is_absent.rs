@@ -43,7 +43,10 @@ fn two_slot_descriptor(fp: [u8; 4], path: Vec<PathComponent>) -> Descriptor {
 
     let mut tlv = TlvSection::new_empty();
     tlv.fingerprints = Some(vec![(0u8, fp), (1u8, fp)]);
-    tlv.pubkeys = Some(vec![(0u8, a), (1u8, b)]);
+    tlv.pubkeys = Some(vec![
+        (0u8, md_codec::AccountKey::with_unknown_parent(a)),
+        (1u8, md_codec::AccountKey::with_unknown_parent(b)),
+    ]);
     Descriptor {
         n: 2,
         path_decl: PathDecl {
@@ -106,5 +109,24 @@ fn a_zero_fingerprint_with_a_path_is_also_exempt() {
     assert!(
         md_codec::validate::validate_origin_key_consistency(&d).is_ok(),
         "a path under no master still names no key"
+    );
+}
+
+/// One key is one key, whether a slot knows its parent fingerprint or not.
+#[test]
+fn one_key_with_two_parents_is_no_contradiction() {
+    let step = PathComponent {
+        hardened: true,
+        value: 48,
+    };
+    let mut d = two_slot_descriptor([0x73, 0xc5, 0xda, 0x0a], vec![step]);
+    let keys = d.tlv.pubkeys.as_mut().unwrap();
+    keys[1].1 = md_codec::AccountKey {
+        parent_fingerprint: [0xba, 0xc1, 0x48, 0x39],
+        key: keys[0].1.key,
+    };
+    assert_eq!(
+        md_codec::validate::validate_origin_key_consistency(&d),
+        Ok(())
     );
 }

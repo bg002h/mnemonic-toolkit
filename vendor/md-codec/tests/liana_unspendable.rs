@@ -440,6 +440,7 @@ fn item_2_descriptor_equality_at_the_corpus_level() {
         d.tlv.pubkeys = Some(
             (0..d.n)
                 .map(|i| (i, common::test_xpubs()[i as usize]))
+                .map(|(i, k)| (i, md_codec::AccountKey::with_unknown_parent(k)))
                 .collect(),
         );
         let a = to_miniscript_descriptor_multipath_with_network(&d, Network::Bitcoin)

@@ -214,7 +214,7 @@ The descriptor card. Encodes a BIP-388-style wallet policy. HRP `md`. Library cr
 
 ## md1_xpub_match
 
-The `verify-bundle` check that the multiset of supplied-md1 `Tag::Pubkeys = 0x02` TLV values equals the multiset of expected-md1 pubkeys. Sort-then-compare on `Vec<[u8; 65]>` preserves multiplicity, so `wsh(multi(K,@0,@0))` doesn't compare equal to `wsh(multi(K,@0,@1))` (multisig path; single-sig uses `.first()` comparison in `emit_md1_checks` at `crates/mnemonic-toolkit/src/cmd/verify_bundle.rs::emit_md1_checks` with detail `"65-byte xpub matches expected"`). Multisig implementation at `crates/mnemonic-toolkit/src/cmd/verify_bundle.rs::emit_multisig_checks`. Defined §IV.2.
+The `verify-bundle` check that the multiset of supplied-md1 `Tag::Pubkeys = 0x06` TLV values equals the multiset of expected-md1 pubkeys. Sort-then-compare on `Vec<[u8; 65]>` preserves multiplicity, so `wsh(multi(K,@0,@0))` doesn't compare equal to `wsh(multi(K,@0,@1))` (multisig path; single-sig uses `.first()` comparison in `emit_md1_checks` at `crates/mnemonic-toolkit/src/cmd/verify_bundle.rs::emit_md1_checks` with detail `"65-byte xpub matches expected"`). Multisig implementation at `crates/mnemonic-toolkit/src/cmd/verify_bundle.rs::emit_multisig_checks`. Defined §IV.2.
 
 ## Md1EncodingId
 
@@ -306,7 +306,7 @@ A single byte at the head of every v0.1 ms1 payload (`0x00` in v0.1; rejected no
 
 ## Pubkeys TLV
 
-md1's TLV `0x02`: an optional, inline carrier for the cosigner xpub bytes (32-byte chain code + 33-byte compressed pubkey per `@N`, repeated for each populated placeholder). When present, address derivation can resolve `@N` → xpub locally; when absent, xpubs must be supplied externally. Defined §II.1.
+md1's TLV `0x06`: an optional, inline carrier for the cosigner keys (4-byte parent fingerprint + 32-byte chain code + 33-byte compressed pubkey per `@N`, repeated for each populated placeholder). Tag `0x02`, which held them without the parent fingerprint, is retired. When present, address derivation can resolve `@N` → xpub locally; when absent, xpubs must be supplied externally. Defined §II.1.
 
 ## reconstruct_xpub
 

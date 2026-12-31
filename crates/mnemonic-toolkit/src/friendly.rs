@@ -354,9 +354,9 @@ pub fn friendly_md_codec(e: &md_codec::Error) -> String {
         }
         // md-codec 0.43/0.44 funds-safety refusals.
         E::DuplicateKeySlots { a, b, n } => format!(
-            "md1 slots @{a} and @{b} carry the SAME key at the SAME use-site, so this \
-             is not the {n}-slot policy it declares — one signer would hold two seats. \
-             Give each slot a distinct key, or reduce the slot count."
+            "md1 slots @{a} and @{b} give the same public key at the same address, so this \
+             is not the {n}-slot policy it declares: one signer would hold two seats. \
+             Give each slot a key of its own, or reduce the slot count."
         ),
         E::OriginKeyContradiction {
             a,

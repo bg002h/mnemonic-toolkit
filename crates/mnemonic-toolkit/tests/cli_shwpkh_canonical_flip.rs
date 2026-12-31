@@ -322,9 +322,9 @@ const PREFLIP_MK1: &[&str] = &[
     "mk1ppj4qhpp5nykk78g44wvx4ttk3jwrtg9zvkvevqf3mdfxd7nlzpzg9uk4225zuxlsfw0n8x9mrd55",
 ];
 const PREFLIP_MD1: &[&str] = &[
-    "md1plvlvqsqyqfdsss3sxqpdqw0za5zs4gy2u2h6tw7vnjzu9jdwlveu23rnl9kx43a",
-    "md1plvlvqsy238e8v9y83vwlc7k8cwxcv9xxflaleecqxmdye94h36af5rp9h5wwxn9",
-    "md1plvlvqsg26hxr244mge8p45z3xtxvkqycak5nxlfl3q3yz7t25qs4gxayz2peq08",
+    "md1pknu5qsqyqfdsss3sxqpdqw0za5z34g5qqqqqqzhz47jmhnyushpvnnhx5e5003wywh",
+    "md1pknu5qs9wlv9gnunkzjrck80u0tru8rvxznryl7luuuqrdkjvj6mcav4nwj2mytz4za",
+    "md1pknu5qsg26hxr244mge8p45z3xtxvkqycak5nxlfl3q3yz7t25qs247f043k9dx4",
 ];
 const PREFLIP_MS1: &str = "ms10entrsqqqqqqqqqqqqqqqqqqqqqqqqqqqqcj9sxraq34v7f";
 

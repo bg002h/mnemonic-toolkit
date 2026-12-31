@@ -2191,11 +2191,11 @@ fn emit_addresses_not_shown<E: Write>(
 
 /// A supplied candidate key for the multisig-template search: its 65-byte form,
 /// master fingerprint, BUILT origin, and provenance (for the output + the
-/// every-slot-supplied gate). The `(key65, origin)` PAIR is the search's
+/// every-slot-supplied gate). The `(key, origin)` PAIR is the search's
 /// permutable unit.
 #[derive(Clone, Debug)]
 pub(crate) struct CandidateKey {
-    pub(crate) key65: [u8; 65],
+    pub(crate) key: md_codec::AccountKey,
     pub(crate) fingerprint: Fingerprint,
     pub(crate) origin: DerivationPath,
     /// The depth and child number a bare `--cosigner` xpub states about itself
@@ -2359,7 +2359,7 @@ impl MultisigCompletionOutcome {
                 network,
                 &key.origin,
             )?;
-            if crate::synthesize::xpub_to_65(&derived.account_xpub) == key.key65 {
+            if crate::synthesize::xpub_to_65(&derived.account_xpub) == key.key.key {
                 return Ok(Some(slot));
             }
         }
@@ -3210,6 +3210,88 @@ fn card_fingerprint_mismatch(
     }
     let i = *mine.first()?;
     card[i].map(|f| (i, f, seed, got))
+}
+
+/// The slots for which no key was given: fewer keys than slots were given, each
+/// of them fits a slot, and a slot that states a master fingerprint has no key
+/// with it. Empty when a given key must be a wrong one (a mismatch), or when no
+/// slot is without a key.
+fn slots_without_a_key(
+    card: &[Option<Fingerprint>],
+    declared: Option<&[DerivationPath]>,
+    own: &[CandidateKey],
+    assigned: &std::collections::BTreeMap<u8, CandidateKey>,
+    own_placed: &[u8],
+    unassigned: &[CandidateKey],
+) -> Vec<(usize, Fingerprint)> {
+    let fits = |key: &CandidateKey, i: usize| {
+        declared.is_none_or(|p| p[i].is_empty() || key.origin.is_empty() || key.origin == p[i])
+            && fingerprint_fits(card[i], key.fingerprint)
+    };
+    let open: Vec<usize> = (0..card.len())
+        .filter(|i| !assigned.contains_key(&(*i as u8)))
+        .collect();
+    let seated = |key: &CandidateKey| open.iter().any(|&i| fits(key, i));
+    let assigned_fit = assigned.iter().all(|(&i, key)| {
+        card.get(usize::from(i))
+            .is_none_or(|f| fingerprint_fits(*f, key.fingerprint))
+    });
+    // With `--cosigner @N=` your own key can hold its slot (`own_placed`).
+    let mine = !own_placed.is_empty();
+    if !assigned_fit || !(mine || own.iter().any(seated)) || !unassigned.iter().all(seated) {
+        return Vec::new();
+    }
+    // As many keys as slots: none is missing, so one of them is a wrong one.
+    // One key given twice is one key, and so is the card of your own key.
+    let given: Vec<&CandidateKey> = assigned
+        .iter()
+        .filter(|(i, _)| !own_placed.contains(i))
+        .map(|(_, key)| key)
+        .chain(unassigned)
+        .collect();
+    let others = (0..given.len()).filter(|&n| {
+        !own.iter()
+            .chain(given[..n].iter().copied())
+            .any(|k| k.key.key == given[n].key.key)
+    });
+    if others.count() + 1 >= card.len() {
+        return Vec::new();
+    }
+    open.iter()
+        .filter(|&&i| !own.iter().chain(unassigned).any(|k| fits(k, i)))
+        .filter_map(|&i| card[i].map(|f| (i, f)))
+        .collect()
+}
+
+/// What is said about them. The seed is named where the card names it.
+fn missing_key_cards(
+    missing: &[(usize, Fingerprint)],
+    card: &[Option<Fingerprint>],
+    seed: Option<Fingerprint>,
+) -> String {
+    let slots: Vec<String> = missing
+        .iter()
+        .map(|(i, f)| format!("@{i} (master fingerprint {f})"))
+        .collect();
+    let text = format!(
+        "no key was given for {}: give the mk1 key card of each with --cosigner.",
+        slots.join(", ")
+    );
+    let named: Vec<String> = (0..card.len())
+        .filter(|&i| seed.is_some() && card[i] == seed)
+        .map(|i| format!("@{i}"))
+        .collect();
+    match seed {
+        Some(seed) if !named.is_empty() => format!(
+            "{text} Your seed ({seed}) is the one that the card names for {}.",
+            named.join(", ")
+        ),
+        Some(seed) => format!(
+            "{text} Your seed gives {seed}, which the card does not state: if one of these keys \
+             is your own, the seed or the passphrase is another one."
+        ),
+        None => text,
+    }
 }
 
 /// The account step (the third) of a path.
@@ -4118,7 +4200,7 @@ pub(crate) fn complete_multisig_template<E: Write>(
         )?;
         for (origin, (account_xpub, master_fingerprint)) in own_origins.into_iter().zip(pubs) {
             own_keys.push(CandidateKey {
-                key65: crate::synthesize::xpub_to_65(&account_xpub),
+                key: md_codec::AccountKey::from_xpub(&account_xpub),
                 fingerprint: master_fingerprint,
                 origin,
                 is_own: true,
@@ -4136,7 +4218,7 @@ pub(crate) fn complete_multisig_template<E: Write>(
                 &origin,
             )?;
             own_keys.push(CandidateKey {
-                key65: crate::synthesize::xpub_to_65(&acct_key.account_xpub),
+                key: md_codec::AccountKey::from_xpub(&acct_key.account_xpub),
                 fingerprint: acct_key.master_fingerprint,
                 origin,
                 is_own: true,
@@ -4148,6 +4230,46 @@ pub(crate) fn complete_multisig_template<E: Write>(
 
     // ---- The fingerprints the card declares ---------------------------------
     let mut card_fps = card_fingerprints(d);
+    if !ctx.allow_mismatch {
+        // The places that hold your own key: by its fingerprint, or, for a key
+        // that states none, by the key itself.
+        let mut own_placed: Vec<u8> = Vec::new();
+        for (&i, key) in &assigned_cosigners {
+            let of_slot = || declared.as_deref().and_then(|p| p.get(usize::from(i)));
+            let path = Some(&key.origin)
+                .filter(|p| !p.is_empty())
+                .or_else(of_slot)
+                .filter(|p| !p.is_empty());
+            let at_path = crate::derive_slot::derive_accounts_xpub_only(
+                ctx.entropy,
+                ctx.passphrase,
+                ctx.derive_language,
+                network,
+                path.map(std::slice::from_ref).unwrap_or_default(),
+            )?;
+            if own_keys
+                .iter()
+                .any(|k| k.fingerprint == key.fingerprint || k.key.key == key.key.key)
+                || at_path
+                    .iter()
+                    .any(|(x, _)| md_codec::AccountKey::from_xpub(x).key == key.key.key)
+            {
+                own_placed.push(i);
+            }
+        }
+        let missing = slots_without_a_key(
+            &card_fps,
+            declared.as_deref(),
+            &own_keys,
+            &assigned_cosigners,
+            &own_placed,
+            &unassigned_cosigners,
+        );
+        if !missing.is_empty() {
+            let seed = own_keys.first().map(|k| k.fingerprint);
+            return Err(bad(missing_key_cards(&missing, &card_fps, seed)));
+        }
+    }
     if let Some((slot, card, got_fp, got)) = card_fingerprint_mismatch(
         &card_fps,
         declared.as_deref(),
@@ -4236,7 +4358,7 @@ pub(crate) fn complete_multisig_template<E: Write>(
         };
         let cards: Vec<&NamedCard> = pool.iter().filter_map(|k| k.card.as_ref()).collect();
         if places > 0 && cards.len() == m_cosigners && m_cosigners > places {
-            let own: Vec<[u8; 65]> = pool[..k_own].iter().map(|k| k.key65).collect();
+            let own: Vec<[u8; 65]> = pool[..k_own].iter().map(|k| k.key.key).collect();
             return Err(wallet_tie::more_cards_than_places(places, &cards, &own));
         }
     }
@@ -4409,7 +4531,7 @@ pub(crate) fn complete_multisig_template<E: Write>(
     // byte-identical to a cosigner card (the §5a own-as-cosigner arm) AND, for
     // the over-supply path, makes distinct subsets ⇒ distinct key SETS the
     // load-bearing collision floor (SPEC §5).
-    let pool_key_blobs: Vec<[u8; 65]> = pool.iter().map(|c| c.key65).collect();
+    let pool_key_blobs: Vec<[u8; 65]> = pool.iter().map(|c| c.key.key).collect();
     ps::reject_duplicate_keys(&pool_key_blobs).map_err(map_search_error)?;
 
     // --- Select the mode + build the evaluator -------------------------------
@@ -4502,7 +4624,7 @@ pub(crate) fn complete_multisig_template<E: Write>(
                     &unordered,
                 );
                 crate::synthesize::TemplateSlotKey {
-                    key65: pool[pi].key65,
+                    key: pool[pi].key,
                     fingerprint: fingerprint.to_bytes(),
                     origin: crate::synthesize::derivation_path_to_origin_path(&origin),
                 }
@@ -4913,7 +5035,7 @@ fn decode_cosigner_card(
         let xpub = Xpub::from_str(first).map_err(|e| bad(format!("--cosigner xpub parse: {e}")))?;
         let _ = network; // network kind is informational for a watch-only xpub
         Ok(CandidateKey {
-            key65: crate::synthesize::xpub_to_65(&xpub),
+            key: md_codec::AccountKey::from_xpub(&xpub),
             fingerprint: Fingerprint::default(),
             origin: DerivationPath::master(),
             header: Some((xpub.depth, xpub.child_number)),
@@ -4943,7 +5065,7 @@ fn cosigner_decode_error(e: mk_codec::Error) -> ToolkitError {
 fn candidate_from_card(chunks: &[&str], kc: mk_codec::KeyCard) -> CandidateKey {
     CandidateKey {
         card: Some(NamedCard::new(chunks, &kc)),
-        key65: crate::synthesize::xpub_to_65(&kc.xpub),
+        key: md_codec::AccountKey::from_xpub(&kc.xpub),
         fingerprint: kc.origin_fingerprint.unwrap_or_default(),
         origin: kc.origin_path,
         header: None,
@@ -5452,7 +5574,7 @@ fn complete_explicit_assignment<E: Write>(
 
     let placed: Vec<CandidateKey> = slots.into_iter().map(|s| s.unwrap()).collect();
     // Distinct-keys floor.
-    let blobs: Vec<[u8; 65]> = placed.iter().map(|c| c.key65).collect();
+    let blobs: Vec<[u8; 65]> = placed.iter().map(|c| c.key.key).collect();
     ps::reject_duplicate_keys(&blobs).map_err(map_search_error)?;
 
     // §3.4: an explicit assignment that no wallet id is compared with is
@@ -5467,7 +5589,7 @@ fn complete_explicit_assignment<E: Write>(
             let (origin, fingerprint) =
                 stated_origin(&placed, &seating, slot, declared, card_fps, &|_| false);
             crate::synthesize::TemplateSlotKey {
-                key65: c.key65,
+                key: c.key,
                 fingerprint: fingerprint.to_bytes(),
                 origin: crate::synthesize::derivation_path_to_origin_path(&origin),
             }
@@ -6124,13 +6246,13 @@ fn template_label(t: CliTemplate) -> &'static str {
 /// Build a `bitcoin::bip32::Xpub` from md-codec's 65-byte `[chain_code‖pubkey]`
 /// form + the `--network`-authoritative `NetworkKind` (R0-r1 I2 — the md1 is
 /// network-agnostic; md-codec's own reconstruction hardcodes `Main`). Depth-0.
-fn xpub_from_65_bytes(
-    bytes: &[u8; 65],
+fn xpub_from_account_key(
+    account: &md_codec::AccountKey,
     network: CliNetwork,
     origin: &DerivationPath,
 ) -> Result<Xpub, ToolkitError> {
-    let chain_code = ChainCode::from(<[u8; 32]>::try_from(&bytes[0..32]).unwrap());
-    let public_key = PublicKey::from_slice(&bytes[32..65])
+    let chain_code = ChainCode::from(<[u8; 32]>::try_from(&account.key[0..32]).unwrap());
+    let public_key = PublicKey::from_slice(&account.key[32..65])
         .map_err(|e| bad(format!("--md1 cosigner pubkey decode: {e}")))?;
     // DEPTH AND CHILD COME FROM THE ORIGIN, as they do in md-codec since 0.44.0.
     //
@@ -6142,8 +6264,7 @@ fn xpub_from_65_bytes(
     // `tr(NUMS,sortedmulti_a)` rendered 0/4. Tracked as
     // `taproot-wallet-policy-arm-still-renders-depth0`; this closes it.
     //
-    // `parent_fingerprint` stays zero for the same reason it does upstream: it
-    // is hash160 of the PARENT point, which the md1 wire does not carry.
+    // `parent_fingerprint` is the card's; 00000000 there means "not known".
     let depth = u8::try_from(origin.len()).map_err(|_| {
         bad(format!(
             "--md1 cosigner origin depth {} exceeds 255",
@@ -6158,7 +6279,11 @@ fn xpub_from_65_bytes(
     Ok(Xpub {
         network: network.network_kind(),
         depth,
-        parent_fingerprint: Fingerprint::default(),
+        // BIP 32 allows no parent at depth 0.
+        parent_fingerprint: match depth {
+            0 => Fingerprint::default(),
+            _ => account.parent_fingerprint.into(),
+        },
         child_number,
         public_key,
         chain_code,
@@ -6388,8 +6513,8 @@ struct CosignerInfo {
     idx: u8,
     fingerprint: Fingerprint,
     origin: DerivationPath,
-    /// 65-byte canonical key form, for cross-check comparison.
-    key65: [u8; 65],
+    /// The key as the md1 holds it.
+    key: md_codec::AccountKey,
     /// Cross-check verdict label (set during the cross-check pass).
     note: String,
     /// Where the printed origin comes from: `"card"` (the md1), `"mk1"` (an
@@ -6524,14 +6649,17 @@ fn cosigner_origin_text(path: &DerivationPath) -> String {
     }
 }
 
-/// Whether the card proves `key65` to be the master key of `fingerprint`:
+/// Whether the card proves `key` to be the master key of `fingerprint`:
 /// its own fingerprint (hash160 of the public key) is the card's.
 fn is_master_key(
-    key65: &[u8; 65],
+    key: &md_codec::AccountKey,
     fingerprint: Fingerprint,
     network: CliNetwork,
 ) -> Result<bool, ToolkitError> {
-    Ok(xpub_from_65_bytes(key65, network, &DerivationPath::master())?.fingerprint() == fingerprint)
+    Ok(
+        xpub_from_account_key(key, network, &DerivationPath::master())?.fingerprint()
+            == fingerprint,
+    )
 }
 
 /// `--<long>` of the restore argument whose clap id is `id`. The messages name
@@ -7121,7 +7249,7 @@ fn run_multisig<R: Read, W: Write, E: Write>(
     for e in &expanded {
         // The `is_wallet_policy()` gate guarantees `Some`; handle `None`
         // defensively rather than `unwrap` (R0-r2).
-        let key65 = e
+        let key = e
             .xpub
             .ok_or_else(|| bad(format!("--md1 cosigner @{} has no concrete pubkey", e.idx)))?;
         let fp_bytes = e
@@ -7129,7 +7257,7 @@ fn run_multisig<R: Read, W: Write, E: Write>(
             .ok_or_else(|| bad(format!("--md1 cosigner @{} has no fingerprint", e.idx)))?;
         let fingerprint = Fingerprint::from(fp_bytes);
         let origin = origin_path_to_derivation_path(&e.origin_path)?;
-        let xpub = xpub_from_65_bytes(&key65, network, &origin)?;
+        let xpub = xpub_from_account_key(&key, network, &origin)?;
         slots.push(ResolvedSlot {
             xpub,
             fingerprint,
@@ -7143,7 +7271,7 @@ fn run_multisig<R: Read, W: Write, E: Write>(
             idx: e.idx,
             fingerprint,
             origin,
-            key65,
+            key,
             note: String::new(),
             origin_source: "card",
         });
@@ -7341,7 +7469,7 @@ fn run_multisig<R: Read, W: Write, E: Write>(
                 network,
                 &c.origin,
             )?;
-            if crate::synthesize::xpub_to_65(&acct.account_xpub) == c.key65 {
+            if crate::synthesize::xpub_to_65(&acct.account_xpub) == c.key.key {
                 // scratch fix #42: the engraved fingerprint must match too.
                 // 00000000 states none (`card_fingerprints`).
                 if !fingerprint_fits(Some(acct.master_fingerprint), c.fingerprint) {
@@ -7389,7 +7517,7 @@ fn run_multisig<R: Read, W: Write, E: Write>(
             let mut matches: Vec<(usize, DerivationPath, Fingerprint)> = Vec::new();
             for &ci in &empty_origin {
                 for (p, (xpub, master_fp)) in paths.iter().zip(derived.iter()) {
-                    if crate::synthesize::xpub_to_65(xpub) == cosigners[ci].key65 {
+                    if crate::synthesize::xpub_to_65(xpub) == cosigners[ci].key.key {
                         matches.push((ci, p.clone(), *master_fp));
                     }
                 }
@@ -7434,7 +7562,7 @@ fn run_multisig<R: Read, W: Write, E: Write>(
                         cosigners[ci].origin = found.clone();
                         found_by_seed.insert(c_idx);
                         slots[ci].path = found.clone();
-                        slots[ci].xpub = xpub_from_65_bytes(&cosigners[ci].key65, network, found)?;
+                        slots[ci].xpub = xpub_from_account_key(&cosigners[ci].key, network, found)?;
                         set_origin_on_descriptor(&mut d, ci, found);
                         own_pos = Some(c_idx);
                         own_seed = Some((c_idx, *master_fp));
@@ -7526,8 +7654,8 @@ fn run_multisig<R: Read, W: Write, E: Write>(
             let header = p.header;
             let mk1_origin = p.mk1_origin.clone();
             let supplied65 = p.key65;
-            if supplied65 != c.key65 {
-                let mut matches = cosigners.iter().filter(|other| other.key65 == supplied65);
+            if supplied65 != c.key.key {
+                let mut matches = cosigners.iter().filter(|other| other.key.key == supplied65);
                 if let (Some(other), None) = (matches.next(), matches.next()) {
                     writeln!(stderr, "note: md1 numbers keys by first occurrence. The key given for @{n} matches @{}. Check its origin before using --cosigner @{}=<key>.", other.idx, other.idx).map_err(ToolkitError::Io)?;
                 }
@@ -7554,7 +7682,7 @@ fn run_multisig<R: Read, W: Write, E: Write>(
             if !c.origin.is_empty() && !found_by_seed.contains(n) {
                 let own_fingerprint = {
                     use bitcoin::hashes::{hash160, Hash};
-                    let id = hash160::Hash::hash(&c.key65[32..]).to_byte_array();
+                    let id = hash160::Hash::hash(&c.key.key[32..]).to_byte_array();
                     Fingerprint::from([id[0], id[1], id[2], id[3]])
                 };
                 let said = match (&mk1_origin, header) {
@@ -7715,7 +7843,7 @@ fn run_multisig<R: Read, W: Write, E: Write>(
         // Review fable I-2 / Brian's ruling of 2026-11-26 17:33Z: a key the
         // card proves to be the master key is at m; an mk1 recording a path
         // below it contradicts the card.
-        if !mk_path.is_empty() && is_master_key(&c.key65, c.fingerprint, network)? {
+        if !mk_path.is_empty() && is_master_key(&c.key, c.fingerprint, network)? {
             return Err(path_mismatch(format!(
                 "the mk1 card you gave for md1 cosigner @{} (--cosigner @{}) records \
                  m/{mk_path}, but the key is the master key of {fp} (its own fingerprint is \
@@ -7753,7 +7881,7 @@ fn run_multisig<R: Read, W: Write, E: Write>(
     for &ci in &unresolved {
         let c = &cosigners[ci];
         let stated_below_m = asserted.get(&c.idx).is_some_and(|(p, _)| !p.is_empty());
-        if !stated_below_m && is_master_key(&c.key65, c.fingerprint, network)? {
+        if !stated_below_m && is_master_key(&c.key, c.fingerprint, network)? {
             masters.push(ci);
         }
     }
@@ -7779,7 +7907,7 @@ fn run_multisig<R: Read, W: Write, E: Write>(
     for &ci in &unresolved {
         let idx = cosigners[ci].idx;
         let (path, source) = asserted[&idx].clone();
-        let xpub = xpub_from_65_bytes(&cosigners[ci].key65, network, &path)?;
+        let xpub = xpub_from_account_key(&cosigners[ci].key, network, &path)?;
         let header = supplied_headers.get(&idx).copied();
         check_asserted_origin(
             idx,
@@ -7799,7 +7927,7 @@ fn run_multisig<R: Read, W: Write, E: Write>(
             |(_, s)| s.clone(),
         );
         let master = DerivationPath::master();
-        let xpub = xpub_from_65_bytes(&cosigners[ci].key65, network, &master)?;
+        let xpub = xpub_from_account_key(&cosigners[ci].key, network, &master)?;
         check_asserted_origin(
             idx,
             &master,
@@ -7820,7 +7948,7 @@ fn run_multisig<R: Read, W: Write, E: Write>(
              it (--cosigner @{idx}); the md1 carries none, and the mk1's key is the md1's key."
         )
         .map_err(ToolkitError::Io)?;
-        let xpub = xpub_from_65_bytes(&cosigners[*ci].key65, network, path)?;
+        let xpub = xpub_from_account_key(&cosigners[*ci].key, network, path)?;
         cosigners[*ci].origin = path.clone();
         cosigners[*ci].origin_source = "mk1";
         slots[*ci].path = path.clone();
@@ -7839,7 +7967,7 @@ fn run_multisig<R: Read, W: Write, E: Write>(
         cosigners[ci].origin = master.clone();
         cosigners[ci].origin_source = "master";
         slots[ci].path = master.clone();
-        slots[ci].xpub = xpub_from_65_bytes(&cosigners[ci].key65, network, &master)?;
+        slots[ci].xpub = xpub_from_account_key(&cosigners[ci].key, network, &master)?;
         set_origin_on_descriptor(&mut d, ci, &master);
     }
     for (ci, path, source, header, xpub) in applied {
@@ -8088,7 +8216,11 @@ fn run_multisig<R: Read, W: Write, E: Write>(
     // md1's: the md1 holds every key, so the tie decides nothing (V7).
     let mut key_cards: Vec<NamedCard> = parsed_cosigners
         .iter()
-        .filter(|(n, p)| cosigners.iter().any(|c| c.idx == **n && c.key65 == p.key65))
+        .filter(|(n, p)| {
+            cosigners
+                .iter()
+                .any(|c| c.idx == **n && c.key.key == p.key65)
+        })
         .filter_map(|(_, p)| p.card.clone())
         .collect();
     wallet_tie::number_shared_ids(&mut key_cards.iter_mut().collect::<Vec<_>>());
@@ -8330,44 +8462,49 @@ mod taproot_override_predicate_tests {
     // `tr(NUMS,multi_a(2,@0/<0;1>/*,@1/<2;3>/*))` — divergent override, NUMS
     // internal, plain MultiA leaf, non-hardened → RESTORABLE (the unlock).
     const NUMS_MULTI_A_OVERRIDE: &[&str] = &[
-        "md1pj0n9scqypfdsssj5qqcrfqy9qtfs9pvz7z883w6ptwrg3hc3tsf9m5rru59s2su80aw2q4v6pqtve7f3a3kn",
-        "md1pj0n9scxgdpapgfl4pkhsdyytkwl5z8lphut2hvvpp5wl4l0mn058ndxfl63kufyfsjwlt2vxx2ef9f070l7w",
-        "md1pj0n9scgkk2nlqmlvch5n4shwf72wnn9pm0wkz5duhr4fq2pwsjch4zfmsclyyxap2w2ua75nz2yg368m0h3z",
-        "md1pj0n9scv83pn5tj7qeewyp4dfykwfkgg6fxyxetdcmythf4hsqzd3v879jprztejzs7ruqslhatrf580knv",
+        "md1pudq9pqqypfdsssj5qqcrfqy9qtfs9pvz7z883w6ptwrg3hcnt3fqqqqqqpwaqh2flc96mwny4j",
+        "md1pudq9pq8ru59s2su80aw2q4wgdpapgfl4pkhsdyytkwl5z8lphut2hvvpp5wl4kqyzsq95r7tqf",
+        "md1pudq9pqtalwd7s7d5e8l2xm3y3xzfmadfj6e20ur0anz7jwkzae8efsqqqqqznewsyn864za2n0",
+        "md1pudq9pqwv58da6c23hjuw4ypg96ztz75f8wrrussm59fetnh6s7yxw3wtcr89cvxphq4w8esq92",
+        "md1pudq9pqjq6k5jt8ymyydynzrv4kudj9m56mcqpxckrlzeq339uepg0p7qq6gd40a4y5weke",
     ];
     // Same shape but `sortedmulti_a` leaf — md-codec cannot render it back as a
     // non-root tap leaf (umbrella gap) → NOT restorable.
     const NUMS_SORTEDMULTI_A_OVERRIDE: &[&str] = &[
-        "md1p4zvvqcqypfdsssj5qqcrfyy9qtfs9pvz7z883w6ptwrg3hc3tsf9m5rru59s2su80aw2q4vlqht0gdcyc2qx",
-        "md1p4zvvqcxgdpapgfl4pkhsdyytkwl5z8lphut2hvvpp5wl4l0mn058ndxfl63kufyfsjwlt2vkxmn5c0d0yqm4",
-        "md1p4zvvqcgkk2nlqmlvch5n4shwf72wnn9pm0wkz5duhr4fq2pwsjch4zfmsclyyxap2w2ua75rzmw4vu92yg5e",
-        "md1p4zvvqcv83pn5tj7qeewyp4dfykwfkgg6fxyxetdcmythf4hsqzd3v879jprztejzs7ruq2j43gslxwvpp0",
+        "md1pu3zepqqypfdsssj5qqcrfyy9qtfs9pvz7z883w6ptwrg3hcnt3fqqqqqqpwaq8qjvmhjuh7yyu",
+        "md1pu3zepq8ru59s2su80aw2q4wgdpapgfl4pkhsdyytkwl5z8lphut2hvvpp5wl4ngxgce5r0r9rt",
+        "md1pu3zepqtalwd7s7d5e8l2xm3y3xzfmadfj6e20ur0anz7jwkzae8efsqqqqqznuxjwm7tzwqysd",
+        "md1pu3zepqwv58da6c23hjuw4ypg96ztz75f8wrrussm59fetnh6s7yxw3wtcr89cfwragvls4dwxg",
+        "md1pu3zepqjq6k5jt8ymyydynzrv4kudj9m56mcqpxckrlzeq339uepg0p7qqwwkwugurnakxf",
     ];
     // `tr(@0,multi_a(2,@1/<0;1>/*,@2/<2;3>/*))` — real (non-NUMS) trunk key (D7
     // out of scope) → NOT restorable.
     const NON_NUMS_MULTI_A_OVERRIDE: &[&str] = &[
-        "md1pjj863gqyzfdsssjspzgppvq6wcqp4q2zc97v883w6pfhp5gmuv2ry2qrptc0za6p372zczysxzgwje8uxe",
-        "md1pjj863gy4pcwl6u5p2us6r6zsnl2rd0q6gghvalgy07r0ck4wcczrgalt7lhxlg0x6vnl4nehqevm6akhxp",
-        "md1pjj863ggdhzfzvynh66n94j5lcxlmx9ayav9mj0jj6wv58da6c23hjuw4ypg96ztz75f8wrhwcz0k3sz7zn",
-        "md1pjj863gvv0jzrws489wwl2rcse69e0qvuhzq6k5jt8ymyydynzrv4kudj9m56mcqpxckrl48lgw9vmnk349",
-        "md1pjj863gstyzxyhny9pu8uyfgtl737tj9hrdzaved93u3a2nawefnqlk8ycusz0quhfev0aldk4djmv7pvag",
-        "md1pjj863gkxup4z7tw6q2yvs4fk9pjhxf00s49ugex8rue307wdslgcj5r8x9t5jsqz8vdwl5vf59ll",
+        "md1pmsyd3sqyzfdsssjspzgppvq6wcqp4q2zc97v883w6pfhp5gmuv2ry2qrrtelqqqrkqw5ge3fj4ft",
+        "md1pmsyd3syqqqqhwsv0jskp2rsal4egz4ep5859p875x67p5s3wem7sgluxl3d2a3sx34q9ycyg2lhh",
+        "md1pmsyd3sgyx3m7halwd7s7d5e8l2xm3y3xzfmadfj6e20ur0anz7jwkzae8efgqqqxuntpqh4ypqu0",
+        "md1pmsyd3svqqpfejsahhtp2x7t365s9qhgfvt63yacv0jzrws489wwl2rcse69e0qvu27lhesut5zs0",
+        "md1pmsyd3ssuhzq6k5jt8ymyydynzrv4kudj9m56mcqpxckrlzeq339uepg0plqqqqqex7ds8xn8zdfp",
+        "md1pmsyd3s5qqgjshlaruhytwx696ej6trer6486ajnxplvwf3eqy7pewnjclmrwq6se6h5ja7rxr772",
+        "md1pmsyd3se09hdq9zxg25mzsetnyhhc2j7yvnr37vchl8xc05vf2pnnz46fgquyplc66tdpe8y",
     ];
     // `tr(NUMS,multi_a(2,@0/<0;1>/*,@1/<2;3>/*h))` — hardened alt in @1's
     // override; watch-only cannot derive it → NOT restorable.
     const NUMS_MULTI_A_HARDENED_OVERRIDE: &[&str] = &[
-        "md1p7ukhscqypfdsssj5qqcrfqy9qtfs9pwz7z883w6ptwrg3hc3tsf9m5rru59s2su80aw2q4vm7xe7wap50ycm",
-        "md1p7ukhscxgdpapgfl4pkhsdyytkwl5z8lphut2hvvpp5wl4l0mn058ndxfl63kufyfsjwlt2vjqxu27kd3mf62",
-        "md1p7ukhscgkk2nlqmlvch5n4shwf72wnn9pm0wkz5duhr4fq2pwsjch4zfmsclyyxap2w2ua758yxpt2995mp4x",
-        "md1p7ukhscv83pn5tj7qeewyp4dfykwfkgg6fxyxetdcmythf4hsqzd3v879jprztejzs7ruqs40rfy2r5pqlu",
+        "md1p3rcmpqqypfdsssj5qqcrfqy9qtfs9pwz7z883w6ptwrg3hcnt3fqqqqqqpwaq3gqd3w9y485m2",
+        "md1p3rcmpq8ru59s2su80aw2q4wgdpapgfl4pkhsdyytkwl5z8lphut2hvvpp5wl4p5njkhznp87jg",
+        "md1p3rcmpqtalwd7s7d5e8l2xm3y3xzfmadfj6e20ur0anz7jwkzae8efsqqqqqznw6854sajqylpw",
+        "md1p3rcmpqwv58da6c23hjuw4ypg96ztz75f8wrrussm59fetnh6s7yxw3wtcr89cmjk8xzfqmf4ht",
+        "md1p3rcmpqjq6k5jt8ymyydynzrv4kudj9m56mcqpxckrlzeq339uepg0p7qqlu0f2nw65zxt2",
     ];
     // `tr(NUMS,multi_a(2,@0,@1))` — NUMS plain MultiA but NO use-site override
     // → `taproot_override_card` false → predicate false (not the override leg).
     const NUMS_MULTI_A_NO_OVERRIDE: &[&str] = &[
-        "md1paej2scqypfdsssjsp5szzshs3eutks2ms6yd7y2uzfwaqcl9pvz58pmltjs9tjrg0g2z00aw2udyx4crt7",
-        "md1paej2sc84pkhsdyytkwl5z8lphut2hvvpp5wl4l0mn058ndxfl63kufyfsjwlt2vkk2nlqwaurgcpyjqnus",
-        "md1paej2sct0anz7jwkzae8ef6wv58da6c23hjuw4ypg96ztz75f8wrrussm59fetnh6s7yxwg8ssc50x0wmln",
-        "md1paej2scw9e0qvuhzq6k5jt8ymyydynzrv4kudj9m56mcqpxckrlzeq339uepg0p7qqdzhjvnjsuz9fr",
+        "md1pmmch3qqypfdsssjsp5szzshs3eutks2ms6yd7y6u2gqqqqqqthgx8egtq4pc78y0232hrqtzn",
+        "md1pmmch3qy80aw2q4wgdpapgfl4pkhsdyytkwl5z8lphut2hvvpp5wl4l0mn05qfayy3grjm75zz",
+        "md1pmmch3qteknylagmwyjycf8044xtt9flsdlkvt6f6cthyl9xqqqqqq2wv58dckt0827sl3kjxf",
+        "md1pmmch3qwav9gmew82jq5zap9302ynhp37ggd6z5u4emag0zr8gh9upnjugr2ca20mgttuwg3tx",
+        "md1pmmch3q3fykwfkgg6fxyxetdcmythf4hsqzd3v879jprztejzs7ruqytzg2fxw63hej",
     ];
 
     #[test]
@@ -8618,7 +8755,7 @@ fn emit_restore_payload(
 #[test]
 fn unassigned_cosigner_cannot_stand_in_for_the_owners_fingerprint() {
     let key = |fingerprint, is_own| CandidateKey {
-        key65: [0; 65],
+        key: md_codec::AccountKey::with_unknown_parent([0; 65]),
         fingerprint,
         origin: DerivationPath::default(),
         header: None,

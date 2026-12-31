@@ -122,7 +122,7 @@ fn cell_1_wpkh_template_only() -> Descriptor {
 
 /// 2-of-3 cell-7 wsh-sortedmulti: BIP-48 type-2 origin + per-`@N`
 /// Fingerprints + Pubkeys for all three cosigners (wallet-policy mode,
-/// multi 0x02-TLV).
+/// several entries).
 fn cell_7_wsh_2of3_full() -> Descriptor {
     let mut d = Descriptor {
         n: 3,
@@ -136,9 +136,18 @@ fn cell_7_wsh_2of3_full() -> Descriptor {
     };
     d.tlv.fingerprints = Some(vec![(0u8, [0x11; 4]), (1u8, [0x22; 4]), (2u8, [0x33; 4])]);
     d.tlv.pubkeys = Some(vec![
-        (0u8, make_xpub(0x10)),
-        (1u8, make_xpub(0x20)),
-        (2u8, make_xpub(0x30)),
+        (
+            0u8,
+            md_codec::AccountKey::with_unknown_parent(make_xpub(0x10)),
+        ),
+        (
+            1u8,
+            md_codec::AccountKey::with_unknown_parent(make_xpub(0x20)),
+        ),
+        (
+            2u8,
+            md_codec::AccountKey::with_unknown_parent(make_xpub(0x30)),
+        ),
     ]);
     d
 }
@@ -189,7 +198,7 @@ fn kat1_roundtrip_template_only() {
     assert_eq!(back, d);
 }
 
-// ─── KAT 2: round-trip (wallet-policy, multi-0x02-TLV) + determinism ──────
+// ─── KAT 2: round-trip (wallet-policy, several entries) + determinism ──────
 
 #[test]
 fn kat2_roundtrip_wallet_policy_and_determinism() {

@@ -311,7 +311,12 @@ pub fn seated(fps: &[(u8, [u8; 4])]) -> md_codec::encode::Descriptor {
 pub fn seated_pubkeys(pks: &[(u8, [u8; 65])]) -> md_codec::encode::Descriptor {
     let mut d = descriptor_of(kofn_recovery_tree(), 4);
     d.path_decl = shared_origin_48(4);
-    d.tlv.pubkeys = Some(pks.to_vec());
+    d.tlv.pubkeys = Some(
+        pks.iter()
+            .copied()
+            .map(|(i, k)| (i, md_codec::AccountKey::with_unknown_parent(k)))
+            .collect(),
+    );
     d
 }
 
@@ -344,6 +349,7 @@ pub fn seated_same_key(same_key_idxs: &[u8]) -> md_codec::encode::Descriptor {
                 (i, x)
             }
         })
+        .map(|(i, k)| (i, md_codec::AccountKey::with_unknown_parent(k)))
         .collect();
     d.tlv.pubkeys = Some(pubkeys);
     d
@@ -434,10 +440,10 @@ pub fn seated_and_keyed_asymmetric() -> md_codec::encode::Descriptor {
         x
     };
     d.tlv.pubkeys = Some(vec![
-        (0, shared_xpub),
-        (1, distinct(0x22)),
-        (2, distinct(0x33)),
-        (3, shared_xpub),
+        (0, md_codec::AccountKey::with_unknown_parent(shared_xpub)),
+        (1, md_codec::AccountKey::with_unknown_parent(distinct(0x22))),
+        (2, md_codec::AccountKey::with_unknown_parent(distinct(0x33))),
+        (3, md_codec::AccountKey::with_unknown_parent(shared_xpub)),
     ]);
     d
 }
@@ -504,7 +510,16 @@ pub fn tr_liana_unspendable_two_leaves() -> md_codec::encode::Descriptor {
 /// `nums::liana_unspendable_xpub`) has real key material to run over.
 pub fn tr_liana_unspendable_two_leaves_with_pubkeys() -> md_codec::encode::Descriptor {
     let mut d = tr_liana_unspendable_two_leaves();
-    d.tlv.pubkeys = Some(vec![(0, test_xpubs()[0]), (1, test_xpubs()[1])]);
+    d.tlv.pubkeys = Some(vec![
+        (
+            0,
+            md_codec::AccountKey::with_unknown_parent(test_xpubs()[0]),
+        ),
+        (
+            1,
+            md_codec::AccountKey::with_unknown_parent(test_xpubs()[1]),
+        ),
+    ]);
     d
 }
 
@@ -884,7 +899,12 @@ pub fn descriptor_with_pubkeys(tree: Node) -> Descriptor {
         "descriptor must reference 1..=32 keys, got {n}"
     );
     let mut tlv = TlvSection::new_empty();
-    tlv.pubkeys = Some((0..n).map(|i| (i, test_xpubs()[i as usize])).collect());
+    tlv.pubkeys = Some(
+        (0..n)
+            .map(|i| (i, test_xpubs()[i as usize]))
+            .map(|(i, k)| (i, md_codec::AccountKey::with_unknown_parent(k)))
+            .collect(),
+    );
     Descriptor {
         n,
         path_decl: divergent_path(n, 3),
@@ -1169,7 +1189,11 @@ fn w_tlv_entries(mode: WTlvMode, n: u8) -> BoxedStrategy<TlvSection> {
     (pubkeys_s, fps_s, origin_s)
         .prop_map(|(pubkeys, fingerprints, origin_path_overrides)| {
             let mut t = TlvSection::new_empty();
-            t.pubkeys = pubkeys;
+            t.pubkeys = pubkeys.map(|v| {
+                v.into_iter()
+                    .map(|(i, k)| (i, md_codec::AccountKey::with_unknown_parent(k)))
+                    .collect()
+            });
             t.fingerprints = fingerprints;
             t.origin_path_overrides = origin_path_overrides;
             t

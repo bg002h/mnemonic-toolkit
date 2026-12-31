@@ -1953,7 +1953,7 @@ fn verify_multisig_template<W: Write, E: Write>(
             }
         };
         let key65 = crate::synthesize::xpub_to_65(&card.xpub);
-        let holds = |slot: &usize| outcome.pool[outcome.assignment[*slot]].key65 == key65;
+        let holds = |slot: &usize| outcome.pool[outcome.assignment[*slot]].key.key == key65;
         let slots = 0..card_of_slot.len();
         let free = slots
             .clone()
@@ -2898,6 +2898,7 @@ fn descriptor_mode_verify_run<W: Write, E: Write>(
         keys.push(ParsedKey {
             i: idx,
             payload: xpub_to_65(&xpub),
+            parent_fingerprint: xpub.parent_fingerprint.to_bytes(),
         });
         fingerprints.push(ParsedFingerprint {
             i: idx,
@@ -3084,7 +3085,7 @@ fn verify_emit_from_expected<W: Write, E: Write>(
 fn dup_xpub_path(slots: &[crate::synthesize::ResolvedSlot]) -> bool {
     for i in 0..slots.len() {
         for j in (i + 1)..slots.len() {
-            if slots[i].xpub.to_string() == slots[j].xpub.to_string()
+            if crate::key_claims::same_key(&slots[i].xpub, &slots[j].xpub)
                 && slots[i].path == slots[j].path
             {
                 return true;
@@ -3575,7 +3576,9 @@ fn key_card_against_md1_path(
         .iter()
         .find(|(i, _)| usize::from(*i) == wire)?
         .1;
-    if slot.origin_path.components.is_empty() || key != crate::synthesize::xpub_to_65(&card.xpub) {
+    if slot.origin_path.components.is_empty()
+        || key.key != crate::synthesize::xpub_to_65(&card.xpub)
+    {
         return None;
     }
     let stated = crate::cmd::bundle::origin_to_derivation_path(&slot.origin_path).ok()?;
@@ -3722,6 +3725,7 @@ pub fn emit_verify_checks_mapped(
     stdout: &mut dyn std::io::Write,
     stderr: &mut dyn std::io::Write,
 ) -> Result<Vec<VerifyCheck>, ToolkitError> {
+    warn_of_two_parents(supplied, typed_to_wire, stderr);
     if is_multisig {
         return emit_multisig_checks(
             expected,
@@ -4104,7 +4108,7 @@ fn emit_multisig_checks(
         };
         let typed_pubkeys: Vec<(usize, [u8; 65])> = pubkeys
             .iter()
-            .filter_map(|(s, b)| typed_of(*s).map(|t| (t, *b)))
+            .filter_map(|(s, b)| typed_of(*s).map(|t| (t, b.key)))
             .collect();
         // First pass: place decoded groups into matching cosigner slots by xpub.
         let mut unplaced_groups = 0usize;
@@ -4615,13 +4619,13 @@ fn emit_multisig_checks(
                     .tlv
                     .pubkeys
                     .as_ref()
-                    .map(|v| v.iter().map(|(_, b)| *b).collect())
+                    .map(|v| v.iter().map(|(_, b)| b.key).collect())
                     .unwrap_or_default();
                 let act_pubs: Vec<[u8; 65]> = desc
                     .tlv
                     .pubkeys
                     .as_ref()
-                    .map(|v| v.iter().map(|(_, b)| *b).collect())
+                    .map(|v| v.iter().map(|(_, b)| b.key).collect())
                     .unwrap_or_default();
                 let mut exp_sorted = exp_pubs.clone();
                 let mut act_sorted = act_pubs.clone();
@@ -4819,13 +4823,13 @@ fn emit_md1_checks(
                     .pubkeys
                     .as_ref()
                     .and_then(|v| v.first())
-                    .map(|(_, b)| *b);
+                    .map(|(_, b)| b.key);
                 let act_xpub = desc
                     .tlv
                     .pubkeys
                     .as_ref()
                     .and_then(|v| v.first())
-                    .map(|(_, b)| *b);
+                    .map(|(_, b)| b.key);
                 let xpub_match = exp_xpub == act_xpub;
                 // FIX #39: the policy (tree + use-site path + overrides) must match too.
                 let policy_match = exp_desc.tree == desc.tree
@@ -5030,7 +5034,7 @@ fn emit_watch_only_xpub_path_cross_check<E: std::io::Write>(
             let mut placed_idx: Option<usize> = None;
             if let Some(pubs) = pubkeys {
                 if let Some((slot, _)) = pubs.iter().find(|(slot, b)| {
-                    b == &want && (*slot as usize) < n && !assigned[*slot as usize]
+                    b.key == want && (*slot as usize) < n && !assigned[*slot as usize]
                 }) {
                     placed_idx = Some(*slot as usize);
                 }
@@ -5128,6 +5132,45 @@ fn emit_watch_only_xpub_path_cross_check<E: std::io::Write>(
     }
 }
 
+/// Warns of a key whose parent fingerprint the md1 and its key card state
+/// differently, in every mode. `00000000` states none. The keys are the same,
+/// so the exit code is not changed.
+fn warn_of_two_parents(
+    supplied: &SuppliedCards,
+    typed_to_wire: Option<&[usize]>,
+    stderr: &mut dyn std::io::Write,
+) {
+    let md1: Vec<&str> = supplied.md1.iter().map(|s| s.as_str()).collect();
+    let Ok(desc) = crate::cmd::restore::reassemble_any_form(&md1) else {
+        return;
+    };
+    for group in mk1_card_groups(supplied.mk1) {
+        let Ok(card) = crate::repair::decode_mk1(&group) else {
+            continue;
+        };
+        let key = crate::synthesize::xpub_to_65(&card.xpub);
+        let of_card = card.xpub.parent_fingerprint.to_bytes();
+        for (wire, k) in desc.tlv.pubkeys.iter().flatten() {
+            let wire = usize::from(*wire);
+            let of_md1 = k.parent_fingerprint;
+            if k.key != key || of_card == of_md1 || of_card == [0; 4] || of_md1 == [0; 4] {
+                continue;
+            }
+            // The number that the holder typed, as in the rows.
+            let typed = typed_to_wire
+                .and_then(|m| m.iter().position(|w| *w == wire))
+                .unwrap_or(wire);
+            writeln!(
+                stderr,
+                "warning: cosigner[{typed}] mk1 xpub parent_fingerprint ({}) does not match the md1's ({}); the keys and the addresses are the same, but only one of the two xpub texts is the signer's own: compare them with the signer",
+                hex::encode(of_card),
+                hex::encode(of_md1),
+            )
+            .ok();
+        }
+    }
+}
+
 /// Single-sig mk1 decode helper for `emit_watch_only_xpub_path_cross_check`.
 /// Pulled into a free function to dodge a borrow-checker issue caused by
 /// constructing the `Vec<&str>` inline at the match arm.
@@ -5220,7 +5263,7 @@ fn emit_full_path_parent_fingerprint_check<E: std::io::Write>(
             let mut placed_idx: Option<usize> = None;
             if let Some(pubs) = pubkeys {
                 if let Some((slot, _)) = pubs.iter().find(|(slot, b)| {
-                    b == &want && (*slot as usize) < n && !assigned[*slot as usize]
+                    b.key == want && (*slot as usize) < n && !assigned[*slot as usize]
                 }) {
                     placed_idx = Some(*slot as usize);
                 }
@@ -5545,10 +5588,13 @@ fn md1_fingerprint_differences(
     let (expected, actual) = (keys(expected), keys(actual));
     let mut out = Vec::new();
     for (i, e) in expected.iter().enumerate() {
-        let same_key = |a: &&md_codec::canonicalize::ExpandedKey| {
-            a.xpub.is_some() && a.xpub == e.xpub && a.origin_path == e.origin_path
+        // One key is one key, whether a card knows its parent fingerprint or not.
+        let by_xpub = |a: &&md_codec::canonicalize::ExpandedKey| {
+            a.xpub.map(|k| k.key) == e.xpub.map(|k| k.key)
         };
-        let by_xpub = |a: &&md_codec::canonicalize::ExpandedKey| a.xpub == e.xpub;
+        let same_key = |a: &&md_codec::canonicalize::ExpandedKey| {
+            a.xpub.is_some() && by_xpub(a) && a.origin_path == e.origin_path
+        };
         // A card without keys states its origins by slot.
         let a = actual.iter().find(same_key).or_else(|| match e.xpub {
             Some(_) if actual.iter().any(|a| a.xpub.is_some()) => actual.iter().find(by_xpub),

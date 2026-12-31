@@ -51,6 +51,17 @@ const XPUB_JOURNEY_1: &str = "xpub6DzhyrnFFYQ1HimDiM388xHnDiRPNdZJFBmmxge3Y1WWcH
 const XPUB_JOURNEY_2: &str = "xpub6EGx8sPr9FxPPE1rbZazhqWwpMXA3Hf5DYKtZbL7c4BSddzmQktp96UaTvecEkoCZysuaj79GMCFZYT1KKk7Ph2M3Kf5g8B82KZ8TZ9SKQR";
 const XPUB_JOURNEY_3: &str = "xpub6E6Z3Ss5TXJYNJp4U1q3NZ3pCn82i7KXQAKUtNnzLJ3cCdchQeSdFvXemizaHUF7wNwRQAB8mPdoZhGHLiv49cWPtCnoJY3Az3E8JKxH9Mq";
 
+/// The same four accounts at the BIP 48 script type of `tr()`, `m/48'/0'/{0..3}'/3'`.
+const XPUB_JOURNEY_TR_0: &str = "xpub6DkFAXWQ2dHxr7LX1ByDVebj6u3C5KSKTVXWkiVKb3tdYfh9t7FhXzvUVSxNSikoVTRb2bGjvYoW8PqYBReMeswi3megtqDwRCeVs3vxMeH";
+const XPUB_JOURNEY_TR_1: &str = "xpub6DzhyrnFFYQ1KXnhK7D7U1sD9jf9Cq2E5Ut5HhXdXZFVgEpjz4jNsvEnL1FzP2p4RkMW7MTJC7GWK8CqEWdZsM4XR7Yn8BbbUieRkaTntL2";
+const XPUB_JOURNEY_TR_2: &str = "xpub6EGx8sPr9FxPQtmPagzaNqpcvG1JsN9m9tFyimaK4tUdfx3kxmJ76M25uDyZVD1mvrH8H1UcX24dVWLEqa51Li5x39WGpWc2eG2jTZdMzrR";
+const XPUB_JOURNEY_TR_3: &str = "xpub6E6Z3Ss5TXJYQKLeD76XTFYJXyVQzT5FBKY3a7evG61SuqJKBVF2EqzMWydzSEbhyj4ESvnBLpdL8Pde5sSUNL9Y9d6mY214mwuvbspUMK5";
+
+/// The first three at the script type of `sh(wsh())`, `m/48'/0'/{0..2}'/1'`.
+const XPUB_JOURNEY_SH_WSH_0: &str = "xpub6DkFAXWQ2dHxnMKoSBogHrw1rgNJKR4umdbnNVNTYeCGcduxWnNUHgGptqEQWPKRmeW4Zn4FHSbLMBKEWYaMDYu47Ytg6DdFnPNt8hwn5mE";
+const XPUB_JOURNEY_SH_WSH_1: &str = "xpub6DzhyrnFFYQ1FPVG7FSe3uPjG26PgcHNx9ASgsctjPt1VVAufCtnKnMBvvHtvLTBPrdpMt3P86Lrr6NDRjoVMfw6JMocj5Jp4J99DGkmRTi";
+const XPUB_JOURNEY_SH_WSH_2: &str = "xpub6EGx8sPr9FxPK4d4zzRp9ziKGuS7gjvdUUNcBjk9oXzYovZhJFgRcciM2m5uT8CGkDp2ffc45SwBFhm8P57rCqenoUvYt5MSpt7n9kVyNT1";
+
 /// The canonical 15-entry corpus.
 ///
 /// Part-3 additions (BIP-alignment cycle): `sh_wpkh`, `tr_with_leaf`,
@@ -102,8 +113,8 @@ pub const MANIFEST: &[Vector] = &[
     // The keyless entries above are deliberately NOT converted: they pin the
     // template-mode wire bytes, which is a different contract, and rewriting them
     // would churn the whole committed corpus to test one more thing.
-    Vector { name: "keyed_wpkh",          template: "wpkh(@0/<0;1>/*)",
-        keys: &[(0, "xpub6DkFAXWQ2dHxq2vatrt9qyA3bXYU4ToWQwCHbf5XB2mSTexcHZCeKS1VZYcPoBd5X8yVcbXFHJR9R8UCVpt82VX1VhR28mCyxUFL4r6KFrf")],
+    Vector { name: "keyed_wpkh",          template: "wpkh(@0/84'/0'/0'/<0;1>/*)",
+        keys: &[(0, "xpub6CatWdiZiodmUeTDp8LT5or8nmbKNcuyvz7WyksVFkKB4RHwCD3XyuvPEbvqAQY3rAPshWcMLoP2fMFMKHPJ4ZeZXYVUhLv1VMrjPC7PW6V")],
         fingerprints: &[(0, [0x73, 0xc5, 0xda, 0x0a])], force_chunked: true, path: None },
     Vector { name: "keyed_wsh_multi_2of3", template: "wsh(multi(2,@0/48'/0'/0'/2'/<0;1>/*,@1/48'/0'/1'/2'/<0;1>/*,@2/48'/0'/2'/2'/<0;1>/*))",
         keys: &[(0, "xpub6DkFAXWQ2dHxq2vatrt9qyA3bXYU4ToWQwCHbf5XB2mSTexcHZCeKS1VZYcPoBd5X8yVcbXFHJR9R8UCVpt82VX1VhR28mCyxUFL4r6KFrf"), (1, "xpub6DzhyrnFFYQ1HimDiM388xHnDiRPNdZJFBmmxge3Y1WWcHLtMJLfRuhRHqnQCPbTj3fGKTuKFLHzzwpJkp5Dtc3UtLKZKaVZe1yqMBXd6Vk"), (2, "xpub6EGx8sPr9FxPPE1rbZazhqWwpMXA3Hf5DYKtZbL7c4BSddzmQktp96UaTvecEkoCZysuaj79GMCFZYT1KKk7Ph2M3Kf5g8B82KZ8TZ9SKQR")],
@@ -111,8 +122,8 @@ pub const MANIFEST: &[Vector] = &[
     Vector { name: "keyed_wsh_sortedmulti_2of3", template: "wsh(sortedmulti(2,@0/48'/0'/0'/2'/<0;1>/*,@1/48'/0'/1'/2'/<0;1>/*,@2/48'/0'/2'/2'/<0;1>/*))",
         keys: &[(0, "xpub6DkFAXWQ2dHxq2vatrt9qyA3bXYU4ToWQwCHbf5XB2mSTexcHZCeKS1VZYcPoBd5X8yVcbXFHJR9R8UCVpt82VX1VhR28mCyxUFL4r6KFrf"), (1, "xpub6DzhyrnFFYQ1HimDiM388xHnDiRPNdZJFBmmxge3Y1WWcHLtMJLfRuhRHqnQCPbTj3fGKTuKFLHzzwpJkp5Dtc3UtLKZKaVZe1yqMBXd6Vk"), (2, "xpub6EGx8sPr9FxPPE1rbZazhqWwpMXA3Hf5DYKtZbL7c4BSddzmQktp96UaTvecEkoCZysuaj79GMCFZYT1KKk7Ph2M3Kf5g8B82KZ8TZ9SKQR")],
         fingerprints: &[(0, [0x73, 0xc5, 0xda, 0x0a]), (1, [0x73, 0xc5, 0xda, 0x0a]), (2, [0x73, 0xc5, 0xda, 0x0a])], force_chunked: true, path: None },
-    Vector { name: "keyed_tr_keyonly",     template: "tr(@0/<0;1>/*)",
-        keys: &[(0, "xpub6DkFAXWQ2dHxq2vatrt9qyA3bXYU4ToWQwCHbf5XB2mSTexcHZCeKS1VZYcPoBd5X8yVcbXFHJR9R8UCVpt82VX1VhR28mCyxUFL4r6KFrf")],
+    Vector { name: "keyed_tr_keyonly",     template: "tr(@0/86'/0'/0'/<0;1>/*)",
+        keys: &[(0, "xpub6BgBgsespWvERF3LHQu6CnqdvfEvtMcQjYrcRzx53QJjSxarj2afYWcLteoGVky7D3UKDP9QyrLprQ3VCECoY49yfdDEHGCtMMj92pReUsQ")],
         fingerprints: &[(0, [0x73, 0xc5, 0xda, 0x0a])], force_chunked: true, path: None },
     // THE SHAPE THE WHOLE CYCLE IS ABOUT, and the one no keyless vector could
     // price: a taproot script tree. It needs an explicit `path` because its
@@ -375,12 +386,12 @@ pub const MANIFEST: &[Vector] = &[
         force_chunked: true, path: None },
     Vector { name: "keyed_compose_sh_wsh_sole",
         template: "sh(wsh(sortedmulti(2,@0/48'/0'/0'/1'/<0;1>/*,@1/48'/0'/1'/1'/<0;1>/*,@2/48'/0'/2'/1'/<0;1>/*)))",
-        keys: &[(0, XPUB_JOURNEY_0), (1, XPUB_JOURNEY_1), (2, XPUB_JOURNEY_2)],
+        keys: &[(0, XPUB_JOURNEY_SH_WSH_0), (1, XPUB_JOURNEY_SH_WSH_1), (2, XPUB_JOURNEY_SH_WSH_2)],
         fingerprints: &[(0, [0x73, 0xc5, 0xda, 0x0a]), (1, [0x73, 0xc5, 0xda, 0x0a]), (2, [0x73, 0xc5, 0xda, 0x0a])],
         force_chunked: true, path: None },
     Vector { name: "keyed_compose_sh_wsh_one_of_two",
         template: "sh(wsh(sortedmulti(1,@0/48'/0'/0'/1'/<0;1>/*,@1/48'/0'/1'/1'/<0;1>/*)))",
-        keys: &[(0, XPUB_JOURNEY_0), (1, XPUB_JOURNEY_1)],
+        keys: &[(0, XPUB_JOURNEY_SH_WSH_0), (1, XPUB_JOURNEY_SH_WSH_1)],
         fingerprints: &[(0, [0x73, 0xc5, 0xda, 0x0a]), (1, [0x73, 0xc5, 0xda, 0x0a])],
         force_chunked: true, path: None },
     Vector { name: "keyed_compose_sh_sole",
@@ -395,52 +406,52 @@ pub const MANIFEST: &[Vector] = &[
         force_chunked: true, path: None },
     Vector { name: "keyed_compose_tr_two_path_nums",
         template: "tr(50929b74c1a04954b78b4b6035e97a5e078a5a0f28ec96d547bfee9ace803ac0,{multi_a(2,@0/48'/0'/0'/3'/<0;1>/*,@1/48'/0'/1'/3'/<0;1>/*,@2/48'/0'/2'/3'/<0;1>/*),and_v(v:pk(@3/48'/0'/3'/3'/<0;1>/*),older(26280))})",
-        keys: &[(0, XPUB_JOURNEY_0), (1, XPUB_JOURNEY_1), (2, XPUB_JOURNEY_2), (3, XPUB_JOURNEY_3)],
+        keys: &[(0, XPUB_JOURNEY_TR_0), (1, XPUB_JOURNEY_TR_1), (2, XPUB_JOURNEY_TR_2), (3, XPUB_JOURNEY_TR_3)],
         fingerprints: &[(0, [0x73, 0xc5, 0xda, 0x0a]), (1, [0x73, 0xc5, 0xda, 0x0a]), (2, [0x73, 0xc5, 0xda, 0x0a]), (3, [0x73, 0xc5, 0xda, 0x0a])],
         force_chunked: true, path: None },
     Vector { name: "keyed_compose_tr_two_path_distinct_fingerprints",
         template: "tr(50929b74c1a04954b78b4b6035e97a5e078a5a0f28ec96d547bfee9ace803ac0,{multi_a(2,@0/48'/0'/0'/3'/<0;1>/*,@1/48'/0'/1'/3'/<0;1>/*,@2/48'/0'/2'/3'/<0;1>/*),and_v(v:pk(@3/48'/0'/3'/3'/<0;1>/*),older(26280))})",
-        keys: &[(0, XPUB_JOURNEY_0), (1, XPUB_JOURNEY_1), (2, XPUB_JOURNEY_2), (3, XPUB_JOURNEY_3)],
+        keys: &[(0, XPUB_JOURNEY_TR_0), (1, XPUB_JOURNEY_TR_1), (2, XPUB_JOURNEY_TR_2), (3, XPUB_JOURNEY_TR_3)],
         fingerprints: &[(0, [0x11; 4]), (1, [0x22; 4]), (2, [0x33; 4]), (3, [0x44; 4])],
         force_chunked: true, path: None },
     Vector { name: "keyed_compose_tr_extracted_first",
         template: "tr(@0/48'/0'/0'/3'/<0;1>/*,and_v(v:pk(@1/48'/0'/1'/3'/<0;1>/*),older(65535)))",
-        keys: &[(0, XPUB_JOURNEY_0), (1, XPUB_JOURNEY_1)],
+        keys: &[(0, XPUB_JOURNEY_TR_0), (1, XPUB_JOURNEY_TR_1)],
         fingerprints: &[(0, [0x73, 0xc5, 0xda, 0x0a]), (1, [0x73, 0xc5, 0xda, 0x0a])],
         force_chunked: true, path: None },
     Vector { name: "keyed_compose_tr_extracted_later_four_paths",
         template: "tr(@0/48'/0'/0'/3'/<0;1>/*,{and_v(v:pk(@1/48'/0'/1'/3'/<0;1>/*),older(10)),{and_v(v:pk(@2/48'/0'/2'/3'/<0;1>/*),after(1000000)),and_v(v:pk(@3/48'/0'/3'/3'/<0;1>/*),older(4194404))}})",
-        keys: &[(0, XPUB_JOURNEY_0), (1, XPUB_JOURNEY_1), (2, XPUB_JOURNEY_2), (3, XPUB_JOURNEY_3)],
+        keys: &[(0, XPUB_JOURNEY_TR_0), (1, XPUB_JOURNEY_TR_1), (2, XPUB_JOURNEY_TR_2), (3, XPUB_JOURNEY_TR_3)],
         fingerprints: &[(0, [0x73, 0xc5, 0xda, 0x0a]), (1, [0x73, 0xc5, 0xda, 0x0a]), (2, [0x73, 0xc5, 0xda, 0x0a]), (3, [0x73, 0xc5, 0xda, 0x0a])],
         force_chunked: true, path: None },
     Vector { name: "keyed_compose_tr_three_paths_extracted_later",
         template: "tr(@0/48'/0'/0'/3'/<0;1>/*,{and_v(v:pk(@1/48'/0'/1'/3'/<0;1>/*),older(10)),and_v(v:pk(@2/48'/0'/2'/3'/<0;1>/*),older(4194309))})",
-        keys: &[(0, XPUB_JOURNEY_0), (1, XPUB_JOURNEY_1), (2, XPUB_JOURNEY_2)],
+        keys: &[(0, XPUB_JOURNEY_TR_0), (1, XPUB_JOURNEY_TR_1), (2, XPUB_JOURNEY_TR_2)],
         fingerprints: &[(0, [0x73, 0xc5, 0xda, 0x0a]), (1, [0x73, 0xc5, 0xda, 0x0a]), (2, [0x73, 0xc5, 0xda, 0x0a])],
         force_chunked: true, path: None },
     Vector { name: "keyed_compose_tr_nums_three_leaves",
         template: "tr(50929b74c1a04954b78b4b6035e97a5e078a5a0f28ec96d547bfee9ace803ac0,{and_v(v:pk(@0/48'/0'/0'/3'/<0;1>/*),older(1)),{and_v(v:pk(@1/48'/0'/1'/3'/<0;1>/*),older(2)),and_v(v:multi_a(2,@2/48'/0'/2'/3'/<0;1>/*,@3/48'/0'/3'/3'/<0;1>/*),after(2))}})",
-        keys: &[(0, XPUB_JOURNEY_0), (1, XPUB_JOURNEY_1), (2, XPUB_JOURNEY_2), (3, XPUB_JOURNEY_3)],
+        keys: &[(0, XPUB_JOURNEY_TR_0), (1, XPUB_JOURNEY_TR_1), (2, XPUB_JOURNEY_TR_2), (3, XPUB_JOURNEY_TR_3)],
         fingerprints: &[(0, [0x73, 0xc5, 0xda, 0x0a]), (1, [0x73, 0xc5, 0xda, 0x0a]), (2, [0x73, 0xc5, 0xda, 0x0a]), (3, [0x73, 0xc5, 0xda, 0x0a])],
         force_chunked: true, path: None },
     Vector { name: "keyed_compose_tr_sole_sortedmulti_a",
         template: "tr(50929b74c1a04954b78b4b6035e97a5e078a5a0f28ec96d547bfee9ace803ac0,sortedmulti_a(2,@0/48'/0'/0'/3'/<0;1>/*,@1/48'/0'/1'/3'/<0;1>/*,@2/48'/0'/2'/3'/<0;1>/*))",
-        keys: &[(0, XPUB_JOURNEY_0), (1, XPUB_JOURNEY_1), (2, XPUB_JOURNEY_2)],
+        keys: &[(0, XPUB_JOURNEY_TR_0), (1, XPUB_JOURNEY_TR_1), (2, XPUB_JOURNEY_TR_2)],
         fingerprints: &[(0, [0x73, 0xc5, 0xda, 0x0a]), (1, [0x73, 0xc5, 0xda, 0x0a]), (2, [0x73, 0xc5, 0xda, 0x0a])],
         force_chunked: true, path: None },
     Vector { name: "keyed_compose_tr_key_path_only",
         template: "tr(@0/48'/0'/0'/3'/<0;1>/*)",
-        keys: &[(0, XPUB_JOURNEY_0)],
+        keys: &[(0, XPUB_JOURNEY_TR_0)],
         fingerprints: &[(0, [0x73, 0xc5, 0xda, 0x0a])],
         force_chunked: true, path: None },
     Vector { name: "keyed_compose_tr_unsorted_sole_leaf",
         template: "tr(50929b74c1a04954b78b4b6035e97a5e078a5a0f28ec96d547bfee9ace803ac0,multi_a(2,@0/48'/0'/0'/3'/<0;1>/*,@1/48'/0'/1'/3'/<0;1>/*))",
-        keys: &[(0, XPUB_JOURNEY_0), (1, XPUB_JOURNEY_1)],
+        keys: &[(0, XPUB_JOURNEY_TR_0), (1, XPUB_JOURNEY_TR_1)],
         fingerprints: &[(0, [0x73, 0xc5, 0xda, 0x0a]), (1, [0x73, 0xc5, 0xda, 0x0a])],
         force_chunked: true, path: None },
     Vector { name: "keyed_compose_tr_hash_leaf",
         template: "tr(50929b74c1a04954b78b4b6035e97a5e078a5a0f28ec96d547bfee9ace803ac0,{multi_a(2,@0/48'/0'/0'/3'/<0;1>/*,@1/48'/0'/1'/3'/<0;1>/*),and_v(v:pk(@2/48'/0'/2'/3'/<0;1>/*),and_v(v:sha256(a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8),after(1893456000)))})",
-        keys: &[(0, XPUB_JOURNEY_0), (1, XPUB_JOURNEY_1), (2, XPUB_JOURNEY_2)],
+        keys: &[(0, XPUB_JOURNEY_TR_0), (1, XPUB_JOURNEY_TR_1), (2, XPUB_JOURNEY_TR_2)],
         fingerprints: &[(0, [0x73, 0xc5, 0xda, 0x0a]), (1, [0x73, 0xc5, 0xda, 0x0a]), (2, [0x73, 0xc5, 0xda, 0x0a])],
         force_chunked: true, path: None },
     Vector { name: "compose_wsh_eight_paths",
@@ -475,17 +486,17 @@ pub const MANIFEST: &[Vector] = &[
         force_chunked: true, path: None },
     Vector { name: "keyed_tr_liana_kofn_recovery",
         template: "tr(UNSPENDABLE(liana),{multi_a(2,@0/48'/0'/0'/3'/<0;1>/*,@1/48'/0'/1'/3'/<0;1>/*,@2/48'/0'/2'/3'/<0;1>/*),and_v(v:pk(@3/48'/0'/3'/3'/<0;1>/*),older(26280))})",
-        keys: &[(0, XPUB_JOURNEY_0), (1, XPUB_JOURNEY_1), (2, XPUB_JOURNEY_2), (3, XPUB_JOURNEY_3)],
+        keys: &[(0, XPUB_JOURNEY_TR_0), (1, XPUB_JOURNEY_TR_1), (2, XPUB_JOURNEY_TR_2), (3, XPUB_JOURNEY_TR_3)],
         fingerprints: &[(0, [0x73, 0xc5, 0xda, 0x0a]), (1, [0x73, 0xc5, 0xda, 0x0a]), (2, [0x73, 0xc5, 0xda, 0x0a]), (3, [0x73, 0xc5, 0xda, 0x0a])],
         force_chunked: true, path: None },
     Vector { name: "keyed_tr_liana_nested_two_recoveries",
         template: "tr(UNSPENDABLE(liana),{multi_a(2,@0/48'/0'/0'/3'/<0;1>/*,@1/48'/0'/1'/3'/<0;1>/*),{and_v(v:pk(@2/48'/0'/2'/3'/<0;1>/*),older(26280)),and_v(v:pk(@3/48'/0'/3'/3'/<0;1>/*),older(52560))}})",
-        keys: &[(0, XPUB_JOURNEY_0), (1, XPUB_JOURNEY_1), (2, XPUB_JOURNEY_2), (3, XPUB_JOURNEY_3)],
+        keys: &[(0, XPUB_JOURNEY_TR_0), (1, XPUB_JOURNEY_TR_1), (2, XPUB_JOURNEY_TR_2), (3, XPUB_JOURNEY_TR_3)],
         fingerprints: &[(0, [0x73, 0xc5, 0xda, 0x0a]), (1, [0x73, 0xc5, 0xda, 0x0a]), (2, [0x73, 0xc5, 0xda, 0x0a]), (3, [0x73, 0xc5, 0xda, 0x0a])],
         force_chunked: true, path: None },
     Vector { name: "keyed_compose_preset_kofn_recovery",
         template: "tr(50929b74c1a04954b78b4b6035e97a5e078a5a0f28ec96d547bfee9ace803ac0,{multi_a(2,@0/48'/0'/0'/3'/<0;1>/*,@1/48'/0'/1'/3'/<0;1>/*,@2/48'/0'/2'/3'/<0;1>/*),and_v(v:pk(@3/48'/0'/3'/3'/<0;1>/*),older(26280))})",
-        keys: &[(0, XPUB_JOURNEY_0), (1, XPUB_JOURNEY_1), (2, XPUB_JOURNEY_2), (3, XPUB_JOURNEY_3)],
+        keys: &[(0, XPUB_JOURNEY_TR_0), (1, XPUB_JOURNEY_TR_1), (2, XPUB_JOURNEY_TR_2), (3, XPUB_JOURNEY_TR_3)],
         fingerprints: &[(0, [0x73, 0xc5, 0xda, 0x0a]), (1, [0x73, 0xc5, 0xda, 0x0a]), (2, [0x73, 0xc5, 0xda, 0x0a]), (3, [0x73, 0xc5, 0xda, 0x0a])],
         force_chunked: true, path: None },
     Vector { name: "keyed_compose_preset_tiered_recovery",

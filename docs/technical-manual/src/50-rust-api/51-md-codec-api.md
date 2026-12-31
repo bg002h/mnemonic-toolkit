@@ -47,7 +47,7 @@ pub use identity::{Md1EncodingId, WalletDescriptorTemplateId, WalletPolicyId,
 pub use origin_path::{OriginPath, PathComponent, PathDecl, PathDeclPaths};
 pub use phrase::Phrase;
 pub use tag::Tag;
-pub use tlv::TlvSection;
+pub use tlv::{AccountKey, TlvSection};
 ```
 
 (`crates/md-codec/src/lib.rs`.) No foreign types are re-exported; consumers needing `bitcoin::Address` or `miniscript::Descriptor` add those crates separately.
@@ -102,7 +102,7 @@ BIP-388 placeholder-ordering canonicalisation + per-`@N` expansion (SPEC v0.13 �
 |---|---|---|---|
 | `canonicalize_placeholder_indices` | `fn canonicalize_placeholder_indices(d: &mut Descriptor) -> Result<(), Error>` | permute placeholder indices in place so first-occurrence sequence is `[0..n-1]`. Idempotent. Atomic across tree / divergent path decl / per-`@N` TLV maps | `canonicalize.rs::canonicalize_placeholder_indices` |
 | `expand_per_at_n`\index{expand\_per\_at\_n} | `fn expand_per_at_n(d: &Descriptor) -> Result<Vec<ExpandedKey>, Error>` | resolve each `@N` into a fully-populated `ExpandedKey` by overlaying per-`@N` TLV overrides on descriptor-level baselines. **Precondition:** caller has canonicalized indices (or `d` came from decoder) | `canonicalize.rs::expand_per_at_n` |
-| `ExpandedKey`\index{ExpandedKey} | `pub struct ExpandedKey { pub idx: u8, pub origin_path: OriginPath, pub use_site_path: UseSitePath, pub fingerprint: Option<[u8; 4]>, pub xpub: Option<[u8; 65]> }` | resolved per-`@N` view | `canonicalize.rs::ExpandedKey` |
+| `ExpandedKey`\index{ExpandedKey} | `pub struct ExpandedKey { pub idx: u8, pub origin_path: OriginPath, pub use_site_path: UseSitePath, pub fingerprint: Option<[u8; 4]>, pub xpub: Option<AccountKey> }` | resolved per-`@N` view | `canonicalize.rs::ExpandedKey` |
 
 ```rust
 use md_codec::{canonicalize_placeholder_indices, decode_md1_string};
@@ -297,9 +297,10 @@ TLV section (SPEC §3.7 + v0.13 §3.2; `tlv.rs`).
 |---|---|---|---|
 | `TLV_USE_SITE_PATH_OVERRIDES`\index{TLV\_USE\_SITE\_PATH\_OVERRIDES} | `pub const TLV_USE_SITE_PATH_OVERRIDES: u8 = 0x00;` | tag-code constant | `tlv.rs::TLV_USE_SITE_PATH_OVERRIDES` |
 | `TLV_FINGERPRINTS`\index{TLV\_FINGERPRINTS} | `pub const TLV_FINGERPRINTS: u8 = 0x01;` | tag-code constant | `tlv.rs::TLV_FINGERPRINTS` |
-| `TLV_PUBKEYS`\index{TLV\_PUBKEYS} | `pub const TLV_PUBKEYS: u8 = 0x02;` | tag-code constant | `tlv.rs::TLV_PUBKEYS` |
+| `TLV_PUBKEYS`\index{TLV\_PUBKEYS} | `pub const TLV_PUBKEYS: u8 = 0x06;` | tag-code constant (0x02 is retired) | `tlv.rs::TLV_PUBKEYS` |
 | `TLV_ORIGIN_PATH_OVERRIDES`\index{TLV\_ORIGIN\_PATH\_OVERRIDES} | `pub const TLV_ORIGIN_PATH_OVERRIDES: u8 = 0x03;` | tag-code constant | `tlv.rs::TLV_ORIGIN_PATH_OVERRIDES` |
-| `TlvSection`\index{TlvSection} | `pub struct TlvSection { pub use_site_path_overrides: Option<Vec<(u8, UseSitePath)>>, pub fingerprints: Option<Vec<(u8, [u8; 4])>>, pub pubkeys: Option<Vec<(u8, [u8; 65])>>, pub origin_path_overrides: Option<Vec<(u8, OriginPath)>>, pub unknown: Vec<(u8, Vec<u8>, usize)> }` | decoded TLV section. `unknown` preserves unknown TLVs verbatim (D6 forward-compat: a v0.32 decoder round-trips an unknown v0.40 tag without loss) | `tlv.rs::TlvSection` |
+| `AccountKey`\index{AccountKey} | `pub struct AccountKey { pub parent_fingerprint: [u8; 4], pub key: [u8; 65] }` | one entry of the `Pubkeys` TLV. `key` is chain code, then public key; a parent fingerprint `00000000` says that it is not known. Compare keys by `.key`. Made with `AccountKey::from_xpub(&Xpub)` or `AccountKey::with_unknown_parent([u8; 65])` | `tlv.rs::AccountKey` |
+| `TlvSection`\index{TlvSection} | `pub struct TlvSection { pub use_site_path_overrides: Option<Vec<(u8, UseSitePath)>>, pub fingerprints: Option<Vec<(u8, [u8; 4])>>, pub pubkeys: Option<Vec<(u8, AccountKey)>>, pub origin_path_overrides: Option<Vec<(u8, OriginPath)>>, pub unknown: Vec<(u8, Vec<u8>, usize)> }` | decoded TLV section. `unknown` preserves unknown TLVs verbatim (D6 forward-compat: a v0.32 decoder round-trips an unknown v0.40 tag without loss) | `tlv.rs::TlvSection` |
 | `TlvSection::new_empty` | `fn new_empty() -> Self` | empty section (all `None`; `unknown = []`) | `tlv.rs::TlvSection::new_empty` |
 | `TlvSection::is_empty` | `fn is_empty(&self) -> bool` | true iff every field is `None`/empty | `tlv.rs::TlvSection::is_empty` |
 | `TlvSection::write` | `fn write(&self, w: &mut BitWriter, key_index_width: u8) -> Result<(), Error>` | ascending-tag emission | `tlv.rs::TlvSection::write` |
@@ -400,7 +401,7 @@ Checked writers for **new** backups (`authoring.rs`), new in md-codec 0.50.0 (no
 | `encode_payload`\index{authoring::encode\_payload} | `fn encode_payload(d: &Descriptor) -> Result<(Vec<u8>, usize), AuthoringError>` | checked canonical payload (bytes, bit count) | `src/authoring.rs::encode_payload` |
 | `encode_md1_string`\index{authoring::encode\_md1\_string} | `fn encode_md1_string(d: &Descriptor) -> Result<String, AuthoringError>` | checked single-string card | `src/authoring.rs::encode_md1_string` |
 | `split`\index{authoring::split} | `fn split(d: &Descriptor) -> Result<Vec<String>, AuthoringError>` | checked chunk set | `src/authoring.rs::split` |
-| `pack_account_key`\index{pack\_account\_key} | `fn pack_account_key(d: &Descriptor, idx: u8, xpub: &Xpub, network: Network) -> Result<[u8; 65], AuthoringError>` | the 65 bytes (chain code, public key) for the `Pubkeys` TLV, after checking the xpub's network class, depth and last child against the recorded origin of slot `idx` (test networks share one xpub version, so only the class is checked) | `src/authoring.rs::pack_account_key` |
+| `pack_account_key`\index{pack\_account\_key} | `fn pack_account_key(d: &Descriptor, idx: u8, xpub: &Xpub, network: Network) -> Result<AccountKey, AuthoringError>` | the entry (parent fingerprint, chain code, public key) for the `Pubkeys` TLV, after checking the xpub's network class, depth and last child against the recorded origin of slot `idx` (test networks share one xpub version, so only the class is checked) | `src/authoring.rs::pack_account_key` |
 
 ## V.1.4 Error taxonomy
 

@@ -23,11 +23,11 @@ const VALID_MK1_CHUNK0: &str = "mk1pppv6epqpcqjfn5hrpeutks2qvzg3vs70mejhk622ws2k
 const VALID_MK1_CHUNK1: &str =
     "mk1pppv6epp0f30mtxzd65mvwcur9usdatwuqvq6z70r9nwrgk6xn6l8gy6nv9ntxxnk03cwradr3dwn";
 const VALID_MD1_CHUNK0: &str =
-    "md1pean9ssqyq802gggqpsq95peutks2z4qsjjn5z4jrwwujkrfcn5x7u88nrnyrygv";
+    "md1plmxzssqyq802gggqpsq95peutks2x4zsqqqqqqy55aq4vsmnhy4s6j40htjz6gcz6k";
 const VALID_MD1_CHUNK1: &str =
-    "md1pean9ss99gtpr98q8s808l6szjkxjt6r83rk2jg0cqns0f30mtxq4agmphnztunt";
+    "md1plmxzss9cn5j59s3jnsrcrhnlagpftrf9apnc3m9fy8uqfc85cha4nc5ht24nzp7mkm";
 const VALID_MD1_CHUNK2: &str =
-    "md1pean9ssgym4fkca3cxteqm6kacqcp59u7xtxux3d5d847wsf4xclsk42kngjkxqx";
+    "md1plmxzssgym4fkca3cxteqm6kacqcp59u7xtxux3d5d847wsf4xc94ng595puywp4";
 
 // `flip_at` lived here while cell 18a (Phase 4 placeholder) was active.
 // Phase 5 moved the corrupted-input cell to `cli_auto_repair.rs`, so this
@@ -535,7 +535,7 @@ fn inspect_positional_mk1_md1_only_does_not_fire_argv_advisory() {
 /// symbol. U+0161 truncates to 0x61 ('a'), so 0.47.0 read this card as valid.
 #[test]
 fn inspect_refuses_non_ascii_char_that_aliased_a_codex32_symbol() {
-    let aliased = VALID_MD1_CHUNK0.replacen("ean9", "e\u{0161}n9", 1);
+    let aliased = VALID_MD1_CHUNK0.replacen("55aq", "55\u{0161}q", 1);
     Command::cargo_bin("mnemonic")
         .unwrap()
         .args([

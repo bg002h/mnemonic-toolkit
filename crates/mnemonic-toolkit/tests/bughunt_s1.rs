@@ -716,7 +716,7 @@ fn build_tr_leaf_descriptor(
     };
     let fingerprints: Vec<(u8, [u8; 4])> = (0..n).map(|i| (i, [i, 0xBB, 0xCC, 0xDD])).collect();
     let secp = bitcoin::secp256k1::Secp256k1::new();
-    let pubkeys: Vec<(u8, [u8; 65])> = (0..n)
+    let pubkeys: Vec<(u8, md_codec::AccountKey)> = (0..n)
         .map(|i| {
             let mut sk_bytes = [0u8; 32];
             sk_bytes[31] = i + 1;
@@ -725,7 +725,7 @@ fn build_tr_leaf_descriptor(
             let mut b = [0u8; 65];
             b[0..32].copy_from_slice(&[0x42; 32]);
             b[32..].copy_from_slice(&pk.serialize());
-            (i, b)
+            (i, md_codec::AccountKey::with_unknown_parent(b))
         })
         .collect();
     MdDescriptor {

@@ -145,10 +145,11 @@ A bit-aligned sequence of optional metadata blocks. Each TLV is identified by a 
 |---|---|---|
 | `0x00` | `UseSitePathOverrides` | a use-site path (as above) for this `@N`, in place of the shared one |
 | `0x01` | `Fingerprints` | 32 bits: the master fingerprint of this `@N` |
-| `0x02` | `Pubkeys` | 520 bits: chain code (32 bytes), then the compressed public key (33 bytes) |
+| `0x02` | retired | the earlier form of `0x06`, without the parent fingerprint |
 | `0x03` | `OriginPathOverrides` | an origin path (`4:depth`, then the components) for this `@N` |
+| `0x06` | `Pubkeys` | 552 bits: the parent fingerprint (4 bytes, `00000000` when it is not known), the chain code (32 bytes), the compressed public key (33 bytes) |
 
-Tags stand in ascending order, each at most once, and the records of a block in ascending index order. **A decoder MUST refuse a card with any other tag** (`Error::UnknownTlv`), and must not skip block `0x00`: without it the addresses are those of another wallet. The TLV section terminates by end-of-bytecode rather than a length prefix — see BIP draft §"End-of-section detection (rollback-as-padding)" for the trailing-padding tolerance at the section boundary.
+Tags stand in ascending order, each at most once, and the records of a block in ascending index order. **A decoder MUST refuse a card with any tag but `0x00`, `0x01`, `0x03` and `0x06`** (`Error::UnknownTlv`), and must not skip block `0x00`: without it the addresses are those of another wallet. The TLV section terminates by end-of-bytecode rather than a length prefix — see BIP draft §"End-of-section detection (rollback-as-padding)" for the trailing-padding tolerance at the section boundary.
 
 The reference implementation pins TLV handling in `crates/md-codec/src/tlv.rs`.
 

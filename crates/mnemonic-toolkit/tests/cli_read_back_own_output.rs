@@ -264,7 +264,7 @@ fn another_xpub_is_still_a_mismatch() {
     let from = restored.find("tpub").unwrap();
     let to = from + restored[from..].find('/').unwrap();
     let right = Xpub::from_str(&restored[from..to]).unwrap();
-    assert_eq!(right.parent_fingerprint, Default::default());
+    assert_eq!(right.parent_fingerprint, [0x99, 0xfd, 0xe4, 0x13].into());
     let mut parent = right;
     parent.parent_fingerprint = [1, 2, 3, 4].into();
     let mut chain = right;

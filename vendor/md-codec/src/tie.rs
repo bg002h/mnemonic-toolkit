@@ -122,7 +122,7 @@ fn account_keys(d: &Descriptor) -> Result<Vec<[u8; 65]>, Error> {
                 .iter()
                 .flatten()
                 .find(|(i, _)| *i == idx)
-                .map(|(_, k)| *k)
+                .map(|(_, k)| k.key)
                 .ok_or(Error::WalletTieKeysMissing { idx })
         })
         .collect()

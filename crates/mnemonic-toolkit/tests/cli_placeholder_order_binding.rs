@@ -21,8 +21,9 @@ const WSH_AT1: &str = "wsh(sortedmulti(2,@1/<0;1>/*,@0/<0;1>/*,@2/<0;1>/*))";
 const LEAF: &str = "tr(@4/*,{multi_a(2,@0/*,@1/*,@2/*),and_v(v:older(52596),pk(@3/*))})";
 const TR_AT3: &str = "tr(@3/<0;1>/*,sortedmulti_a(2,@0/<0;1>/*,@1/<0;1>/*,@2/<0;1>/*))";
 
-/// `jq -c '{md1,mk1,ms1}'` of TR_AT2's `--json` cards, captured at 3deff36b.
-const C2_PIN: &str = r#"{"md1":["md1p7krjpgqyz80tcuyqqczyjzzc97vzsezsqew0za5z4wrg3hc3tc0rc2el7d3am33nk3rcqjpc5m2t55sc9","md1p7krjpg8h0kwalp0n9t0n5470e35ardcr5h8kamqn9mqv075das5gsgv32mcgywmupfdqaegpjlvpqhhvg","md1p7krjpg2m9geklwngfyxzzl2v3ek5ha9sm4w35ce3kj0nl3am0szpcpy6u8farncagwqgxmkzuysjmqsfy","md1p7krjpgvpndyp6acqwut3hmshkqj05cyy9ljrl4rk9yts82nfja9zxghgxhehc6kdfu3grwyqr3j997pgl","md1p7krjpgj5k9f0z5pehqlrzdznwgarg8wy7kq7s84yhkexyvt80qyaf2jh5v6l98s0p4vcd58g8hs4tvqxh","md1p7krjpg4spq33pxk4krv4qqycn87dlregq3y6kfdks793cysd48dfah3hyntyqhl88yswhuehwn"],"mk1":[["mk1ppxtlgpqpcqkjzyqrpeutks2zuzrtp70rq4en4x35ce3kj0nl3am0szpcpy6u8farncagwqgrx6gr4msqachr0hp0vpy7e77pzrdehpadade","mk1ppxtlgpp5cyy9ljrl4rk9yts82nfja9zxghgxhehc6kdfu3dfv2j79grnve0aqln5ywvlulkp7uce"],["mk1ppxh36pqpcqkjzyqrzux3r03zuzrtp70q0n0c9c033x3fhyw35rhz0tq0gr6jtmvnzx9nhszw54ft6xd0jnc8s6kdspqsz0g7uwdzxt4ttxk","mk1ppxh36ppcsnt2mpk2sqzvfnlxl3u5qgjdtykmg0zcuzgx6nk57mcmjf4jq678gqd4txl95dt9tvwx"],["mk1ppsvqypqpcqkjzyqrq5xg5qxzuzrtp70wg75xg0s4nlumrmhrr8dz87a7emhu97v4d7wjhelxxn5dhqwju7mhvzvhvp370sau0lqhkegv82c","mk1ppsvqyppagmmpg3qsez4hssgahczj6tv4rxma6dpyscgtafj8x6jl5krwkpsqj2j02yekex05j942"]],"ms1":["ms10entrsqqqqqqqqqqqqqqqqqqqqqqqqqqqqcj9sxraq34v7f","ms10entrsqplh7lml0alh7lml0alh7lml0als5cclar2zmksh6","ms10entrsqzqgpqyqszqgpqyqszqgpqyqszqqlfm7mep84hunu"]}"#;
+/// `jq -c '{md1,mk1,ms1}'` of TR_AT2's `--json` cards, captured at 3deff36b;
+/// the md1 strings again when the card took field 0x06 (mk1 and ms1 as before).
+const C2_PIN: &str = r#"{"md1":["md1pszvp3gqyz80tcuyqqczyjzzc97vzsezsqew0za5z4wrg3hcntelper6sep7zk0lnv0wuvvu59enkcdwfmg2a","md1pszvp3g95glmhm8wlshej4he62l8uc6w3kup6tnmwasfjasx8l2x7c2ygyxg4duyz8d7q5ksmgcm3jadcgkjv","md1pszvp3g2m9geklwngfyxzzl2v3ek5ha9sm4gc9wvaf5dxxvd5nulu0wmuqswqfxhp60gu78gu4cx6rz4u9gj2","md1pszvp3gwrszqekjqawuq8w9cmactmqf86vzzzlepl63mzj9cr4f5ewj3ryt5rtumudtx57g5nn8cwphlpk82m","md1pszvp3gj5k9f0z5pehq8ehuzu8ccng5mj8g6pm384s85paf9akf3rzemcp82254arxhefurcew4rnqxun57kr","md1pszvp3g5dtxcqsgcsnt2mpk2sqzvfnlxl3u5qgjdtykmg0zcuzgx6nk57mcmjf4jqq6xa43e0xa30vr"],"mk1":[["mk1ppxtlgpqpcqkjzyqrpeutks2zuzrtp70rq4en4x35ce3kj0nl3am0szpcpy6u8farncagwqgrx6gr4msqachr0hp0vpy7e77pzrdehpadade","mk1ppxtlgpp5cyy9ljrl4rk9yts82nfja9zxghgxhehc6kdfu3dfv2j79grnve0aqln5ywvlulkp7uce"],["mk1ppxh36pqpcqkjzyqrzux3r03zuzrtp70q0n0c9c033x3fhyw35rhz0tq0gr6jtmvnzx9nhszw54ft6xd0jnc8s6kdspqsz0g7uwdzxt4ttxk","mk1ppxh36ppcsnt2mpk2sqzvfnlxl3u5qgjdtykmg0zcuzgx6nk57mcmjf4jq678gqd4txl95dt9tvwx"],["mk1ppsvqypqpcqkjzyqrq5xg5qxzuzrtp70wg75xg0s4nlumrmhrr8dz87a7emhu97v4d7wjhelxxn5dhqwju7mhvzvhvp370sau0lqhkegv82c","mk1ppsvqyppagmmpg3qsez4hssgahczj6tv4rxma6dpyscgtafj8x6jl5krwkpsqj2j02yekex05j942"]],"ms1":["ms10entrsqqqqqqqqqqqqqqqqqqqqqqqqqqqqcj9sxraq34v7f","ms10entrsqplh7lml0alh7lml0alh7lml0als5cclar2zmksh6","ms10entrsqzqgpqyqszqgpqyqszqgpqyqszqqlfm7mep84hunu"]}"#;
 
 const XPUBS: [(&str, &str); 3] = [
     ("tpubDCChhoz5Qdrkn7Z7KXawq6Ad6r3A4MUkCoVTqeWxfTkA6bHNJ3CHUEtALQdkNeixNz4446PcAmw4WKcj3mV2vb29H7sg9EPzbyCU1y2merw", "73c5da0a"),
@@ -125,7 +126,7 @@ fn cards_keep_the_typed_order_and_their_bytes() {
     );
     assert_eq!(
         v["md1"][0],
-        "md1p7krjpgqyz80tcuyqqczyjzzc97vzsezsqew0za5z4wrg3hc3tc0rc2el7d3am33nk3rcqjpc5m2t55sc9"
+        "md1pszvp3gqyz80tcuyqqczyjzzc97vzsezsqew0za5z4wrg3hcntelper6sep7zk0lnv0wuvvu59enkcdwfmg2a"
     );
     assert_eq!(
         v["multisig"]["cosigners"][0]["master_fingerprint"],

@@ -77,8 +77,8 @@ pub fn to_miniscript_descriptor(
 /// `network`'s BIP-32 version bytes (mainnet → `xpub`, anything else →
 /// `tpub`): each `@N` key, and a wire-kind-1 (Liana unspendable) internal
 /// key's derived xpub (SPEC §2 step 5). md1 carries no version bytes (a key
-/// is 65 bytes, `chain_code‖pubkey`), so the network is the caller's to
-/// supply. Before F-672 only the Liana internal key followed it, and a
+/// is `parent_fingerprint‖chain_code‖pubkey`), so the network is the caller's
+/// to supply. Before F-672 only the Liana internal key followed it, and a
 /// `--network regtest` descriptor mixed `tpub` and `xpub`, which Bitcoin Core
 /// refuses. Addresses never depended on it (CKDpub reads only the chain code
 /// and the public key).
@@ -281,7 +281,7 @@ fn assemble_origin_and_xkey(
     e: &ExpandedKey,
     network: Network,
 ) -> Result<(DescriptorOrigin, bitcoin::bip32::Xpub), Error> {
-    let xpub_bytes = e.xpub.ok_or(Error::MissingPubkey { idx: e.idx })?;
+    let entry = e.xpub.ok_or(Error::MissingPubkey { idx: e.idx })?;
     // ONE derivation path feeds BOTH halves. They used to be computed
     // independently -- the origin from `origin_path`, the header from nothing
     // at all -- and that independence is precisely how a depth-0 xpub came to
@@ -303,7 +303,7 @@ fn assemble_origin_and_xkey(
         return Err(Error::VarintOverflow { value });
     }
     let path = origin_path_to_derivation(&e.origin_path);
-    let mut xkey = xpub_from_tlv_bytes(e.idx, &xpub_bytes)?;
+    let mut xkey = xpub_from_tlv_bytes(e.idx, &entry.key)?;
     // The version bytes are the caller's network (F-672): md1 does not carry
     // them, and a descriptor must not mix `xpub` and `tpub`.
     xkey.network = bitcoin::NetworkKind::from(network);
@@ -321,9 +321,11 @@ fn assemble_origin_and_xkey(
         .last()
         .copied()
         .unwrap_or(ChildNumber::Normal { index: 0 });
-    // `parent_fingerprint` is the one field md1 genuinely cannot carry: it is
-    // `hash160(parent_pubkey)[..4]` and the PARENT pubkey is not on the wire.
-    // It stays zero -- a truthful "unknown", never invented.
+    // As the card has it; zero says that it is not known. At depth 0 (an origin
+    // the card leaves out) BIP 32 allows no other value.
+    if xkey.depth != 0 {
+        xkey.parent_fingerprint = Fingerprint::from(entry.parent_fingerprint);
+    }
     let origin = e.fingerprint.map(|fp| (Fingerprint::from(fp), path));
     Ok((origin, xkey))
 }

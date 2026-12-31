@@ -15,6 +15,12 @@ use crate::synthesize::ResolvedSlot;
 use crate::template::CliTemplate;
 use bitcoin::bip32::{ChildNumber, DerivationPath, Fingerprint, Xpub};
 
+/// One key is one key, whether or not an xpub knows its parent fingerprint: the
+/// chain code and the public key are compared, the header is not.
+pub(crate) fn same_key(a: &Xpub, b: &Xpub) -> bool {
+    (a.chain_code, a.public_key) == (b.chain_code, b.public_key)
+}
+
 /// Whether an xpub's header (depth, child number) agrees with `path`.
 pub(crate) fn header_fits_path(xpub: &Xpub, path: &DerivationPath) -> bool {
     let steps = path.as_ref();

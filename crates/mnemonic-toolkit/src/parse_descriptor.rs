@@ -973,6 +973,8 @@ fn walk_two_children<C: miniscript::ScriptContext>(
 pub struct ParsedKey {
     pub i: u8,
     pub payload: [u8; 65],
+    /// `00000000`: not known.
+    pub parent_fingerprint: [u8; 4],
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -1037,7 +1039,16 @@ pub fn parse_descriptor(
     let pubkeys = if keys.is_empty() {
         None
     } else {
-        let mut v: Vec<_> = keys.iter().map(|k| (k.i, k.payload)).collect();
+        let mut v: Vec<_> = keys
+            .iter()
+            .map(|k| {
+                let key = md_codec::AccountKey {
+                    parent_fingerprint: k.parent_fingerprint,
+                    key: k.payload,
+                };
+                (k.i, key)
+            })
+            .collect();
         v.sort_by_key(|(i, _)| *i);
         Some(v)
     };
@@ -1132,7 +1143,7 @@ pub fn check_key_vector_distinctness(binding: &DescriptorBinding) -> Result<(), 
     let cs = &binding.cosigners;
     for i in 0..cs.len() {
         for j in (i + 1)..cs.len() {
-            if cs[i].xpub.to_string() == cs[j].xpub.to_string() && cs[i].path == cs[j].path {
+            if crate::key_claims::same_key(&cs[i].xpub, &cs[j].xpub) && cs[i].path == cs[j].path {
                 return Err(ToolkitError::Bip388Distinctness {
                     i: i as u8,
                     j: j as u8,
@@ -1991,6 +2002,21 @@ mod tests {
         check_key_vector_distinctness(&binding)
     }
 
+    /// One key is one key, whether or not its xpub states the parent.
+    #[test]
+    fn ckd_one_key_with_two_parents_collides() {
+        let mut other = xpub_a();
+        other.parent_fingerprint = Default::default();
+        assert_ne!(other, xpub_a());
+        assert!(matches!(
+            ckd(vec![
+                cinfo(xpub_a(), "48'/0'/0'/2'"),
+                cinfo(other, "48'/0'/0'/2'")
+            ]),
+            Err(ToolkitError::Bip388Distinctness { i: 0, j: 1 })
+        ));
+    }
+
     fn xpub_a() -> Xpub {
         Xpub::from_str("xpub6CUGRUonZSQ4TWtTMmzXdrXDtypWKiKrhko4egpiMZbpiaQL2jkwSB1icqYh2cfDfVxdx4df189oLKnC5fSwqPfgyP3hooxujYzAu3fDVmz").unwrap()
     }
@@ -2174,7 +2200,11 @@ mod tests {
         // 78-byte BIP-32 xpub → 65-byte md-codec form (drop 4-byte version + 9 unused = 13 prefix bytes).
         let mut payload = [0u8; 65];
         payload.copy_from_slice(&bytes[13..78]);
-        ParsedKey { i, payload }
+        ParsedKey {
+            i,
+            payload,
+            parent_fingerprint: bytes[5..9].try_into().unwrap(),
+        }
     }
 
     fn synthetic_parsed_fp(i: u8) -> ParsedFingerprint {

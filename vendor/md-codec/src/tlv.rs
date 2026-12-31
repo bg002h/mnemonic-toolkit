@@ -11,12 +11,51 @@ use crate::varint::{read_varint, write_varint};
 pub const TLV_USE_SITE_PATH_OVERRIDES: u8 = 0x00;
 /// TLV tag for per-`@N` xpub fingerprints (4 bytes each).
 pub const TLV_FINGERPRINTS: u8 = 0x01;
-/// TLV tag for per-`@N` xpub bytes (chain-code || compressed pubkey, 65 bytes
-/// each). Per v0.13 §3.2; supersedes the v0.12 reservation `TLV_XPUBS_RESERVED_V0_12`.
-pub const TLV_PUBKEYS: u8 = 0x02;
+/// TLV tag for the per-`@N` account keys (69 bytes each, [`AccountKey`]).
+pub const TLV_PUBKEYS: u8 = 0x06;
 /// TLV tag for per-`@N` origin-path overrides (BIP-32 path differing from the
 /// canonical default for the wrapper). Per v0.13 §3.2.
 pub const TLV_ORIGIN_PATH_OVERRIDES: u8 = 0x03;
+
+/// One entry of the `Pubkeys` field: all that a key card holds of an extended
+/// public key, but for its network. Depth and child number follow from the path.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct AccountKey {
+    /// The first 4 bytes of the HASH160 of the parent public key. `00000000`
+    /// means: not known.
+    pub parent_fingerprint: [u8; 4],
+    /// Chain code (32 bytes), then compressed public key (33 bytes).
+    pub key: [u8; 65],
+}
+
+impl AccountKey {
+    /// The entry for a key whose parent fingerprint is not known.
+    pub const fn with_unknown_parent(key: [u8; 65]) -> Self {
+        Self {
+            parent_fingerprint: [0; 4],
+            key,
+        }
+    }
+
+    /// The entry for `xpub`.
+    pub fn from_xpub(xpub: &bitcoin::bip32::Xpub) -> Self {
+        let mut key = [0u8; 65];
+        key[..32].copy_from_slice(xpub.chain_code.as_ref());
+        key[32..].copy_from_slice(&xpub.public_key.serialize());
+        Self {
+            parent_fingerprint: xpub.parent_fingerprint.to_bytes(),
+            key,
+        }
+    }
+}
+
+/// Whether this release reads the field `tag`.
+fn is_known_tag(tag: u8) -> bool {
+    matches!(
+        tag,
+        TLV_USE_SITE_PATH_OVERRIDES | TLV_FINGERPRINTS | TLV_ORIGIN_PATH_OVERRIDES | TLV_PUBKEYS
+    )
+}
 
 /// Decoded TLV section. Fields are populated from per-tag readers; unknown
 /// tags are kept verbatim, so a showing command can print them; decoding
@@ -27,10 +66,9 @@ pub struct TlvSection {
     pub use_site_path_overrides: Option<Vec<(u8, UseSitePath)>>,
     /// Per-`@N` xpub fingerprints (4 bytes each), if present.
     pub fingerprints: Option<Vec<(u8, [u8; 4])>>,
-    /// Per-`@N` xpub bytes (32-byte chain code || 33-byte compressed pubkey),
-    /// if present. Wallet-policy mode predicate is `pubkeys.is_some() &&
+    /// Per-`@N` account keys, if present. Wallet-policy mode predicate is `pubkeys.is_some() &&
     /// !pubkeys.unwrap().is_empty()`.
-    pub pubkeys: Option<Vec<(u8, [u8; 65])>>,
+    pub pubkeys: Option<Vec<(u8, AccountKey)>>,
     /// Per-`@N` origin-path overrides for wrappers whose canonical path is
     /// either undefined or has been overridden, if present.
     pub origin_path_overrides: Option<Vec<(u8, OriginPath)>>,
@@ -83,7 +121,7 @@ impl TlvSection {
     ///   encoder boundary.
     /// - [`Error::OverrideOrderViolation`] if any entry vector is not strictly
     ///   ascending in `idx`.
-    /// - [`Error::TlvUnknownTagOutOfRange`] if an unknown entry's tag is outside 0x04..=0x1f; [`Error::TlvOrderingViolation`] if two unknown entries share a tag.
+    /// - [`Error::TlvUnknownTagOutOfRange`] if an unknown entry's tag is one this release reads or is above 0x1f; [`Error::TlvOrderingViolation`] if two unknown entries share a tag.
     /// - Encoding errors from contained values (`OriginPath::write`, etc.).
     pub fn write(&self, w: &mut BitWriter, key_index_width: u8) -> Result<(), Error> {
         // Exhaustive destructure — same drift-protection guarantee as is_empty.
@@ -96,7 +134,7 @@ impl TlvSection {
         } = self;
 
         for (i, (tag, _, _)) in unknown.iter().enumerate() {
-            if !(0x04..=0x1f).contains(tag) {
+            if *tag > 0x1f || is_known_tag(*tag) {
                 return Err(Error::TlvUnknownTagOutOfRange { tag: *tag });
             }
             if unknown[..i].iter().any(|(t, _, _)| t == tag) {
@@ -177,7 +215,7 @@ impl TlvSection {
                 }
                 last_idx = Some(*idx);
                 sub.write_bits(u64::from(*idx), key_index_width as usize);
-                for b in xpub {
+                for b in xpub.parent_fingerprint.iter().chain(&xpub.key) {
                     sub.write_bits(u64::from(*b), 8);
                 }
             }
@@ -279,7 +317,7 @@ impl TlvSection {
                 // TLVs per spec §7.5; a zero-length entry at the end of stream
                 // is treated as padding via the rollback path. An unknown tag
                 // of 0 bits is an unknown field like any other.
-                if bit_len == 0 && tag <= TLV_ORIGIN_PATH_OVERRIDES {
+                if bit_len == 0 && is_known_tag(tag) {
                     return Err(Error::EmptyTlvEntry { tag });
                 }
                 match tag {
@@ -477,13 +515,16 @@ fn read_pubkeys(
     bit_len: usize,
     key_index_width: u8,
     n: u8,
-) -> Result<Vec<(u8, [u8; 65])>, Error> {
+) -> Result<Vec<(u8, AccountKey)>, Error> {
     read_sparse_tlv_body(r, bit_len, TLV_PUBKEYS, key_index_width, n, |r| {
-        let mut xpub = [0u8; 65];
-        for byte in &mut xpub {
+        let mut entry = AccountKey {
+            parent_fingerprint: [0; 4],
+            key: [0; 65],
+        };
+        for byte in entry.parent_fingerprint.iter_mut().chain(&mut entry.key) {
             *byte = r.read_bits(8)? as u8;
         }
-        Ok(xpub)
+        Ok(entry)
     })
 }
 
@@ -566,7 +607,10 @@ mod tests {
             *b = (0xff - i as u8) ^ 0x5a;
         }
         let mut s = TlvSection::new_empty();
-        s.pubkeys = Some(vec![(0u8, xpub_a), (2u8, xpub_b)]);
+        s.pubkeys = Some(vec![
+            (0u8, crate::AccountKey::with_unknown_parent(xpub_a)),
+            (2u8, crate::AccountKey::with_unknown_parent(xpub_b)),
+        ]);
 
         let mut w = BitWriter::new();
         s.write(&mut w, 2).unwrap();
@@ -642,7 +686,7 @@ mod tests {
             },
         )]);
         s.fingerprints = Some(vec![(0, [0u8; 4])]);
-        s.pubkeys = Some(vec![(0, [0u8; 65])]);
+        s.pubkeys = Some(vec![(0, crate::AccountKey::with_unknown_parent([0u8; 65]))]);
         s.origin_path_overrides = Some(vec![(
             0,
             OriginPath {
@@ -663,7 +707,10 @@ mod tests {
     fn pubkeys_ordering_violation_rejected_at_encoder() {
         // Non-ascending idx pair (1, 0) → encoder must reject.
         let mut s = TlvSection::new_empty();
-        s.pubkeys = Some(vec![(1u8, [0u8; 65]), (0u8, [0u8; 65])]);
+        s.pubkeys = Some(vec![
+            (1u8, crate::AccountKey::with_unknown_parent([0u8; 65])),
+            (0u8, crate::AccountKey::with_unknown_parent([0u8; 65])),
+        ]);
         let mut w = BitWriter::new();
         let result = s.write(&mut w, 2);
         assert!(matches!(
@@ -677,18 +724,18 @@ mod tests {
 
     #[test]
     fn pubkeys_ordering_violation_rejected_at_decoder() {
-        // Encode (0, [0;65]) then a deliberately mis-ordered (0, [0;65]) by
+        // Encode (0, [0;69]) then a deliberately mis-ordered (0, [0;69]) by
         // hand-building the bytes — exercises the read_sparse_tlv_idx
         // helper's ascending check on the read side.
         let mut sub = BitWriter::new();
-        // idx=1 (2-bit width) then 65 zero bytes.
+        // idx=1 (2-bit width) then 69 zero bytes.
         sub.write_bits(1, 2);
-        for _ in 0..65 {
+        for _ in 0..69 {
             sub.write_bits(0, 8);
         }
         // idx=1 again → ordering violation (1 not > 1).
         sub.write_bits(1, 2);
-        for _ in 0..65 {
+        for _ in 0..69 {
             sub.write_bits(0, 8);
         }
         let bit_len = sub.bit_len();

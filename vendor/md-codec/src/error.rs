@@ -133,8 +133,11 @@ pub enum Error {
         n: usize,
     },
 
-    /// An unknown TLV entry whose tag is outside the reserved range 0x04..=0x1f.
-    #[error("unknown TLV tag 0x{tag:02x} is outside the reserved range 0x04..=0x1f")]
+    /// An entry of [`crate::tlv::TlvSection::unknown`] whose tag is that of a field
+    /// this release reads, or above 0x1f.
+    #[error(
+        "TLV tag 0x{tag:02x} can not stand for an unknown field: this release reads it, or it is above 0x1f"
+    )]
     TlvUnknownTagOutOfRange {
         /// The offending tag.
         tag: u8,
@@ -396,23 +399,18 @@ pub enum Error {
         reserved_bits: u8,
     },
 
-    /// Two `@N` slots carry the SAME key AND the same use-site, so they
-    /// derive an identical child at every address index.
+    /// Two `@N` slots give one public key at the same chain and address index
+    /// ([`crate::same_key`]).
     ///
     /// The policy reads as k-of-n and is satisfiable by fewer parties than it
     /// names: with one key seated twice, its holder can produce two of the
     /// required signatures alone. Legal script, misleading wallet.
     ///
-    /// The comparison is the 65-byte `chain code ‖ compressed pubkey` PLUS the
-    /// use-site. Not the fingerprint, which identifies a MASTER rather than a
-    /// key and would refuse the legitimate multi-account cosigner; not the
-    /// base58 xpub, which carries depth/parent metadata that differs between
-    /// two sources of the same key. And not the key alone: the same xpub at
-    /// two different multipath branches derives DIFFERENT children at every
-    /// index, which is a different wallet, not a duplicate. Measured —
-    /// `<0;1>` and `<2;3>` over one xpub give different addresses.
+    /// The two slots may hold one extended key, or one that was made from the
+    /// other. Two accounts of one seed are two keys, and so is one extended
+    /// key at `<0;1>` and at `<2;3>`.
     #[error(
-        "@{a} and @{b} carry the same key at the same use-site: this policy names \
+        "@{a} and @{b} give the same key at the same address: this policy names \
          {n} cosigners but one of them holds two of the seats"
     )]
     DuplicateKeySlots {
@@ -451,8 +449,8 @@ pub enum Error {
     },
 
     /// A `Pubkeys` TLV entry's 33-byte compressed-pubkey field (bytes
-    /// 32..65 of the 65-byte xpub payload) failed to parse as a valid
-    /// secp256k1 point. The 32-byte chain code prefix is unvalidated.
+    /// 36..69 of the entry) failed to parse as a valid secp256k1 point. The
+    /// parent fingerprint and the chain code before it are unvalidated.
     /// Per spec v0.13 §6.4.
     #[error("invalid xpub bytes for @{idx}: pubkey field is not a valid secp256k1 point")]
     InvalidXpubBytes {
@@ -591,10 +589,12 @@ pub enum Error {
     /// Refused at encode because the artifact is engraved in metal: a plate
     /// asserting a four-year lock the chain will release in three months is
     /// a funds-safety defect, not a rendering one. A relative lock simply
-    /// cannot express a delay above 65535 blocks (or 65535 x 512s ~ 388 days);
-    /// use an absolute `after()` height instead.
+    /// cannot express a delay above 65535 blocks (or 65535 x 512s ~ 388 days).
+    /// For a longer wait use `after()`, which takes the block height or the
+    /// Unix time at which the lock opens, not a number of blocks to wait. It
+    /// then opens for every coin at once, however new.
     #[error(
-        "older({written}) is not what consensus enforces: BIP-68 reads only the low 16 bits (and bit 22 for units), so this locks for {enforced} {units}, not {written}. A relative timelock cannot exceed 65535 {units} -- use an absolute after() height for longer delays"
+        "older({written}) is not what consensus enforces: BIP-68 reads only the low 16 bits (and bit 22 for units), so this locks for {enforced} {units}, not {written}. A relative timelock cannot exceed 65535 {units}. For a longer wait use after(), which takes the block height or the Unix time at which the lock opens, not a number of blocks to wait. It then opens for every coin at once, however new"
     )]
     RelativeTimelockTruncated {
         /// The value written in the descriptor.

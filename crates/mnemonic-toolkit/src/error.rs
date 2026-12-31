@@ -13,7 +13,7 @@ pub enum ToolkitError {
     Bip39(bip39::Error),
     /// SPEC §4.11.b BIP-388 distinct-key violation at bundle creation. Exit 2.
     /// `i` and `j` are the colliding slot indices (i < j) under
-    /// `(xpub.to_string(), path)` typed-`DerivationPath` equality per §4.11.b
+    /// `(chain code and public key, path)` typed-`DerivationPath` equality per §4.11.b
     /// (`h`/`'`-notation folds; mirrors the `cmd::bundle` twin comment).
     Bip388Distinctness {
         i: u8,

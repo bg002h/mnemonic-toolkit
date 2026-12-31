@@ -216,7 +216,10 @@ fn cell_7_wpkh_full() -> Descriptor {
         tlv: TlvSection::new_empty(),
     };
     d.tlv.fingerprints = Some(vec![(0u8, [0xDE, 0xAD, 0xBE, 0xEF])]);
-    d.tlv.pubkeys = Some(vec![(0u8, make_xpub(0x11))]);
+    d.tlv.pubkeys = Some(vec![(
+        0u8,
+        md_codec::AccountKey::with_unknown_parent(make_xpub(0x11)),
+    )]);
     d
 }
 
@@ -235,9 +238,18 @@ fn cell_7_wsh_2of3_full() -> Descriptor {
     };
     d.tlv.fingerprints = Some(vec![(0u8, [0x11; 4]), (1u8, [0x22; 4]), (2u8, [0x33; 4])]);
     d.tlv.pubkeys = Some(vec![
-        (0u8, make_xpub(0x10)),
-        (1u8, make_xpub(0x20)),
-        (2u8, make_xpub(0x30)),
+        (
+            0u8,
+            md_codec::AccountKey::with_unknown_parent(make_xpub(0x10)),
+        ),
+        (
+            1u8,
+            md_codec::AccountKey::with_unknown_parent(make_xpub(0x20)),
+        ),
+        (
+            2u8,
+            md_codec::AccountKey::with_unknown_parent(make_xpub(0x30)),
+        ),
     ]);
     d
 }
@@ -325,7 +337,10 @@ fn partial_keys_2of2_at0_cell7_at1_cell1() {
         tlv: TlvSection::new_empty(),
     };
     d_partial.tlv.fingerprints = Some(vec![(0u8, [0xAA; 4])]);
-    d_partial.tlv.pubkeys = Some(vec![(0u8, make_xpub(0x55))]);
+    d_partial.tlv.pubkeys = Some(vec![(
+        0u8,
+        md_codec::AccountKey::with_unknown_parent(make_xpub(0x55)),
+    )]);
 
     let d2 = roundtrip_via_string_or_chunks(&d_partial);
     assert_eq!(d_partial, d2);
@@ -338,7 +353,16 @@ fn partial_keys_2of2_at0_cell7_at1_cell1() {
     // 2-of-2 — presence-significance gate.
     let mut d_full = d_partial.clone();
     d_full.tlv.fingerprints = Some(vec![(0u8, [0xAA; 4]), (1u8, [0xBB; 4])]);
-    d_full.tlv.pubkeys = Some(vec![(0u8, make_xpub(0x55)), (1u8, make_xpub(0x66))]);
+    d_full.tlv.pubkeys = Some(vec![
+        (
+            0u8,
+            md_codec::AccountKey::with_unknown_parent(make_xpub(0x55)),
+        ),
+        (
+            1u8,
+            md_codec::AccountKey::with_unknown_parent(make_xpub(0x66)),
+        ),
+    ]);
 
     let id_partial = compute_wallet_policy_id(&d_partial).unwrap();
     let id_full = compute_wallet_policy_id(&d_full).unwrap();
@@ -560,7 +584,16 @@ fn divergent_paths_wallet_policy_2of2_round_trip() {
         tlv: TlvSection::new_empty(),
     };
     d.tlv.fingerprints = Some(vec![(0u8, [0xAA; 4]), (1u8, [0xBB; 4])]);
-    d.tlv.pubkeys = Some(vec![(0u8, make_xpub(0x77)), (1u8, make_xpub(0x88))]);
+    d.tlv.pubkeys = Some(vec![
+        (
+            0u8,
+            md_codec::AccountKey::with_unknown_parent(make_xpub(0x77)),
+        ),
+        (
+            1u8,
+            md_codec::AccountKey::with_unknown_parent(make_xpub(0x88)),
+        ),
+    ]);
 
     // Round-trip.
     let d2 = roundtrip_via_string_or_chunks(&d);

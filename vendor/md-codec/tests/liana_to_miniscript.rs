@@ -101,7 +101,12 @@ fn descriptor_from_case(c: &Case) -> Descriptor {
         },
     };
     let mut tlv = TlvSection::new_empty();
-    tlv.pubkeys = Some((0u8..4).map(|i| (i, tlv_bytes[i as usize])).collect());
+    tlv.pubkeys = Some(
+        (0u8..4)
+            .map(|i| (i, tlv_bytes[i as usize]))
+            .map(|(i, k)| (i, md_codec::AccountKey::with_unknown_parent(k)))
+            .collect(),
+    );
     Descriptor {
         n: 4,
         path_decl: divergent_path(4),
@@ -257,7 +262,12 @@ fn a_multi_key_leaf_contributes_every_key_in_order() {
         },
     };
     let mut tlv = TlvSection::new_empty();
-    tlv.pubkeys = Some((0u8..3).map(|i| (i, pks[i as usize])).collect());
+    tlv.pubkeys = Some(
+        (0u8..3)
+            .map(|i| (i, pks[i as usize]))
+            .map(|(i, k)| (i, md_codec::AccountKey::with_unknown_parent(k)))
+            .collect(),
+    );
     let d = Descriptor {
         n: 3,
         path_decl: divergent_path(3),

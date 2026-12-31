@@ -28,7 +28,7 @@ flowchart TB
   classDef addr fill:#fce7f3,stroke:#9d174d,stroke-width:2px,color:#000
 ```
 
-`expand_per_at_N` (`descriptor-mnemonic/crates/md-codec/src/canonicalize.rs`) resolves each `@N` to an xpub\index{xpub} (inline `Pubkeys` TLV `0x02`, else `Error::MissingPubkey`), an optional master fingerprint (`Fingerprints` TLV `0x01`), and an origin path (the inline path-decl block, with `OriginPathOverrides` TLV `0x03` applied per-`@N`). For each `@N` the converter then constructs a `DescriptorPublicKey::XPub`\index{DescriptorPublicKey} `{ origin, xkey, derivation_path, wildcard: Unhardened }` (`to_miniscript.rs::build_descriptor_public_key`), where `derivation_path` is the use-site multipath alt selected by `chain`.
+`expand_per_at_N` (`descriptor-mnemonic/crates/md-codec/src/canonicalize.rs`) resolves each `@N` to an xpub\index{xpub} (inline `Pubkeys` TLV `0x06`, else `Error::MissingPubkey`), an optional master fingerprint (`Fingerprints` TLV `0x01`), and an origin path (the inline path-decl block, with `OriginPathOverrides` TLV `0x03` applied per-`@N`). For each `@N` the converter then constructs a `DescriptorPublicKey::XPub`\index{DescriptorPublicKey} `{ origin, xkey, derivation_path, wildcard: Unhardened }` (`to_miniscript.rs::build_descriptor_public_key`), where `derivation_path` is the use-site multipath alt selected by `chain`.
 
 `node_to_descriptor`\index{node\_to\_descriptor} (`to_miniscript.rs::node_to_descriptor`) maps the top-level tag onto a rust-miniscript constructor:
 

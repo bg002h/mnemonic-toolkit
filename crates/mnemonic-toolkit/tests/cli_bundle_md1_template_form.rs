@@ -155,11 +155,8 @@ fn template_md1_is_keyless_and_its_key_card_names_the_wallet() {
     let mk1 = mk1_lines(&out);
     let mk1_refs: Vec<&str> = mk1.iter().map(|s| s.as_str()).collect();
     let card = mk_codec::decode(&mk1_refs).expect("mk1 decodes");
-    let mut key = [0u8; 65];
-    key[..32].copy_from_slice(card.xpub.chain_code.as_ref());
-    key[32..].copy_from_slice(&card.xpub.public_key.serialize());
     let mut keyed = desc.clone();
-    keyed.tlv.pubkeys = Some(vec![(0, key)]);
+    keyed.tlv.pubkeys = Some(vec![(0, md_codec::AccountKey::from_xpub(&card.xpub))]);
     let tie = md_codec::compute_wallet_tie(&keyed).unwrap();
     assert_eq!(card.wallet_ties, [tie]);
 }

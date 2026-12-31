@@ -183,7 +183,10 @@ pub struct BundleArgs {
     /// the card, and a BIP-49 card always carries its path. The specific wallet
     /// is identified out-of-band by the wallet-id printed on stderr. Refused
     /// for other single-key scripts and shapes that do not render (use
-    /// `--md1-form=policy`).
+    /// `--md1-form=policy`). `template-with-fingerprints` = the same, with the
+    /// master fingerprint of each key, so that the card says which seed goes
+    /// with which key: for one wallet of two or more keys, not for a template
+    /// that is used for many wallets.
     #[arg(long = "md1-form", value_enum, default_value_t = crate::synthesize::Md1Form::Policy)]
     pub md1_form: crate::synthesize::Md1Form,
 
@@ -805,14 +808,14 @@ fn bundle_run_unified<W: Write, E: Write>(
 
 /// v0.4.1 H.5 BIP-388 distinct-key check on ResolvedSlot vector. Mirrors
 /// `check_key_vector_distinctness` for the unified path; comparison key is
-/// `(xpub.to_string(), path)` on the TYPED `DerivationPath` (v0.5 §4.11.b
+/// `(chain code, public key, path)` on the TYPED `DerivationPath` (v0.5 §4.11.b
 /// deliberate-reversal: `h`/`'`-notation folds, so `48h/..` and `48'/..`
 /// collide — converges with the descriptor-mode twin per
 /// `SPEC_path_raw_bracketed_bare_unification.md` Amendment A2).
 fn check_resolved_slots_distinctness(slots: &[ResolvedSlot]) -> Result<(), ToolkitError> {
     for i in 0..slots.len() {
         for j in (i + 1)..slots.len() {
-            if slots[i].xpub.to_string() == slots[j].xpub.to_string()
+            if crate::key_claims::same_key(&slots[i].xpub, &slots[j].xpub)
                 && slots[i].path == slots[j].path
             {
                 return Err(ToolkitError::Bip388Distinctness {
@@ -1813,7 +1816,15 @@ fn emit_template_wallet_id_advisory<E: Write>(
 
     let _ = writeln!(
         stderr,
-        "notice: this is a SHAREABLE TEMPLATE — the engraved md1 does not identify YOUR wallet."
+        "{}",
+        match template_desc.tlv.fingerprints.as_ref().map(Vec::len) {
+            Some(stated) if stated < usize::from(template_desc.n) => format!(
+                "notice: this template states the master fingerprint of {stated} of your {} keys — keep it for this one wallet and do not share it.",
+                template_desc.n
+            ),
+            Some(_) => "notice: this template states the master fingerprint of your keys — keep it for this one wallet and do not share it.".to_owned(),
+            None => "notice: this is a SHAREABLE TEMPLATE — the engraved md1 does not identify YOUR wallet.".to_owned(),
+        }
     );
     let _ = writeln!(
         stderr,
@@ -1834,7 +1845,14 @@ fn emit_template_wallet_id_advisory<E: Write>(
     // line, and (for a general policy) the asymmetric-semantics caveat. Softened
     // for sortedmulti* (order-independent) and skipped for single-sig (N=1).
     if template_desc.n >= 2 {
-        emit_template_order_warning(&template_desc, stderr);
+        if slots_told_apart(&template_desc) {
+            let _ = writeln!(
+                stderr,
+                "note: the md1 card says which key goes in which slot, by master fingerprint and path."
+            );
+        } else {
+            emit_template_order_warning(&template_desc, stderr);
+        }
     }
 
     // No recipe for a card that `restore` refuses: the advisory above says so.
@@ -1989,6 +2007,21 @@ fn single_sig_origin_flag(
         Some(account) => format!("--account {account}"),
         None => origin_path_flag(&slot.path),
     }
+}
+
+/// Whether each slot of a keyless card states a fingerprint, and no two slots the same
+/// fingerprint and path: then the card itself says which key goes where.
+fn slots_told_apart(template: &md_codec::Descriptor) -> bool {
+    let Ok(slots) = md_codec::canonicalize::expand_per_at_n(template) else {
+        return false;
+    };
+    let mut seen = Vec::new();
+    slots.iter().all(|s| {
+        let stated = (s.fingerprint, &s.origin_path);
+        let new = s.fingerprint.is_some() && !seen.contains(&stated);
+        seen.push(stated);
+        new
+    })
 }
 
 /// #28 phase 2 (SPEC §3.4) — the loud N!/asymmetric-spending-role warning at
@@ -2808,6 +2841,7 @@ fn bundle_run_unified_descriptor<W: Write, E: Write>(
         keys.push(crate::parse_descriptor::ParsedKey {
             i: idx,
             payload: crate::synthesize::xpub_to_65(&xpub),
+            parent_fingerprint: xpub.parent_fingerprint.to_bytes(),
         });
         fingerprints.push(crate::parse_descriptor::ParsedFingerprint {
             i: idx,
@@ -4379,7 +4413,7 @@ pub fn self_check_bundle(
     // a cross-slot card swap (it passes membership + the wallet-tie check
     // below). For the keyless TEMPLATE form there are no md1 pubkeys to bind
     // against (the seed derives the key at restore) — skip this check.
-    let pubkeys: Option<&[(u8, [u8; 65])]> = if template_form {
+    let pubkeys: Option<&[(u8, md_codec::AccountKey)]> = if template_form {
         None
     } else {
         let Some(pk) = desc.tlv.pubkeys.as_deref() else {
@@ -4538,10 +4572,10 @@ fn check_card_ties(
     typed_to_wire: &[usize],
 ) -> Result<(), ToolkitError> {
     let mut keyed = md1.clone();
-    let mut keys: Vec<(u8, [u8; 65])> = cards
+    let mut keys: Vec<(u8, md_codec::AccountKey)> = cards
         .iter()
         .zip(typed_to_wire)
-        .map(|(c, wire)| (*wire as u8, crate::synthesize::xpub_to_65(&c.xpub)))
+        .map(|(c, wire)| (*wire as u8, md_codec::AccountKey::from_xpub(&c.xpub)))
         .collect();
     keys.sort_unstable_by_key(|(wire, _)| *wire);
     keyed.tlv.pubkeys = Some(keys);
@@ -4570,7 +4604,7 @@ fn check_card_ties(
 /// `slot` is the holder's typed `@slot`; `wire` is the index md1 stores for it
 /// (FIX tk-bundle-index: md1 numbers placeholders by first occurrence).
 fn check_mk1_xpub_binding(
-    pubkeys: &[(u8, [u8; 65])],
+    pubkeys: &[(u8, md_codec::AccountKey)],
     slot: usize,
     wire: usize,
     card: &mk_codec::KeyCard,
@@ -4579,7 +4613,7 @@ fn check_mk1_xpub_binding(
     let want = crate::synthesize::xpub_to_65(&card.xpub);
     if !pubkeys
         .iter()
-        .any(|(s, b)| *s as usize == wire && *b == want)
+        .any(|(s, b)| *s as usize == wire && b.key == want)
     {
         let xpub_str = card.xpub.to_string();
         let trunc = &xpub_str[..xpub_str.len().min(12)];

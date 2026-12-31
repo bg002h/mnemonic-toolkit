@@ -2,19 +2,19 @@
   "chains": {
     "0": {
       "addresses": [
-        "bc1qtncy45g8qy8laah6jvxn6ppvj0s9rluxj5uxf6",
-        "bc1qsrnmmv9a8hul4dr8qpujepzysw7msxp357uw6c",
-        "bc1qqnvnht83j69wtwdxhqukfqvdu4spyr0nryp8ql"
+        "bc1qcr8te4kr609gcawutmrza0j4xv80jy8z306fyu",
+        "bc1qnjg0jd8228aq7egyzacy8cys3knf9xvrerkf9g",
+        "bc1qp59yckz4ae5c4efgw2s5wfyvrz0ala7rgvuz8z"
       ],
-      "descriptor": "wpkh([73c5da0a]xpub661MyMwAqRbcGQnC8zMGwRc4EXYJCgXrxx9kXtw1RXqu4TcW26PxHqssgp6sU4N5CR5o9QcUZPG31fzPeUHEVPkFit1WpVZTmqZLzpvZG2s/0/*)#rzws2m36"
+      "descriptor": "wpkh([73c5da0a/84'/0'/0']xpub6CatWdiZiodmUeTDp8LT5or8nmbKNcuyvz7WyksVFkKB4RHwCD3XyuvPEbvqAQY3rAPshWcMLoP2fMFMKHPJ4ZeZXYVUhLv1VMrjPC7PW6V/0/*)#wc3n3van"
     },
     "1": {
       "addresses": [
-        "bc1qrn4mq3eyhgpfat3gn9fwlenv6g835w7fa975lu",
-        "bc1qelpkkdf7ywx9fawv98decyvjg8pr5kx7jddqk4",
-        "bc1qjmkp65usg4pxrucal0ft26ljt6nt38xandp7u8"
+        "bc1q8c6fshw2dlwun7ekn9qwf37cu2rn755upcp6el",
+        "bc1qggnasd834t54yulsep6fta8lpjekv4zj6gv5rf",
+        "bc1qn8alfh45rlsj44pcdt0f2cadtztgnz4gq3h3uf"
       ],
-      "descriptor": "wpkh([73c5da0a]xpub661MyMwAqRbcGQnC8zMGwRc4EXYJCgXrxx9kXtw1RXqu4TcW26PxHqssgp6sU4N5CR5o9QcUZPG31fzPeUHEVPkFit1WpVZTmqZLzpvZG2s/1/*)#jkt3hwpz"
+      "descriptor": "wpkh([73c5da0a/84'/0'/0']xpub6CatWdiZiodmUeTDp8LT5or8nmbKNcuyvz7WyksVFkKB4RHwCD3XyuvPEbvqAQY3rAPshWcMLoP2fMFMKHPJ4ZeZXYVUhLv1VMrjPC7PW6V/1/*)#lv5jvedt"
     }
   },
   "fingerprints": [
@@ -26,13 +26,13 @@
   "keys": [
     {
       "index": 0,
-      "xpub": "xpub6DkFAXWQ2dHxq2vatrt9qyA3bXYU4ToWQwCHbf5XB2mSTexcHZCeKS1VZYcPoBd5X8yVcbXFHJR9R8UCVpt82VX1VhR28mCyxUFL4r6KFrf"
+      "xpub": "xpub6CatWdiZiodmUeTDp8LT5or8nmbKNcuyvz7WyksVFkKB4RHwCD3XyuvPEbvqAQY3rAPshWcMLoP2fMFMKHPJ4ZeZXYVUhLv1VMrjPC7PW6V"
     }
   ],
-  "md1_encoding_id": "9f1cbab237b1717d74d55546cc4e9554",
+  "md1_encoding_id": "51c02855ab0634989f01399d5082b0dd",
   "name": "keyed_wpkh",
   "path": null,
-  "template": "wpkh(@0/<0;1>/*)",
+  "template": "wpkh(@0/84'/0'/0'/<0;1>/*)",
   "wallet_descriptor_template_id": "45775d4d6561625de6efadaad70a1e9b",
-  "wallet_policy_id": "c79039c5a86712c627d80b296643dd6a"
+  "wallet_policy_id": "1c0170fe82855f60eeca91a9899b0abe"
 }
