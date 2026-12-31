@@ -14,6 +14,8 @@ use assert_cmd::Command;
 use bitcoin::consensus::deserialize;
 use std::io::Write;
 
+mod common;
+
 /// `mt`, offline by default: no `bitcoin-cli` on the child's `PATH`, so a
 /// machine with one never sends it fixture txids. A test that wants a node
 /// names a stub with `--bitcoin-cli`.
@@ -118,8 +120,10 @@ fn run(psbt: &str, extra: &[&str]) -> (String, bool) {
         use std::os::unix::fs::PermissionsExt;
         std::fs::set_permissions(f.path(), std::fs::Permissions::from_mode(0o600)).unwrap();
     }
+    // The key is made up, so a node says that all is well (§8.6 c).
+    let node = common::node_stub("", &[]);
     let mut c = mt();
-    c.env("PATH", "/nonexistent").args(["encode"]);
+    c.args(["encode", "--bitcoin-cli"]).arg(node.path());
     c.args(extra);
     let out = c.arg("--in").arg(f.path()).output().unwrap();
     (

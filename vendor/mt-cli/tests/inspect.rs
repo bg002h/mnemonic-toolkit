@@ -170,7 +170,7 @@ fn encode_and_inspect_agree_on_the_rows_they_share() {
 
     let enc = mt()
         .env("PATH", "/nonexistent")
-        .args(["encode", "--in"])
+        .args(["encode", "--offline", "--in"])
         .arg(txf.path())
         .output()
         .unwrap();
@@ -238,7 +238,7 @@ fn an_asserted_value_makes_the_fee_say_claimed() {
 
     let out = mt()
         .env("PATH", "/nonexistent")
-        .args(["encode", "--input-value", "0:50.0", "--in"])
+        .args(["encode", "--offline", "--input-value", "0:50.0", "--in"])
         .arg(txf.path())
         .output()
         .unwrap();
@@ -291,7 +291,7 @@ fn encode_appends_its_rows_below_status() {
 
     let out = mt()
         .env("PATH", "/nonexistent")
-        .args(["encode", "--in"])
+        .args(["encode", "--offline", "--in"])
         .arg(txf.path())
         .output()
         .unwrap();
@@ -408,7 +408,18 @@ fn inspect_reports_a_dead_plate_rather_than_refusing() {
     assert!(!conf.iter().any(|(t, _)| own.starts_with(t)));
     let stub = node_stub("", &conf);
 
-    let (out, err) = inspect_with_node("even", stub.path());
+    // Not `inspect_with_node`, which asks for exit 0.
+    let f = strings_file("even");
+    let o = mt()
+        .args(["inspect", "--bitcoin-cli"])
+        .arg(stub.path())
+        .arg("--in")
+        .arg(f.path())
+        .output()
+        .unwrap();
+    let out = String::from_utf8(o.stdout).unwrap();
+    let err = String::from_utf8(o.stderr).unwrap();
+    assert_eq!(o.status.code(), Some(common::exit::NO), "{err}");
     assert!(out.contains("STATUS    DEAD"), "got:\n{out}");
     assert!(
         !err.contains("REFUSED"),
@@ -528,11 +539,11 @@ fn json_output_is_actually_json() {
 fn the_set_row_names_the_set_the_way_the_steel_does() {
     let (out, _) = inspect_offline("even");
     assert!(
-        out.contains("all begin mt1p9h8jqq9"),
+        out.contains("all begin mt1p64chqq9"),
         "the SET row does not name the shared prefix:\n{out}"
     );
     assert!(
-        !out.contains("0x2dcf2"),
+        !out.contains("0xd5717"),
         "the row shows a hex id the operator cannot match against steel:\n{out}"
     );
 }

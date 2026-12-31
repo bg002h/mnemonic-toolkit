@@ -13,8 +13,12 @@ use assert_cmd::Command;
 use std::io::Write;
 
 const NO_NODE_HEAD: &str = "\nWARNING: no bitcoind reachable. mt read this transaction from the\n";
-const OK_EVEN: &str = "mt verify: OK — 6 chunks, set 0x2dcf2, transaction re-derives.";
+const OK_EVEN: &str = "mt verify: OK — 6 chunks, set 0xd5717, transaction re-derives.";
 const MATCH_LINE: &str = "  --transaction matches, on the full txid.";
+const COINS_NOT_CHECKED: &str = "\n  NOT CHECKED: whether the coins are still unspent.\n  \
+     A plate is worthless once one of its coins is spent in another transaction.\n  \
+     Run mt inspect on the same strings: it asks your node, or lists the coins to\n  \
+     look up.\n\n";
 
 /// `mt`, offline by default: no `bitcoin-cli` on the child's `PATH`, so a
 /// machine with one never sends it fixture txids. A test that wants a node
@@ -367,15 +371,21 @@ fn bh1119_mt_g_verify_refusal_keeps_the_notices() {
     assert!(c < r, "the notices must come before the refusal:\n{e}");
 }
 
-/// Row 13, CONTROL: a matching transaction prints exactly one OK, first, and
-/// the match line last.
+/// Row 13, CONTROL: a matching transaction prints exactly one OK, first, then the
+/// check number, and the match line last.
 #[test]
 fn bh1119_mt_g_verify_match_prints_one_ok_then_the_match_line() {
     let right = tmp(&raw_of("even"));
     let o = verify(&(strings_of("even").join("\n") + "\n"), right.path());
     let e = s(&o.stderr);
     assert_eq!(o.status.code(), Some(0), "{e}");
-    assert_eq!(e, format!("{OK_EVEN}\n{MATCH_LINE}\n"));
+    assert_eq!(
+        e,
+        format!(
+            "{OK_EVEN}\n  SIGNED COPY d5717c03\n  signatures not checked: no bitcoind reachable.\n\
+             {COINS_NOT_CHECKED}{MATCH_LINE}\n"
+        )
+    );
 }
 
 /// Row 14, CONTROL: on success the order stays OK, notices, match line.

@@ -22,7 +22,7 @@ use sha2::{Digest, Sha256};
 /// ```text
 /// sha256sum crates/mt-codec/src/test_vectors/mt1_v1.json
 /// ```
-const VECTORS_V1_SHA256: &str = "ab5b3729b62d49f00dab206e973e177eafdb711d873c3a7c7968d22304b66087";
+const VECTORS_V1_SHA256: &str = "195a2069be919543622c0acb30fe6530bf23c5d6da5f33cfed414b06fee5f2fd";
 
 /// Generator provenance, so whoever re-pins can find the only thing allowed to
 /// regenerate these (plan R11 M7 — a rule naming a script is unfollowable by
@@ -77,7 +77,7 @@ fn encode_reproduces_every_pinned_string() {
     for v in corpus()["vectors"].as_array().unwrap() {
         let label = v["label"].as_str().unwrap();
         let raw = hex::decode(v["raw_hex"].as_str().unwrap()).unwrap();
-        let txid = v["txid"].as_str().unwrap();
+        let wtxid = v["wtxid"].as_str().unwrap();
         let want: Vec<String> = v["strings"]
             .as_array()
             .unwrap()
@@ -85,7 +85,7 @@ fn encode_reproduces_every_pinned_string() {
             .map(|s| s.as_str().unwrap().to_string())
             .collect();
 
-        let got = pipeline::encode(&raw, txid).expect("encode failed");
+        let got = pipeline::encode(&raw, wtxid).expect("encode failed");
         assert_eq!(got, want, "{label}: strings differ from the pinned vector");
     }
 }
@@ -186,9 +186,10 @@ fn txid_is_not_the_hash_of_the_engraved_bytes() {
         let raw = hex::decode(v["raw_hex"].as_str().unwrap()).unwrap();
         let txid = v["txid"].as_str().unwrap();
         let wtxid = v["wtxid"].as_str().unwrap();
-        assert_ne!(
-            txid, wtxid,
-            "{label}: vector does not exercise txid != wtxid"
+        assert_eq!(
+            txid == wtxid,
+            label == "no-witness",
+            "{label}: only the vector without a witness has txid == wtxid"
         );
 
         let once = Sha256::digest(&raw);
@@ -203,18 +204,18 @@ fn txid_is_not_the_hash_of_the_engraved_bytes() {
     }
 }
 
-/// The content id is the top 20 bits of the txid's DISPLAY form. "Which 20 bits,
+/// The content id is the top 20 bits of the wtxid's DISPLAY form. "Which 20 bits,
 /// from which end" is where two implementations diverge silently, so it is
 /// checked against the corpus rather than derived twice the same way.
 #[test]
 fn content_id_matches_the_corpus() {
     for v in corpus()["vectors"].as_array().unwrap() {
         let label = v["label"].as_str().unwrap();
-        let txid = v["txid"].as_str().unwrap();
+        let wtxid = v["wtxid"].as_str().unwrap();
         let want = u32::from_str_radix(v["set_id"].as_str().unwrap().trim_start_matches("0x"), 16)
             .unwrap();
         assert_eq!(
-            pipeline::content_id_from_txid_display(txid).unwrap(),
+            pipeline::content_id_from_wtxid_display(wtxid).unwrap(),
             want,
             "{label}: content id derived differently from the generator"
         );

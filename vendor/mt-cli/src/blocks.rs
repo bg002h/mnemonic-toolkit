@@ -49,6 +49,9 @@ pub fn welcome_if_tty() -> Option<String> {
                 "  Paste a finalized PSBT (base64) or a raw signed transaction (hex),\n",
                 "  then press Ctrl-D on a new line. Or pass a file with --in.\n",
                 "\n",
+                "  A terminal keeps 4,095 characters of a pasted line (1,024 on macOS)\n",
+                "  and drops the rest. Most PSBTs are longer: pass those with --in.\n",
+                "\n",
                 "  Nothing has happened yet.\n",
                 "\n",
                 "  This writes `mt1` strings to engrave BY HAND. For a SeedHammer II,\n",
@@ -71,11 +74,39 @@ pub fn welcome_if_tty() -> Option<String> {
 pub fn bearer_warning() -> Warning {
     Warning::new(
         "anyone holding this engraving can broadcast this transaction.",
-        "mt checked that every input carries something shaped like a signature \
-         committing to the outputs, so a holder should not be able to send the money anywhere \
-         else. That check reads WITNESS SHAPE, not script — mt has no script \
+        "mt checked that every input that needs one carries something shaped like \
+         a signature committing to the outputs, so a holder should not be able to \
+         send the money anywhere else. That check reads WITNESS SHAPE, not script — mt has no script \
          engine (§8.2). An exotic or hostile input CAN defeat it. Treat the \
          engraving as if a holder could take the funds.",
+    )
+}
+
+/// **The plate dies with its coins**: it is good only while every coin that
+/// `tx` spends stays unspent. Names each coin, and says how to keep them and how
+/// to look later.
+pub fn coins_warning(tx: &bitcoin::Transaction) -> Warning {
+    let coins = tx
+        .input
+        .iter()
+        .map(|i| format!("{}:{}", i.previous_output.txid, i.previous_output.vout))
+        .collect::<Vec<_>>()
+        .join("\n");
+    Warning::new(
+        "the plate is good only while every coin it spends stays unspent.",
+        format!(
+            "If one of them is spent in another transaction, the plate is worthless, and nothing on it shows that. A wallet picks its coins by itself, so an ordinary payment can do it. The coins:\n\
+             \n\
+             {coins}\n\
+             \n\
+             Freeze them in every wallet program that can spend them. A freeze is kept in that program only: it is gone when the wallet is restored, or opened in another one. If one of them is spent all the same, sign a new transaction and cut new plates. Money that arrives later is not on this plate either.\n\
+             \n\
+             Look now and then whether they are still there. With a node of your own, ask for each coin, with its txid and the number after the colon:\n\
+             \n\
+             bitcoin-cli gettxout <txid> <number>\n\
+             \n\
+             It prints the coin while it is unspent. If it prints nothing, the coin is spent (perhaps by this very payment), or the transaction that makes the coin has not been sent yet, or the node has not caught up, or it is on another network. Find out which before you cut new plates."
+        ),
     )
 }
 
@@ -132,20 +163,28 @@ pub fn verify_the_steel(form: Form) -> Warning {
         Form::Strings => Warning::new(
             "when you are done, verify the ENGRAVING — not this output.",
             "Type the strings back from the steel and run:\n\n    mt verify < typed-from-steel.txt\n\n\
+             That checks every byte, the signatures included, against the set number \
+             in the strings; a wrong set passes about once in a million. It must \
+             also print the same SIGNED COPY number as the report above. Or let mt \
+             compare every byte: run this with the PSBT or hex file you engraved from in \
+             place of tx.psbt, while you still have it:\n\n    \
+             mt verify --transaction tx.psbt < typed-from-steel.txt\n\n\
              Verifying the file mt just produced tests nothing that can fail.",
         ),
         Form::RawRecord => Warning::new(
             "when you are done, verify the ENGRAVING — not this output.",
             "SCAN the cut symbol with an ordinary QR reader. The QR holds the raw \
              transaction bytes. If your reader saves those bytes, write them as \
-             hex first:\n\n    \
+             hex first. The first line keeps other users from reading the file:\n\n    \
+             umask 077\n    \
              xxd -p scanned.bin > scanned.hex\n\n\
              mt refuses the unconverted bytes; that refusal says nothing against \
              the plate. Then run:\n\n    \
              mt inspect --in scanned.hex\n\n\
-             It must report the same txid as the report above. A txid does not \
-             cover the signatures. To check every byte, run this with the PSBT \
-             or hex file you engraved from in place of tx.psbt:\n\n    \
+             It must report the same SIGNED COPY number as the report above: \
+             that number covers the signatures, and a txid does not. Or let mt \
+             compare every byte: run this with the PSBT or hex file you engraved \
+             from in place of tx.psbt:\n\n    \
              mt encode --offline < scanned.hex | mt verify --transaction tx.psbt\n\n\
              The strings it makes on the way are not for cutting. Its last \
              line must begin `--transaction matches`. Checking the file mt just \
@@ -172,21 +211,22 @@ pub fn verify_the_steel(form: Form) -> Warning {
 /// The `~` on the year is load-bearing: a projection presented as a fact is the
 /// mistake §9 refuses for fiat figures, and this text is cut into metal.
 pub fn legend(
+    tx: &bitcoin::Transaction,
     lock: &crate::locktime::Locks,
     from: Option<&str>,
     to: Option<&str>,
     to_label: Option<&str>,
-    outputs: &[u64],
     count: usize,
     form: Form,
 ) -> String {
     use core::fmt::Write as _;
+    let outputs: Vec<u64> = tx.output.iter().map(|o| o.value.to_sat()).collect();
     let mut s = String::new();
     let _ = writeln!(
         s,
         "SUGGESTED LEGEND — cut this beside the {}. mt cannot see your\n\
-         plate, so the layout is yours (§3b); these are the five facts a\n\
-         stranger needs BEFORE they can do anything with the steel.\n",
+         plate, so the layout is yours (§3b); these are the facts a stranger\n\
+         needs BEFORE they can do anything with the steel.\n",
         match form {
             Form::Strings => "strings",
             Form::RawRecord => "symbol",
@@ -199,7 +239,7 @@ pub fn legend(
         s,
         "    FORMAT: {}",
         match form {
-            Form::Strings => "mt1 codex32",
+            Form::Strings => "mt1 - github.com/bg002h/mnemonic-transaction",
             Form::RawRecord => "raw transaction, QR — scan it, then broadcast",
         }
     );
@@ -235,7 +275,7 @@ pub fn legend(
     } else {
         ""
     };
-    match (name, outputs) {
+    match (name, outputs.as_slice()) {
         (Some(n), [only]) => {
             let _ = writeln!(s, "    TO {n}  {}{unverified}", btc(*only));
         }
@@ -256,6 +296,7 @@ pub fn legend(
     for line in lock.legend() {
         let _ = writeln!(s, "    {line}");
     }
+    let _ = writeln!(s, "    SIGNED COPY {}", crate::report::signed_copy(tx));
     // §5's `n/m` beside each engraved unit. It belongs on the PLATE, not on
     // stdout — stdout is the strings and nothing else — so it is a suggestion
     // like the rest of the legend. Without it a recoverer holding a pile of
@@ -389,11 +430,16 @@ pub fn redirected_output_warning(
                 "{subject} went into {} — and {are} BEARER, exactly like the plate.",
                 crate::validate::shown_path("--out", p)
             ),
-            "mt created that file mode 0600, so only its owner can read it \
-             today — that is what --out is for, and a shell redirect cannot do \
-             it. The mode still becomes dangerous the moment the file is \
-             copied, moved into a backup, or its parent relaxed."
-                .to_string(),
+            if cfg!(unix) {
+                "mt created that file mode 0600, so only its owner can read it \
+                 today — that is what --out is for, and a shell redirect cannot do \
+                 it. The mode still becomes dangerous the moment the file is \
+                 copied, moved into a backup, or its parent relaxed."
+            } else {
+                "On this system mt sets no permissions: the file has those of its \
+                 folder. Check who can read it."
+            }
+            .to_string(),
         ),
         None => (
             format!(
@@ -420,8 +466,11 @@ pub fn redirected_output_warning(
             "{where_it_went} Wherever that is, anyone who reads it can broadcast \
          this transaction: it is the engraving, in a form that copies itself.\n\
          \n\
-         {when}: `shred -u <file>` on Linux, `rm -P <file>` on macOS. Plain \
-         `rm` unlinks the name and leaves the bytes. And check it is not already \
+         {when}. On Linux `shred -u <file>` overwrites it, but not on btrfs, ZFS \
+         or another file system that writes changes to a new place. macOS and \
+         Windows have no command that overwrites one file: `rm -P` does nothing. \
+         Deleting takes away the name; the old bytes can stay on the disk, and only \
+         an encrypted disk hides them. And check it is not already \
          in a backup, a sync folder, or your editor's undo history."
         ),
     )
@@ -443,11 +492,7 @@ pub fn encode_no_node_warning(has_relative_lock: bool) -> crate::refusal::Warnin
         ""
     };
     crate::refusal::Warning::new(
-        if crate::node::is_offline() {
-            "--offline: no node was asked — mt did not check the chain before you cut."
-        } else {
-            "no bitcoind reachable — mt could not check the chain before you cut."
-        },
+        "--offline: no node was asked — mt did not check the chain before you cut.",
         format!(
             "These are the questions a node would have answered, and mt has NOT:\n\
              \n\
@@ -460,6 +505,25 @@ pub fn encode_no_node_warning(has_relative_lock: bool) -> crate::refusal::Warnin
              If the inputs turn out to be spent, the plate is scrap the moment it \
              leaves the machine."
         ),
+    )
+}
+
+/// §6b: no Bitcoin Core judged the signatures. `line` is
+/// [`crate::node::Signatures::line`]; `mined`: because the transaction is in a block.
+pub fn signatures_not_checked_warning(line: &str, mined: bool) -> crate::refusal::Warning {
+    if mined {
+        return crate::refusal::Warning::new(
+            line,
+            "A transaction in a block has been judged by the whole network.",
+        );
+    }
+    crate::refusal::Warning::new(
+        line,
+        "mt sees that signatures are there. Only Bitcoin Core can tell a right one \
+         from a wrong one, and a transaction with a wrong one can never be \
+         broadcast. Before you cut, run mt again where bitcoin-cli reaches a node \
+         that has the coins: Bitcoin Core 22.0 or newer (28.0 for a pay-to-anchor \
+         input), on this transaction's network.",
     )
 }
 
@@ -574,10 +638,11 @@ mod tests {
     /// is the one line that cannot be shared between the forms.
     #[test]
     fn the_legend_format_line_follows_the_form() {
-        let lock = crate::locktime::read(&sample_tx());
-        let strings = legend(&lock, None, None, None, &[1], 6, Form::Strings);
-        let record = legend(&lock, None, None, None, &[1], 6, Form::RawRecord);
-        assert!(strings.contains("FORMAT: mt1 codex32"));
+        let tx = sample_tx();
+        let lock = crate::locktime::read(&tx);
+        let strings = legend(&tx, &lock, None, None, None, 6, Form::Strings);
+        let record = legend(&tx, &lock, None, None, None, 6, Form::RawRecord);
+        assert!(strings.contains("FORMAT: mt1 - github.com/bg002h/mnemonic-transaction"));
         assert!(!record.contains("mt1 codex32"), "got: {record}");
         assert!(record.contains("raw transaction, QR"), "got: {record}");
         // The per-plate numbering is knowledge mt has only for the strings.

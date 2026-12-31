@@ -105,7 +105,7 @@ fn hex_of(bytes: &[u8]) -> String {
 fn encode(body: &str, extra: &[&str]) -> (String, String, Option<i32>) {
     let f = tmp(body);
     let mut c = mt();
-    c.env("PATH", "/nonexistent").args(["encode"]);
+    c.env("PATH", "/nonexistent").args(["encode", "--offline"]);
     c.args(extra);
     let out = c.arg("--in").arg(f.path()).output().unwrap();
     (
@@ -377,7 +377,7 @@ fn mixed_input_provenance_keeps_the_fee_claimed() {
     assert!(
         err.lines()
             .any(|l| l
-                == "FEE       0.00100000 BTC   (CLAIMED — at least one input value unverified)"),
+                == "FEE       0.00100000 BTC   (565.0 sat/vB over 177 vB)   (CLAIMED — at least one input value unverified)"),
         "{err}"
     );
 }
@@ -398,7 +398,9 @@ fn a_witness_script_match_is_a_claim_and_a_full_parent_takes_precedence() {
     assert_eq!(rc, Some(OK), "{err}");
     assert!(!err.contains("output 0 matches input 0"), "{err}");
     psbt.inputs[0].non_witness_utxo = None;
-    let (claimed, err, rc) = encode(&b64_encode(&psbt.serialize()), &[]);
+    // The claim is false, so the script fails here; a node says that all is well.
+    let node = node_stub("", &[]);
+    let (claimed, err, rc) = encode_with_node(&b64_encode(&psbt.serialize()), node.path(), &[]);
     assert_eq!(rc, Some(OK), "{err}");
     assert_eq!(
         claimed, bound,
@@ -416,13 +418,15 @@ fn a_witness_script_match_is_a_claim_and_a_full_parent_takes_precedence() {
 fn refuses_unrecognised_input_naming_what_was_seen() {
     let (out, err, rc) = encode("this is not a transaction at all", &[]);
     assert_refused(&out, &err, rc, INVALID, "§8.2e");
-    // "naming what was seen (first 8 bytes as hex, and the detected length),
-    // never a bare 'invalid input'."
-    assert!(
-        err.contains("74 68 69 73"),
-        "the bytes are not shown: {err}"
-    );
+    // "naming what was seen (empty, text or binary data, and the detected length)".
+    let says = "This input is text and none of these. mt does not show it, since it could be a \
+                secret.";
+    let all = err.split_whitespace().collect::<Vec<_>>().join(" ");
+    assert!(all.contains(says), "{err}");
     assert!(err.contains("32 bytes"), "the length is not shown: {err}");
+    for byte_of_it in ["74 68 69 73", "this is not"] {
+        assert!(!err.contains(byte_of_it), "{byte_of_it}: {err}");
+    }
 }
 
 // ── §8.2f — a bearer artifact on the command line ───────────────────────────
@@ -496,9 +500,16 @@ fn the_argv_override_routes_material_through_the_private_path() {
 
     for (verb, tokens, file_body) in cases {
         let f = tmp(&file_body);
+        let offline: &[&str] = if verb == "encode" {
+            &["--offline"]
+        } else {
+            &[]
+        };
         let via_in = mt()
             .env("PATH", "/nonexistent")
-            .args([verb, "--in"])
+            .arg(verb)
+            .args(offline)
+            .arg("--in")
             .arg(f.path())
             .output()
             .unwrap();
@@ -513,6 +524,7 @@ fn the_argv_override_routes_material_through_the_private_path() {
             .env("PATH", "/nonexistent")
             .args([verb, "--allow-argv-secret"])
             .args(&tokens)
+            .args(offline)
             .output()
             .unwrap();
 
@@ -905,12 +917,12 @@ fn refuses_ms1_without_echoing_any_of_it() {
 /// The `even` corpus set (design/vectors/mt1_v1_vectors.md), a valid 6-string
 /// mt1 set that `decode` and `verify` read clean.
 const EVEN_MT1: &str = "\
-mt1p9h8jqq9qqqqgqqqqqqqyqherdfykhhpey6z2cvafak8804qd7g0dl6v8ex9wr2cvky023skwkeud2229sax
-mt1p9h8jqq9qqphgdqqqqqqqq0mllllupyqj6vqqqqqqqqzcqpfsw7ph2rt5w54kt768636cls8zxg0najlzunp
-mt1p9h8jqq9qqzj8yqpnzw4vl2rwffqyqqqqqkqq282yyhc2vavd20hvk94pz39hts3u5s9a0qd8pwskxfl7ju5
-mt1p9h8jqq9qqrqfrnq3qzyp77h37cnxzvwutegzmzy5zrrrfvrpykdfsckvk03dcq6rcjtvlsfcglv7zx43yaz
-mt1p9h8jqq9qqylgpzqmhcwhuupdvnrc82rncvzzdahpgjsdwgu52jd7vmxsve9x3w5ujeqyssuvddxvwqze4ve
-mt1p9h8jqq9qq9qdcc7h75twfxyf340c4sgqzhfdq6xtgt7zhxngpwa049l0z59l6jqcqqqqqq5k5y2ye5nv8yf
+mt1p64chqq9qqqqgqqqqqqqyqherdfykhhpey6z2cvafak8804qd7g0dl6v8ex9wr2cvky023sdu3a3jt9kk9kf
+mt1p64chqq9qqphgdqqqqqqqq0mllllupyqj6vqqqqqqqqzcqpfsw7ph2rt5w54kt768636clsuspvzvuar3fcw
+mt1p64chqq9qqzj8yqpnzw4vl2rwffqyqqqqqkqq282yyhc2vavd20hvk94pz39hts3u5s9a0qk4x2af8xrd8hm
+mt1p64chqq9qqrqfrnq3qzyp77h37cnxzvwutegzmzy5zrrrfvrpykdfsckvk03dcq6rcjtvlsj20mpprffz3kd
+mt1p64chqq9qqylgpzqmhcwhuupdvnrc82rncvzzdahpgjsdwgu52jd7vmxsve9x3w5ujeqyss872ftn0072q8k
+mt1p64chqq9qq9qdcc7h75twfxyf340c4sgqzhfdq6xtgt7zhxngpwa049l0z59l6jqcqqqqqq0ynq8mcm0lj0x
 ";
 
 /// Bug hunt 2026-11-25 T2: §8.9 looked only at the first 64 bytes, so an ms1
@@ -1128,7 +1140,15 @@ fn a1mt1_new_separator_refusals_keep_the_purge_advice() {
         let out = mt().arg("repair").args(args).output().unwrap();
         let err = String::from_utf8_lossy(&out.stderr).into_owned();
         assert_eq!(out.status.code(), Some(USAGE), "{err}");
-        assert!(err.contains("TO PURGE"), "{args:?}: {err}");
+        assert!(
+            err.contains("YOUR SHELL MAY HAVE KEPT THIS COMMAND"),
+            "{args:?}: {err}"
+        );
+        let folded = err.split_whitespace().collect::<Vec<_>>().join(" ");
+        assert!(
+            folded.contains("it may now be in your shell history: take it out as below"),
+            "{args:?}: {err}"
+        );
         assert!(!err.contains(&MS1[3..11]), "{err}");
     }
 }
@@ -1513,7 +1533,7 @@ fn verify_transaction_accepts_a_psbt() {
         let f = tmp(&s(&v, "finalized_psbt_b64"));
         let out = mt()
             .env("PATH", "/nonexistent")
-            .args(["encode", "--in"])
+            .args(["encode", "--offline", "--in"])
             .arg(f.path())
             .output()
             .unwrap();
@@ -1546,7 +1566,7 @@ fn verify_transaction_refuses_an_unfinalized_psbt() {
         let f = tmp(&s(&v, "finalized_psbt_b64"));
         let out = mt()
             .env("PATH", "/nonexistent")
-            .args(["encode", "--in"])
+            .args(["encode", "--offline", "--in"])
             .arg(f.path())
             .output()
             .unwrap();
@@ -1581,7 +1601,7 @@ fn a_filename_beginning_mt1_is_not_mistaken_for_a_bearer_string() {
         let f = tmp(&s(&v, "raw_hex"));
         let out = mt()
             .env("PATH", "/nonexistent")
-            .args(["encode", "--in"])
+            .args(["encode", "--offline", "--in"])
             .arg(f.path())
             .output()
             .unwrap();
@@ -2041,7 +2061,7 @@ fn encode_to_file(body: &str, extra: &[&str], mode: u32) -> (u64, String, Option
     std::fs::set_permissions(&dest, std::fs::Permissions::from_mode(mode)).unwrap();
 
     let mut c = std::process::Command::new(assert_cmd::cargo::cargo_bin("mt"));
-    c.env("PATH", "/nonexistent").args(["encode"]);
+    c.env("PATH", "/nonexistent").args(["encode", "--offline"]);
     c.args(extra);
     let out = c
         .arg("--in")
@@ -2131,7 +2151,7 @@ fn does_not_refuse_a_pipe() {
 fn encode_to_sink(body: &str, extra: &[&str], sink: std::fs::File) -> (String, Option<i32>) {
     let f = tmp(body);
     let mut c = std::process::Command::new(assert_cmd::cargo::cargo_bin("mt"));
-    c.env("PATH", "/nonexistent").args(["encode"]);
+    c.env("PATH", "/nonexistent").args(["encode", "--offline"]);
     c.args(extra);
     let out = c
         .arg("--in")
@@ -2324,7 +2344,7 @@ fn encode_from_fifo(body: &str, mode: u32) -> (String, Option<i32>) {
 
     let out = std::process::Command::new(assert_cmd::cargo::cargo_bin("mt"))
         .env("PATH", "/nonexistent")
-        .args(["encode"])
+        .args(["encode", "--offline"])
         .arg("--in")
         .arg(&p)
         .output()
@@ -2407,7 +2427,7 @@ fn a_world_readable_input_file_warns() {
 
     let out = std::process::Command::new(assert_cmd::cargo::cargo_bin("mt"))
         .env("PATH", "/nonexistent")
-        .args(["encode"])
+        .args(["encode", "--offline"])
         .arg("--in")
         .arg(f.path())
         .output()
@@ -2505,7 +2525,7 @@ fn the_input_warning_says_what_the_mode_grants_not_what_the_rule_is_called() {
         std::fs::set_permissions(f.path(), std::fs::Permissions::from_mode(mode)).unwrap();
         let out = std::process::Command::new(assert_cmd::cargo::cargo_bin("mt"))
             .env("PATH", "/nonexistent")
-            .args(["encode"])
+            .args(["encode", "--offline"])
             .arg("--in")
             .arg(f.path())
             .output()
@@ -2652,10 +2672,24 @@ fn values_that_are_not_an_mt1_chunk_are_not_refused_as_one() {
     // row fails or succeeds for its own reason (L1 review r3 m-1): a label is
     // printed in the legend as typed, a missing file is 32, a positional is
     // clap's 64.
-    let label = |l: &'static str| (vec!["encode", "--to-label", l], true, OK, Some(l));
+    let label = |l: &'static str| {
+        (
+            vec!["encode", "--offline", "--to-label", l],
+            true,
+            OK,
+            Some(l),
+        )
+    };
     let cases: Vec<(Vec<&str>, bool, i32, Option<&str>)> = vec![
         (
-            vec!["encode", "--group-size", "4", "--separator", "   "],
+            vec![
+                "encode",
+                "--offline",
+                "--group-size",
+                "4",
+                "--separator",
+                "   ",
+            ],
             true,
             OK,
             None,
@@ -2685,6 +2719,7 @@ fn values_that_are_not_an_mt1_chunk_are_not_refused_as_one() {
         (
             vec![
                 "encode",
+                "--offline",
                 "--to-label=the rent and the tax payment due next week sent at dawn",
             ],
             true,
@@ -2718,12 +2753,13 @@ fn values_that_are_not_an_mt1_chunk_are_not_refused_as_one() {
         (
             vec![
                 "encode",
+                "--offline",
                 "--out",
                 "mtl-transfer-to-the-cold-wallet-at-the-safe-deposit",
             ],
             true,
             OK,
-            Some("went into the --out value (argument 3, 51 characters)"),
+            Some("went into the --out value (argument 4, 51 characters)"),
         ),
         label("MTL quarterly payment and the rent due next week sent at dawn"),
         label("mt1 quarterly payment and the rent due next week sent at dawn"),
@@ -2811,8 +2847,8 @@ fn unclassified_bearer_spellings_reach_clap_and_are_never_echoed() {
                     "{where_}: the argument is named by position and length\n{err}"
                 );
                 assert!(
-                    err.contains("TO PURGE WHAT ALREADY LEAKED"),
-                    "{where_}: a long argument carries the purge recipe\n{err}"
+                    err.contains("YOUR SHELL MAY HAVE KEPT THIS COMMAND"),
+                    "{where_}: a long argument carries the history steps\n{err}"
                 );
                 assert!(out.stdout.is_empty(), "{where_}: printed on stdout");
             }
@@ -2845,7 +2881,7 @@ fn clap_never_prints_an_argv_value() {
         "{err}"
     );
     assert!(
-        !err.contains("TO PURGE"),
+        !err.contains("YOUR SHELL MAY HAVE KEPT"),
         "a short value carries no recipe: {err}"
     );
     let (code, _, err) = run(&["encode", "--group-size=zzzzzz"]);
@@ -2861,8 +2897,17 @@ fn clap_never_prints_an_argv_value() {
     assert!(
         err.starts_with("error: argument 3 (40 characters) is not a value mt accepts for '[-]...'")
             && !err.contains("xyzzo")
-            && err.contains("TO PURGE WHAT ALREADY LEAKED")
+            && err.contains("YOUR SHELL MAY HAVE KEPT THIS COMMAND")
             && err.contains("mt verify"),
+        "{err}"
+    );
+    // The lines that lead to the history steps, in full.
+    assert!(
+        err.contains(
+            "\n  mt does not print the argument back. If it held a transaction or an\n  \
+             mt1 string, it may now be in your shell history: take it out as below,\n  \
+             and re-run with the material in a file or on stdin.\n\n"
+        ),
         "{err}"
     );
     // A subcommand that is not one: by position, unless it is a short word.
@@ -2884,7 +2929,7 @@ fn clap_never_prints_an_argv_value() {
         "{err}"
     );
     // An option-shaped token that is not a word is not.
-    let (code, _, err) = run(&["decode", "--mt1p9h8jqq9qqqqgqqqqqqqy"]);
+    let (code, _, err) = run(&["decode", "--mt1p64chqq9qqqqgqqqqqqqy"]);
     assert_eq!(code, Some(USAGE), "{err}");
     assert!(!err.contains("qqqqgqqq"), "{err}");
     // Every message ends on clap's pointer to help.
@@ -2942,6 +2987,9 @@ fn unclassified_bearer_flag_values_are_never_echoed() {
                 Stdin::Set => set.clone(),
                 Stdin::Tx => tx.clone(),
             };
+            if pl.verb == "encode" && pl.flag != "--bitcoin-cli" {
+                c.arg("--offline");
+            }
             let out = c.write_stdin(stdin).output().unwrap();
             let err = String::from_utf8_lossy(&out.stderr).into_owned();
             let where_ = format!(
@@ -3075,7 +3123,9 @@ fn a_source_script_match_names_the_matching_output_and_prefers_the_bound_input()
     second.value = bitcoin::Amount::from_sat(5_000);
     psbt.unsigned_tx.output.push(second);
     psbt.outputs.push(Default::default());
-    let (_, err, rc) = encode(&b64_encode(&psbt.serialize()), &[]);
+    // Its script fails there, so a node says that all is well.
+    let node = node_stub("", &[]);
+    let (_, err, rc) = encode_with_node(&b64_encode(&psbt.serialize()), node.path(), &[]);
     assert_eq!(rc, Some(OK), "{err}");
     assert!(
         err.contains("WARNING: output 1 matches input 0's script in its previous transaction."),
@@ -3265,7 +3315,7 @@ fn mt_half_signed_multisig_verify_fast_path() {
         .collect::<Vec<u8>>();
     let tx: bitcoin::Transaction = bitcoin::consensus::deserialize(&bytes).unwrap();
     let strings =
-        mt_codec::string_layer::pipeline::encode(&bytes, &tx.compute_txid().to_string()).unwrap();
+        mt_codec::string_layer::pipeline::encode(&bytes, &tx.compute_wtxid().to_string()).unwrap();
     let file = tempfile::NamedTempFile::new().unwrap();
     std::fs::write(file.path(), &raw).unwrap();
     let o = mt()

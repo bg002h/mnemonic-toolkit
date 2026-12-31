@@ -10,6 +10,7 @@ use assert_cmd::Command;
 use std::io::Write;
 
 mod common;
+mod history_text;
 use common::exit::{INVALID, IO, OK, REFUSED, REPAIRED, USAGE};
 
 use mt_codec::string_layer::bch::{ALPHABET, bch_create_checksum_regular, bytes_to_5bit};
@@ -159,9 +160,12 @@ fn repair_r0_argv_material_is_warned_naming_mt_repair() {
         err.contains("mt repair --in FILE   (or mt repair < FILE)"),
         "the channel line must name `mt repair`: {err}"
     );
+    let steps = history_text::text("mt repair", std::env::consts::OS)
+        .iter()
+        .fold(String::new(), |all, l| all + "  " + l + "\n");
     assert!(
-        err.contains(&mnemonic_io_lib::remedy::history_purge_block("mt repair")),
-        "the purge recipe must match `mt repair`: {err}"
+        err.contains(&steps),
+        "the history steps must name `mt repair`: {err}"
     );
     assert!(!err.contains(&s[0]), "the material was echoed");
 }
@@ -282,8 +286,8 @@ fn repair_r1_corrected_complete_set_prints_canonical_strings_at_16() {
     for want in [
         format!("mt repair: CORRECTED — 6 chunks, set {id}, transaction re-derives its id."),
         "  These strings are CORRECTED, not verified. BCH repaired 2 chunks. A string".into(),
-        "  damaged in more than 4 places can be \"repaired\" into a different valid string,".into(),
-        "  and the id check does not cover the witness (the signatures).".into(),
+        "  damaged in more than 4 places can be \"repaired\" into a different valid string:".into(),
+        "  the id check finds that, all but 1 time in a million.".into(),
         "  KEEP the damaged plates. Do not discard or re-use them until this transaction".into(),
         "  has confirmed: they are the only evidence if a correction was wrong.".into(),
         "  Running mt verify on plates re-cut from these strings proves only that the".into(),
@@ -338,8 +342,8 @@ fn repair_r1_damaged_duplicate_only_is_16_with_its_own_lines() {
     assert_eq!(code, Some(REPAIRED), "{err}");
     assert_eq!(out, lines(&clean), "identical copies print one line");
     for want in [
-        "  No printed string needed correction. mt discarded a damaged copy of",
-        "  chunk 3 and printed the copy that needed none: re-cut the discarded plate.",
+        "  No printed string needed correction. mt left out a damaged copy of",
+        "  chunk 3 and printed the copy that needed none: re-cut the plate mt left out.",
         "  KEEP the damaged plates. Do not discard or re-use them until this transaction",
         "  Running mt verify on plates re-cut from these strings proves only that the",
     ] {
@@ -435,14 +439,13 @@ fn repair_r2_clean_notice_names_what_was_handled() {
 fn repair_r3_content_id_failure_after_correction_is_2_not_18() {
     let v = vector("even");
     let raw = common::hex_to_bytes(v["raw_hex"].as_str().unwrap());
-    let txid = v["txid"].as_str().unwrap();
+    let wtxid = v["wtxid"].as_str().unwrap();
     // The same set id, one chunk's bytes changed: every checksum holds, and
     // the reassembled transaction is not the one the id names.
-    // Byte 1 is the version's second byte: in the txid preimage, never in
-    // the witness, so the txid moves while the bytes still parse.
+    // Byte 1 is the version's second byte: the bytes still parse.
     let mut forged = raw.clone();
     forged[1] ^= 0x01;
-    let other = mt_codec::encode(&forged, txid).unwrap();
+    let other = mt_codec::encode(&forged, wtxid).unwrap();
     let mut s = strings("even");
     assert_ne!(other[0], s[0]);
     s[0] = other[0].clone();
@@ -543,6 +546,21 @@ fn repair_r4_the_final_chunk_alone_is_a_partial_set() {
     );
 }
 
+/// Two damaged duplicates take the plural notice, with the singular's verb.
+#[test]
+fn repair_r1_two_damaged_duplicates_say_left_out() {
+    let clean = strings("even");
+    let mut s = clean.clone();
+    s.push(damage_at(&clean[2], &[45]));
+    s.push(damage_at(&clean[4], &[45]));
+    let (code, _out, err) = repair(&[], &lines(&s));
+    assert_eq!(code, Some(REPAIRED), "{err}");
+    assert!(err.contains("mt left out damaged copies of"), "{err}");
+    assert!(err.contains("re-cut the plates mt left out."), "{err}");
+    assert!(!err.contains("mt discarded"), "{err}");
+    assert!(!err.contains("re-cut the discarded"), "{err}");
+}
+
 /// I4.1: §1.1's duplicate rule in a partial set.
 #[test]
 fn repair_r4_duplicates_in_a_partial_set() {
@@ -558,9 +576,9 @@ fn repair_r4_duplicates_in_a_partial_set() {
     );
     assert_eq!(code, Some(REPAIRED), "{err}");
     assert_eq!(out, lines(&[clean[1].clone()]));
-    assert!(err.contains("mt discarded a damaged copy of"), "{err}");
+    assert!(err.contains("mt left out a damaged copy of"), "{err}");
     // valid copies that differ: 2, nothing printed
-    let txid = "2dcf200000000000000000000000000000000000000000000000000000000000";
+    let txid = "d571700000000000000000000000000000000000000000000000000000000000";
     let raw = common::hex_to_bytes(vector("even")["raw_hex"].as_str().unwrap());
     let mut other = raw.clone();
     other[40] ^= 0xff;
@@ -576,7 +594,7 @@ fn repair_r4_duplicates_in_a_partial_set() {
 #[test]
 fn repair_r5_differing_copies_in_a_complete_set_are_2() {
     let clean = strings("even");
-    let txid = "2dcf200000000000000000000000000000000000000000000000000000000000";
+    let txid = "d571700000000000000000000000000000000000000000000000000000000000";
     let raw = common::hex_to_bytes(vector("even")["raw_hex"].as_str().unwrap());
     let mut other = raw.clone();
     other[40] ^= 0xff;

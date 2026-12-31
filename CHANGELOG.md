@@ -8,6 +8,15 @@ Releases under the `tech-manual-vX.Y.Z` tag namespace are documented inline belo
 
 ## [Unreleased]
 
+- **`mnemonic repair --mt1` checks the signatures against the set number** (mt-codec 0.6.0): the number is taken from the
+  wtxid, not the txid. A set in which a signature was put right into a wrong one is refused, all but 1 time in a million, and so
+  is a mixture of two signings of one payment. A whole set that `mt` 0.6.0 and earlier made is refused, unless its
+  transaction has no witness: make it again with a newer `mt`.
+- `repair --mt1` prints `SIGNED COPY <8 hex>` for a set with no string missing, the first 8 characters of its wtxid, to
+  compare with the plate. It warns of what is wrong with the transaction itself, such as a missing signature, one that
+  does not cover everything (a sighash type other than ALL), an amount sent to an `OP_RETURN`, two inputs that spend one
+  coin, or a script that asks for a later lock. The exit status is unchanged.
+- `repair --mt1` reads a file that begins with a UTF-8 byte order mark, and says of a UTF-16 file how to convert it.
 - **An `md1` card with keys holds the parent fingerprint of each key**, so `restore --md1` gives back the xpubs of the
   signers character for character. Make such cards again: this release does not read those of an earlier one, and an
   earlier release refuses the new ones.

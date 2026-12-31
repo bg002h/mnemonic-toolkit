@@ -97,12 +97,12 @@ fn run(args: &[&str], input: &str) -> Run {
 }
 
 fn encode_offline(input: &str, extra: &[&str]) -> Run {
-    let mut a = vec!["encode"];
+    let mut a = vec!["encode", "--offline"];
     a.extend_from_slice(extra);
     run(&a, input)
 }
 
-fn encode_offline_with(input: &str, cli: &str) -> Run {
+fn encode_beside(input: &str, cli: &str) -> Run {
     run(&["encode", "--bitcoin-cli", cli], input)
 }
 
@@ -323,7 +323,7 @@ fn bh1119_mt_i16_inspect_strings_warns_zero_outputs() {
     let tx = mutated_tx(|tx| tx.output.clear());
     let bytes = bitcoin::consensus::serialize(&tx);
     let strings =
-        mt_codec::string_layer::pipeline::encode(&bytes, &tx.compute_txid().to_string()).unwrap();
+        mt_codec::string_layer::pipeline::encode(&bytes, &tx.compute_wtxid().to_string()).unwrap();
     let r = inspect_offline(&strings.join("\n"), &[]);
     assert_warned_with(&r, ZERO_OUT);
 }
@@ -352,7 +352,7 @@ fn bh1119_mt_i16_decode_output_sum_overflow_does_not_panic() {
     });
     let bytes = bitcoin::consensus::serialize(&tx);
     let strings =
-        mt_codec::string_layer::pipeline::encode(&bytes, &tx.compute_txid().to_string()).unwrap();
+        mt_codec::string_layer::pipeline::encode(&bytes, &tx.compute_wtxid().to_string()).unwrap();
     let r = run(&["decode"], &strings.join("\n"));
     assert_ne!(r.code, Some(101), "decode panicked: {}", r.err);
     assert_eq!(r.code, Some(0), "stderr:\n{}", r.err);
@@ -506,7 +506,11 @@ fn bh1119_mt_i17_hash_mismatch_still_refused_first() {
 #[test]
 fn bh1119_mt_i17_existing_vout_still_encodes() {
     let (_, real_vout) = legacy_parent();
-    let r = encode_offline(&legacy_psbt(&[real_vout], None, false), &[]);
+    // Its keys are made up, so a node says that all is well.
+    let r = encode_beside(
+        &legacy_psbt(&[real_vout], None, false),
+        common::node_stub("", &[]).path().to_str().unwrap(),
+    );
     assert_eq!(r.code, Some(0), "stderr:\n{}", r.err);
     assert!(r.out.starts_with("mt1"), "no strings on stdout: {}", r.out);
     assert!(!r.err.contains("REFUSED"), "stderr:\n{}", r.err);
@@ -517,7 +521,7 @@ fn bh1119_mt_i16_inspect_strings_json_carries_the_warning_first() {
     let tx = mutated_tx(|tx| tx.output.clear());
     let bytes = bitcoin::consensus::serialize(&tx);
     let strings =
-        mt_codec::string_layer::pipeline::encode(&bytes, &tx.compute_txid().to_string()).unwrap();
+        mt_codec::string_layer::pipeline::encode(&bytes, &tx.compute_wtxid().to_string()).unwrap();
     let r = inspect_offline(&strings.join("\n"), &["--json"]);
     assert_eq!(r.code, Some(0), "stderr:\n{}", r.err);
     let v: serde_json::Value = serde_json::from_str(&r.out).expect("one JSON document");
@@ -535,7 +539,7 @@ fn bh1119_mt_i16_inspect_warning_is_first_on_stderr() {
     let bytes = bitcoin::consensus::serialize(&tx);
     let raw = to_hex(&bytes);
     let strings =
-        mt_codec::string_layer::pipeline::encode(&bytes, &tx.compute_txid().to_string()).unwrap();
+        mt_codec::string_layer::pipeline::encode(&bytes, &tx.compute_wtxid().to_string()).unwrap();
     for input in [raw, strings.join("\n")] {
         let r = inspect_offline(&input, &[]);
         let w = r.err.find(&warned(ZERO_OUT)).expect("range warning");
@@ -616,7 +620,7 @@ fn bh1119_mt_e8_overflow_input_sum_gives_legacy_warning_no_fee() {
 #[test]
 fn bh1119_mt_e8_unanswered_input_sum_overflow_prints_no_fee_figure() {
     let stub = common::node_stub(r#"{"bestblock": "00", "confirmations": 3}"#, &[]);
-    let r = encode_offline_with(E8_PSBT, stub.path().to_str().unwrap());
+    let r = encode_beside(E8_PSBT, stub.path().to_str().unwrap());
     assert_ne!(r.code, Some(101), "mt panicked: {}", r.err);
     assert!(!r.err.contains("panicked"), "stderr:\n{}", r.err);
     assert!(
@@ -624,11 +628,8 @@ fn bh1119_mt_e8_unanswered_input_sum_overflow_prints_no_fee_figure() {
         "a wrapped sum printed a fee; stderr:\n{}",
         r.err
     );
-    assert!(
-        r.err.lines().any(|l| l.starts_with("FEE       UNKNOWN")),
-        "no FEE UNKNOWN row; stderr:\n{}",
-        r.err
-    );
+    assert!(r.err.contains("signatures not checked: "), "{}", r.err);
+    assert!(r.out.is_empty(), "strings made");
 }
 
 /// A null gettxout is a successful lookup with no UTXO. The claimed
@@ -636,7 +637,7 @@ fn bh1119_mt_e8_unanswered_input_sum_overflow_prints_no_fee_figure() {
 #[test]
 fn mt18_null_claimed_overflow_keeps_both_claims_and_fee_unknown() {
     let stub = common::node_stub("", &[]);
-    let r = encode_offline_with(E8_PSBT, stub.path().to_str().unwrap());
+    let r = encode_beside(E8_PSBT, stub.path().to_str().unwrap());
     assert_eq!(r.code, Some(0), "{}", r.err);
     assert!(r.err.contains("STATUS    PENDING"), "{}", r.err);
     assert_eq!(
@@ -658,7 +659,10 @@ fn mt18_null_claimed_overflow_keeps_both_claims_and_fee_unknown() {
 #[test]
 fn encode_warns_about_a_source_script_match_in_a_bound_parent() {
     let (_, vout) = legacy_parent();
-    let r = encode_offline(&legacy_psbt(&[vout], None, false), &[]);
+    let r = encode_beside(
+        &legacy_psbt(&[vout], None, false),
+        common::node_stub("", &[]).path().to_str().unwrap(),
+    );
     assert_eq!(r.code, Some(0), "{}", r.err);
     assert!(
         r.err

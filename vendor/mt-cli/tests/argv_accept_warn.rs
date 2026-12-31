@@ -13,6 +13,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
 mod common;
+mod history_text;
 use common::argv_spellings;
 use common::exit::{INVALID, IO, OK, REFUSED, USAGE};
 
@@ -23,7 +24,18 @@ const E_TX_TAKEN: &str = "It was taken as transaction or PSBT input.";
 const E_MT1_NOT: &str = "It was not taken as mt1 input; the channel below names what reads it.";
 const E_TX_NOT: &str =
     "It was not taken as a transaction or PSBT; the channel below names what reads it.";
-const PURGE: &str = "TO PURGE WHAT ALREADY LEAKED";
+const PURGE: &str = "YOUR SHELL MAY HAVE KEPT THIS COMMAND";
+const NEW_TRANSACTION: &str = "For a transaction or an mt1 string, a new one alone does not help: whoever has a copy can send \
+                               the old one until one of its coins is spent in another transaction.";
+
+/// The history steps for `surface`, then `mt`'s own last line, two blanks in from the margin.
+fn history(surface: &str) -> String {
+    history_text::text(surface, std::env::consts::OS)
+        .iter()
+        .map(String::as_str)
+        .chain([NEW_TRANSACTION])
+        .fold(String::new(), |all, l| all + "  " + l + "\n")
+}
 
 fn warning(n: usize, l: usize, ending: &str) -> String {
     format!(
@@ -41,7 +53,7 @@ const CH_TX_VERIFY: &str =
     "mt verify --transaction FILE --in SET   (or mt verify --transaction FILE < SET)";
 
 /// The block that follows the last warning: the header, one line per warned
-/// kind (sorted, deduplicated, 8 spaces), a blank line, the purge block for
+/// kind (sorted, deduplicated, 8 spaces), a blank line, the history steps for
 /// `surface`, one blank line.
 fn tail(channels: &[&str], surface: &str) -> String {
     let mut c: Vec<String> = channels.iter().map(|s| s.to_string()).collect();
@@ -52,8 +64,8 @@ fn tail(channels: &[&str], surface: &str) -> String {
         t.push_str(&format!("        {l}\n"));
     }
     t.push('\n');
-    t.push_str(&mnemonic_io_lib::remedy::history_purge_block(surface));
-    t.push_str("\n\n");
+    t.push_str(&history(surface));
+    t.push('\n');
     t
 }
 
@@ -233,7 +245,7 @@ fn mt_argv_aw_03_verify_positional_set_used_and_warned() {
     assert!(r.err.starts_with(&h), "got:\n{}\nwant head:\n{h}", r.err);
     assert!(
         r.err
-            .contains("mt verify: OK — 6 chunks, set 0x2dcf2, transaction re-derives."),
+            .contains("mt verify: OK — 6 chunks, set 0xd5717, transaction re-derives."),
         "{}",
         r.err
     );
@@ -249,7 +261,7 @@ fn mt_argv_aw_04_inspect_positional_set_used_and_warned() {
     args.extend(fx.s.iter().map(String::as_str));
     let r = fx.run(&args);
     assert_eq!(r.rc, OK, "{}", r.err);
-    assert_eq!(lines(&r.out), 11, "{}", r.out);
+    assert_eq!(lines(&r.out), 12, "{}", r.out);
     let w: Vec<String> = (3..=8).map(|n| warning(n, 87, E_MT1_TAKEN)).collect();
     let h = head(&w, &[&ch_mt1("inspect")], "mt inspect");
     assert!(r.err.starts_with(&h), "got:\n{}\nwant head:\n{h}", r.err);
@@ -586,7 +598,11 @@ fn mt_argv_aw_20_no_spelling_of_a_bearer_argument_reaches_stderr() {
                 ("UPPERCASE", carrier.to_uppercase()),
             ] {
                 rows += 1;
-                let r = mt_run(&[verb, &arg], None, None);
+                let mut a = vec![verb, &arg];
+                if verb == "encode" {
+                    a.push("--offline");
+                }
+                let r = mt_run(&a, None, None);
                 let where_ = format!("{verb} / {class} / {spelling}");
                 let l = arg.chars().count();
                 assert!(
@@ -704,6 +720,9 @@ fn mt_argv_aw_22_reader_spellings_on_argv_warn_and_never_echo() {
                     a.push("--allow-argv-secret");
                 }
                 a.push(&sp.token);
+                if verb == "encode" {
+                    a.push("--offline");
+                }
                 let r = mt_run(&a, None, None);
                 let where_ = format!("{verb} / {} / override {allow}", sp.name);
                 let n = if allow { 3 } else { 2 };
@@ -960,7 +979,11 @@ fn conflict_purge_recipe_matches_the_typed_verb() {
     let r = fx.run(&["decode", "--in", "first.txt", "--in", dotted.as_str()]);
     assert_eq!(r.rc, USAGE);
     assert_eq!(r.err.matches(PURGE).count(), 1, "{}", r.err);
-    assert!(r.err.contains(r"sed -i '/\bmt decode\b/d'"), "{}", r.err);
+    assert!(
+        r.err.contains(r#"history delete --contains "mt decode""#),
+        "{}",
+        r.err
+    );
 }
 
 /// mt-argconflict-purge-after-footer: the purge paragraph stands before

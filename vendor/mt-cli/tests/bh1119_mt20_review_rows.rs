@@ -72,7 +72,7 @@ fn bh1119_mt_i1_set_with_wrong_id_and_trailing_byte_reports_the_id() {
     let other =
         bitcoin::consensus::deserialize::<bitcoin::Transaction>(&hex(&p5("raw_hex"))).unwrap();
     let strings: String =
-        mt_codec::string_layer::pipeline::encode(&bytes, &other.compute_txid().to_string())
+        mt_codec::string_layer::pipeline::encode(&bytes, &other.compute_wtxid().to_string())
             .unwrap()
             .iter()
             .map(|s| s.clone() + "\n")

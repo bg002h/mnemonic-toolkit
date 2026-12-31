@@ -123,7 +123,15 @@ fn finalized(
 }
 
 fn encode_psbt(b64: &str) -> std::process::Output {
-    run_in("encode", &[], b64)
+    run_in("encode", &["--offline"], b64)
+}
+
+/// The same beside a node that accepts every signature. The scripts here are made for
+/// the shape of what they hold, and most fail as scripts (§8.6 c).
+fn encode_judged(b64: &str) -> std::process::Output {
+    let node = common::node_stub("", &[]);
+    let cli = node.path().to_str().unwrap();
+    run_in("encode", &["--bitcoin-cli", cli], b64)
 }
 
 // ---- #1 ----------------------------------------------------------------------
@@ -321,7 +329,7 @@ fn bughunt_mt_01d_p2wpkh_two_elements_is_not_scriptpath() {
     let mut spk = vec![0x00, 0x14];
     spk.extend([0x44u8; 20]);
     let w = bitcoin::Witness::from_slice(&[ecdsa_sig(0x44, 0x01), pk33()]);
-    let out = encode_psbt(&finalized(bitcoin::ScriptBuf::from(spk), None, Some(w)));
+    let out = encode_judged(&finalized(bitcoin::ScriptBuf::from(spk), None, Some(w)));
     assert!(
         out.status.success(),
         "a signed P2WPKH input was refused:\n{}",
@@ -403,7 +411,7 @@ fn bughunt_mt_03c_small_int_before_sig_counts() {
         .push_slice(pb(redeem.as_bytes()))
         .into_script();
     let spk = bitcoin::ScriptBuf::new_p2sh(&redeem.script_hash());
-    let out = encode_psbt(&finalized(spk, Some(script_sig), None));
+    let out = encode_judged(&finalized(spk, Some(script_sig), None));
     assert!(
         out.status.success(),
         "a signed input with a leading OP_1 was refused:\n{}",
@@ -424,7 +432,7 @@ fn bughunt_mt_03d_pushdata4_sig_counts() {
     let spk = bitcoin::ScriptBuf::new_p2pkh(
         &<bitcoin::PubkeyHash as bitcoin::hashes::Hash>::from_byte_array([0x44; 20]),
     );
-    let out = encode_psbt(&finalized(spk, Some(bitcoin::ScriptBuf::from(ss)), None));
+    let out = encode_judged(&finalized(spk, Some(bitcoin::ScriptBuf::from(ss)), None));
     assert!(
         out.status.success(),
         "a signature pushed by OP_PUSHDATA4 was not counted:\n{}",
@@ -448,7 +456,7 @@ fn bughunt_mt_03e_uncompressed_p2pkh_encodes() {
     let spk = bitcoin::ScriptBuf::new_p2pkh(
         &<bitcoin::PubkeyHash as bitcoin::hashes::Hash>::from_byte_array([0x44; 20]),
     );
-    let out = encode_psbt(&finalized(spk, Some(bitcoin::ScriptBuf::from(ss)), None));
+    let out = encode_judged(&finalized(spk, Some(bitcoin::ScriptBuf::from(ss)), None));
     assert!(
         out.status.success(),
         "an uncompressed-key P2PKH input was refused:\n{}",
@@ -527,7 +535,7 @@ fn bughunt_mt_01h_taproot_scriptpath_two_sigs_encodes() {
         vec![0x51u8],
         control_block_65(),
     ]);
-    let out = encode_psbt(&finalized(p2tr_spk(), None, Some(w)));
+    let out = encode_judged(&finalized(p2tr_spk(), None, Some(w)));
     assert!(
         out.status.success(),
         "a signed taproot script path was refused:\n{}",
@@ -585,15 +593,17 @@ fn bughunt_mt_01j_two_element_scriptpath_der_shaped_script_refused() {
 #[test]
 fn bughunt_mt_05_txindex_unsynced_other_index_synced_is_unknown() {
     let script = r#"#!/bin/sh
-verb=""
+verb=""; arg=""
 while read -r line; do
-  if [ -z "$verb" ]; then verb="$line"; fi
+  if [ -z "$verb" ]; then verb="$line"; elif [ -z "$arg" ]; then arg="$line"; fi
 done
 case "$verb" in
   getblockcount) echo 963832 ;;
   getindexinfo)  echo '{"txindex": {"synced": false, "best_block_height": 10}, "basic block filter index": {"synced": true, "best_block_height": 963832}}' ;;
   gettxout)      exit 0 ;;
   getrawtransaction) exit 5 ;;
+  getnetworkinfo) echo '{"version": 320100}' ;;
+  signrawtransactionwithkey) echo '{"hex": "'"$arg"'", "complete": true}' ;;
   getblockchaininfo) echo '{"chain": "regtest", "mediantime": 1700000000}' ;;
   *) exit 1 ;;
 esac
@@ -642,15 +652,17 @@ fn inspect_with_indexinfo(reply: &str) -> (Option<i32>, String, String) {
         "the stub echoes the reply in single quotes"
     );
     let script = r#"#!/bin/sh
-verb=""
+verb=""; arg=""
 while read -r line; do
-  if [ -z "$verb" ]; then verb="$line"; fi
+  if [ -z "$verb" ]; then verb="$line"; elif [ -z "$arg" ]; then arg="$line"; fi
 done
 case "$verb" in
   getblockcount) echo 963832 ;;
   getindexinfo)  echo '@REPLY@' ;;
   gettxout)      exit 0 ;;
   getrawtransaction) exit 5 ;;
+  getnetworkinfo) echo '{"version": 320100}' ;;
+  signrawtransactionwithkey) echo '{"hex": "'"$arg"'", "complete": true}' ;;
   getblockchaininfo) echo '{"chain": "regtest", "mediantime": 1700000000}' ;;
   *) exit 1 ;;
 esac
@@ -1027,7 +1039,7 @@ fn bughunt_mt_03f_op1negate_before_sig_counts() {
     let mut spk = vec![0xa9u8, 0x14];
     spk.extend([0x44u8; 20]);
     spk.push(0x87);
-    let out = encode_psbt(&finalized(
+    let out = encode_judged(&finalized(
         bitcoin::ScriptBuf::from(spk),
         Some(bitcoin::ScriptBuf::from(ss)),
         None,
@@ -1106,7 +1118,7 @@ fn s2_b_op1negate_before_sig_encodes() {
     ss.extend(&sig);
     ss.push(33);
     ss.extend(pk33());
-    let out = encode_psbt(&finalized(
+    let out = encode_judged(&finalized(
         p2pkh_spk(),
         Some(bitcoin::ScriptBuf::from(ss)),
         None,
@@ -1121,7 +1133,7 @@ fn s2_b2_op16_before_sig_encodes() {
     ss.extend(&sig);
     ss.push(33);
     ss.extend(pk33());
-    let out = encode_psbt(&finalized(
+    let out = encode_judged(&finalized(
         p2pkh_spk(),
         Some(bitcoin::ScriptBuf::from(ss)),
         None,
@@ -1162,7 +1174,7 @@ fn s2_d_annex_signed_scriptpath_encodes() {
         control_block_65(),
         vec![0x50u8, 0xaa],
     ]);
-    let out = encode_psbt(&finalized(p2tr_spk(), None, Some(w)));
+    let out = encode_judged(&finalized(p2tr_spk(), None, Some(w)));
     assert!(out.status.success(), "{}", s(&out.stderr));
 }
 
@@ -1323,7 +1335,8 @@ fn bughunt_mt_10b_inspect_json_duplicate_text_is_exact() {
         w,
         vec![
             "no bitcoind reachable: nothing here is confirmed against the chain",
-            want
+            want,
+            "OUT       2 output(s)   (addresses shown as MAINNET — no node to ask)"
         ],
         "inspect --json warnings"
     );
@@ -1395,7 +1408,8 @@ fn bughunt_mt_10d_json_correction_entries_ordered_and_no_margin_left() {
         vec![
             "no bitcoind reachable: nothing here is confirmed against the chain".to_string(),
             want[0].clone(),
-            want[1].clone()
+            want[1].clone(),
+            "OUT       2 output(s)   (addresses shown as MAINNET — no node to ask)".to_string()
         ],
         "inspect --json warnings"
     );
@@ -1405,7 +1419,9 @@ fn bughunt_mt_10d_json_correction_entries_ordered_and_no_margin_left() {
     for (k, input) in [&bad, &dup].into_iter().enumerate() {
         let o = run_in("decode", &["--json"], &input.join("\n"));
         assert_eq!(o.status.code(), Some(REPAIRED), "decode: {}", s(&o.stderr));
-        let w = exact_warnings(&s(&o.stderr));
+        let mut w = exact_warnings(&s(&o.stderr));
+        // With no node the OUT row closes the array.
+        assert!(w.pop().unwrap().starts_with("OUT "), "{w:?}");
         let hits: Vec<String> = w.iter().filter(|x| is_needed(x)).cloned().collect();
         assert_eq!(hits, want, "decode --json correction entries: {w:?}");
         let first = w.iter().position(is_needed).unwrap();
@@ -1704,7 +1720,7 @@ fn verify_identical_unsigned_psbt_is_named() {
     let psbt = finalized(spk, None, Some(w));
     let f = tmp(&raw);
     let enc = mt()
-        .args(["encode", "--in"])
+        .args(["encode", "--offline", "--in"])
         .arg(f.path())
         .output()
         .unwrap();
@@ -1751,7 +1767,7 @@ fn mt_one_element_script_undefined_opcode() {
                 script_pubkey: bitcoin::ScriptBuf::from(vec![0x6a]),
             }],
         });
-        let out = run_in("encode", &[], &raw);
+        let out = run_in("encode", &["--offline"], &raw);
         assert!(out.status.success(), "{}", s(&out.stderr));
         s(&out.stderr).contains("input 0 may NOT be signed")
     };

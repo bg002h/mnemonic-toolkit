@@ -43,13 +43,12 @@ pub const LOCK_TIME_THRESHOLD: u32 = 500_000_000;
 /// on whether a node was reachable; that was removed as too complex, and the
 /// simplification is worth more than the accuracy it costs:
 ///
-/// - **The answer is deterministic.** Two runs of `mt`, on any two machines,
-///   with or without a node, produce the same engraved year for the same
-///   transaction. Branching would make a permanent number on steel depend on the
-///   operator's network.
+/// - **The year is deterministic.** Two runs of `mt`, on any two machines, with
+///   or without a node, engrave the same year for the same transaction, or none:
+///   a node naming a chain other than mainnet leaves it out ([`Reference`]).
 /// - **The accuracy difference is immaterial** at a granularity of one year.
 /// - It removes a whole class of question — what if the node disagrees, what if
-///   it is syncing, what if it is on another chain.
+///   it is syncing.
 pub const MT_REF_HEIGHT: u32 = 963_759;
 
 /// The reference tip's **median-time-past**, not its header `nTime`.
@@ -121,10 +120,60 @@ impl Relative {
         }
     }
 
-    /// The legend line, and the head of the report line.
-    pub fn legend(&self) -> String {
+    /// The head of the report's row.
+    pub fn row_head(&self) -> String {
         format!("RELATIVE LOCK {} ON INPUT {}", self.amount(), self.input)
     }
+}
+
+/// The widest line of the legend's lock field (§5).
+const LEGEND_WIDTH: usize = 35;
+
+/// The legend lines of one relative lock, which the inputs `on` carry. `all` says
+/// that every input of the transaction does.
+fn relative_legend(amount: &str, on: &[usize], all: bool) -> Vec<String> {
+    let pieces = match on {
+        _ if all => vec!["EACH INPUT: AFTER ITS COIN CONFIRMS".to_string()],
+        [one] => vec![
+            format!("ON INPUT {one}"),
+            "AFTER ITS COIN CONFIRMS".to_string(),
+        ],
+        _ => vec![
+            format!("ON INPUTS {}", input_ranges(on)),
+            "AFTER EACH COIN CONFIRMS".to_string(),
+        ],
+    };
+    let mut lines = vec![format!("RELATIVE LOCK {amount}")];
+    for piece in pieces {
+        match lines.last_mut() {
+            Some(l) if l.len() + 1 + piece.len() <= LEGEND_WIDTH => {
+                l.push(' ');
+                l.push_str(&piece);
+            }
+            _ => lines.extend(crate::refusal::wrap(&piece, LEGEND_WIDTH)),
+        }
+    }
+    lines
+}
+
+/// `0, 2-4, 6`: ascending indexes, a run of three or more as a range.
+fn input_ranges(on: &[usize]) -> String {
+    let mut parts = Vec::new();
+    let mut i = 0;
+    while i < on.len() {
+        let mut j = i;
+        while j + 1 < on.len() && on[j + 1] == on[j] + 1 {
+            j += 1;
+        }
+        if j - i >= 2 {
+            parts.push(format!("{}-{}", on[i], on[j]));
+            i = j + 1;
+        } else {
+            parts.push(on[i].to_string());
+            i += 1;
+        }
+    }
+    parts.join(", ")
 }
 
 /// Every input's BIP-68 relative lock, in input order.
@@ -158,6 +207,33 @@ pub fn read_relative(tx: &Transaction) -> Vec<Relative> {
         .collect()
 }
 
+/// Whether the reference pair, which is MAINNET's, speaks about the chain this
+/// transaction is for: it gates the season and the below-reference warning.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum Reference {
+    /// No node: the chain is not known, and the warning says "If this is a
+    /// mainnet transaction,".
+    #[default]
+    NoNode,
+    /// A node naming mainnet. Also a node that named no chain mt knows.
+    Mainnet,
+    /// A node naming another chain: no season and no warning.
+    OtherChain,
+}
+
+impl Reference {
+    /// From what a node said about its chain; `None` when there is no node.
+    pub(crate) fn of(reply: Option<crate::node::ChainReply>) -> Self {
+        use crate::node::ChainReply;
+        match reply {
+            None => Self::NoNode,
+            Some(ChainReply::Known(bitcoin::Network::Bitcoin))
+            | Some(ChainReply::Unrecognised | ChainReply::NotSaid) => Self::Mainnet,
+            Some(ChainReply::Known(_)) => Self::OtherChain,
+        }
+    }
+}
+
 /// Both readings of the lock fields: `nLockTime` (with every input's
 /// `nSequence` deciding whether it is enforced) and each input's BIP-68
 /// relative lock.
@@ -167,6 +243,11 @@ pub struct Locks {
     pub absolute: Lock,
     /// Each input's relative lock, in input order. Empty when none is set.
     pub relative: Vec<Relative>,
+    /// How many inputs the transaction has, locked or not.
+    pub inputs: usize,
+    /// Whether the mainnet reference pair applies. Set once a node has been
+    /// asked; [`read`] knows of none.
+    pub reference: Reference,
 }
 
 #[cfg(test)]
@@ -175,6 +256,8 @@ impl From<Lock> for Locks {
         Self {
             absolute,
             relative: Vec::new(),
+            inputs: 0,
+            reference: Reference::NoNode,
         }
     }
 }
@@ -185,6 +268,8 @@ pub fn read(tx: &Transaction) -> Locks {
     Locks {
         absolute: read_absolute(tx),
         relative: read_relative(tx),
+        inputs: tx.input.len(),
+        reference: Reference::NoNode,
     }
 }
 
@@ -269,17 +354,21 @@ impl Lock {
     /// decides that, so this is never engraved alone beside a relative lock.
     /// Engraving `IMMEDIATELY SPENDABLE` instead would be a positive claim about
     /// spendability that `mt` cannot substantiate: it does not evaluate scripts.
-    fn legend(&self) -> String {
+    fn legend(&self, reference: Reference) -> String {
         match *self {
             // Both states, one spelling, 11 characters, normative everywhere.
             Lock::None | Lock::NotEnforced(_) => "NO TIMELOCK".to_string(),
-            Lock::Height(n) => match season_year(n) {
-                // A lock already behind this build's reference gets the height
-                // and NO estimate: there is no future date to name, and a past
-                // year on steel is worse than silence.
-                None => format!("LOCKED TO BLOCK {n}"),
-                Some((season, year)) => format!("LOCKED TO BLOCK {n} ~{season} {year}"),
-            },
+            // A season projected from mainnet's pair says nothing of another
+            // chain's heights.
+            Lock::Height(n) => {
+                match season_year(n).filter(|_| reference != Reference::OtherChain) {
+                    // A lock already behind this build's reference gets the height
+                    // and NO estimate: there is no future date to name, and a past
+                    // year on steel is worse than silence.
+                    None => format!("LOCKED TO BLOCK {n}"),
+                    Some((season, year)) => format!("LOCKED TO BLOCK {n} ~{season} {year}"),
+                }
+            }
             Lock::Time(t) => format!("LOCKED UNTIL {}", iso_minutes(u64::from(t))),
         }
     }
@@ -321,7 +410,7 @@ impl Locks {
             rows.push(self.absolute.report_row(chain));
         }
         for r in &self.relative {
-            rows.push(format!("{}  after its coin confirms", r.legend()));
+            rows.push(format!("{}  after its coin confirms", r.row_head()));
         }
         // BIP-68 counts a 512-second lock in median-time-past (BIP-113's),
         // not from the time stamp of the block that confirmed the coin.
@@ -341,36 +430,76 @@ impl Locks {
         rows
     }
 
-    /// The **engraved legend** lines: the `nLockTime` line, then one
-    /// `RELATIVE LOCK` line per relative-locked input. The `nLockTime` line is
-    /// dropped only where it would read `NO TIMELOCK` beside a relative lock,
-    /// which would put a falsehood on steel.
+    /// The **engraved legend** lines: the `nLockTime` line, then each different
+    /// relative lock once, in input order, with its inputs and what it is counted
+    /// from, no line of a relative lock wider than [`LEGEND_WIDTH`] (the
+    /// `nLockTime` line with a height of seven digits and a season has 36
+    /// characters). The `nLockTime` line is dropped only where it would read
+    /// `NO TIMELOCK` beside a relative lock, which would put a falsehood on
+    /// steel.
     pub fn legend(&self) -> Vec<String> {
         let mut lines = Vec::new();
         let absolute_locks = !matches!(self.absolute, Lock::None | Lock::NotEnforced(_));
         if absolute_locks || self.relative.is_empty() {
-            lines.push(self.absolute.legend());
+            lines.push(self.absolute.legend(self.reference));
         }
-        lines.extend(self.relative.iter().map(Relative::legend));
+        let mut groups: Vec<(String, Vec<usize>)> = Vec::new();
+        for r in &self.relative {
+            let amount = r.amount();
+            match groups.iter_mut().find(|(a, _)| *a == amount) {
+                Some((_, on)) => on.push(r.input),
+                None => groups.push((amount, vec![r.input])),
+            }
+        }
+        for (amount, on) in &groups {
+            let all = self.inputs >= 2 && on.len() == self.inputs;
+            lines.extend(relative_legend(amount, on, all));
+        }
         lines
+    }
+
+    /// An `nLockTime` that locks nothing, because every input is final. The report's
+    /// row says it too, but `--quiet` drops the row, and the plate says `NO TIMELOCK`.
+    pub fn not_enforced_warning(&self) -> Option<crate::refusal::Warning> {
+        let Lock::NotEnforced(n) = self.absolute else {
+            return None;
+        };
+        let until = if n < LOCK_TIME_THRESHOLD {
+            format!("block {n}")
+        } else {
+            iso_minutes(u64::from(n))
+        };
+        Some(crate::refusal::Warning::new(
+            format!("the time lock does NOT work: nLockTime {n} is ignored."),
+            format!(
+                "Every input has the sequence number 0xffffffff, and then Bitcoin does not \
+                 look at nLockTime. Whoever holds the plate does not have to wait (or can never \
+                 send it, where the script of a coin asks for a time lock itself). If the \
+                 payment is meant to wait until {until}, do not cut the plate: build the \
+                 transaction again with the sequence number 0xfffffffe in at least one input, \
+                 and sign it. Then destroy every copy of this one, for it may still be sent at \
+                 once."
+            ),
+        ))
     }
 
     /// §8.4's negative-subtraction warning. When an input also carries a
     /// relative lock, the warning does not say "spendable now": that lock
     /// still binds.
     pub fn below_reference_warning(&self) -> Option<crate::refusal::Warning> {
-        let w = self.absolute.below_reference_warning()?;
-        if self.relative.is_empty() {
-            return Some(w);
+        if self.reference == Reference::OtherChain {
+            return None;
         }
-        let Lock::Height(n) = self.absolute else {
-            return Some(w);
-        };
-        Some(crate::refusal::Warning::new(
-            format!("nLockTime {n} is BELOW this build's reference height {MT_REF_HEIGHT}."),
-            "Its nLockTime passed before mt was built, but this transaction also \
-             carries a RELATIVE LOCK (see the LOCKTIME row), which still binds.",
-        ))
+        let mut w = self.absolute.below_reference_warning()?;
+        if !self.relative.is_empty() {
+            w.body = "Its nLockTime passed before mt was built, but this transaction also \
+                      carries a RELATIVE LOCK (see the LOCKTIME row), which still binds."
+                .to_string();
+        }
+        if self.reference == Reference::NoNode {
+            w.headline = format!("If this is a mainnet transaction, {}", w.headline);
+        }
+        Some(w)
     }
 }
 
@@ -580,7 +709,13 @@ mod tests {
                 time: false
             }]
         );
-        assert_eq!(l.legend(), vec!["RELATIVE LOCK 32768 BLOCKS ON INPUT 0"]);
+        assert_eq!(
+            l.legend(),
+            vec![
+                "RELATIVE LOCK 32768 BLOCKS",
+                "ON INPUT 0 AFTER ITS COIN CONFIRMS"
+            ]
+        );
         assert!(!l.is_unlocked());
         let rows = l.report_rows(Chain::default());
         assert_eq!(rows.len(), 1, "{rows:?}");
@@ -594,7 +729,13 @@ mod tests {
     #[test]
     fn bh1125_t1_bit_22_is_units_of_512_seconds_and_only_16_bits_count() {
         let l = read(&tx_with(2, &[0x0040_0064 | 0x0001_0000], 0));
-        assert_eq!(l.legend(), vec!["RELATIVE LOCK 51200 SECONDS ON INPUT 0"]);
+        assert_eq!(
+            l.legend(),
+            vec![
+                "RELATIVE LOCK 51200 SECONDS",
+                "ON INPUT 0 AFTER ITS COIN CONFIRMS"
+            ]
+        );
     }
 
     /// What is NOT a relative lock: version 1 (BIP-68 does not apply), the
@@ -615,7 +756,13 @@ mod tests {
         }
         // Core reads the signed version UNSIGNED: a high-bit version is >= 2.
         let l = read(&tx_with(-1, &[0x0000_0010], 0));
-        assert_eq!(l.legend(), vec!["RELATIVE LOCK 16 BLOCKS ON INPUT 0"]);
+        assert_eq!(
+            l.legend(),
+            vec![
+                "RELATIVE LOCK 16 BLOCKS ON INPUT 0",
+                "AFTER ITS COIN CONFIRMS"
+            ]
+        );
     }
 
     /// Both locks at once: the `nLockTime` line stays, and each locked input
@@ -628,6 +775,7 @@ mod tests {
             vec![
                 "LOCKED TO BLOCK 1383520 ~SUMMER 2034".to_string(),
                 "RELATIVE LOCK 144 BLOCKS ON INPUT 1".to_string(),
+                "AFTER ITS COIN CONFIRMS".to_string(),
             ]
         );
         let rows = l.report_rows(Chain::default());

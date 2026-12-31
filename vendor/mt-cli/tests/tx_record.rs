@@ -110,7 +110,7 @@ fn tmp_with(bytes: &[u8]) -> tempfile::NamedTempFile {
 fn encode(args: &[&str], hexstr: &str) -> assert_cmd::assert::Assert {
     let f = tmp_with(hexstr.as_bytes());
     let mut c = mt();
-    c.arg("encode");
+    c.args(["encode", "--offline"]);
     c.args(args.iter());
     c.env("PATH", "/nonexistent");
     c.arg("--in").arg(f.path()).assert()
@@ -211,8 +211,8 @@ fn a_failing_run_contributes_nothing_to_stdout() {
 ///   — BCH per-string correction, on an artifact carrying no `mt1` string;
 /// - *"Type the strings back from the steel and run `mt verify`"* — you cannot
 ///   type a QR symbol back, and there are no strings on the plate;
-/// - `CUT 6 strings, 522 characters` and `PREFIX all 6 strings begin mt1p9h8jqq9`;
-/// - a legend reading `FORMAT: mt1 codex32` and *"on EACH plate, its number:
+/// - `CUT 6 strings, 522 characters` and `PREFIX all 6 strings begin mt1p64chqq9`;
+/// - a legend reading `FORMAT: mt1 - github.com/bg002h/mnemonic-transaction` and *"on EACH plate, its number:
 ///   1/6, 2/6, … 6/6"* — for a job that produces one plate of a different kind.
 ///
 /// Every one of those is an instruction for a **21-minute-per-plate,
@@ -231,7 +231,7 @@ fn the_qr_form_does_not_describe_the_mt1_strings_it_did_not_emit() {
         "corrects up to 4 wrong CHARACTERS",
         "typed-from-steel",
         "mt verify <",
-        "mt1 codex32",
+        "mt1 - github.com/bg002h/mnemonic-transaction",
         "1/6",
         "CUT       6 strings",
         "PREFIX    all 6 strings",
@@ -262,7 +262,7 @@ fn the_qr_form_does_not_describe_the_mt1_strings_it_did_not_emit() {
         "corrects up to 4 wrong CHARACTERS",
         "typed-from-steel",
         "mt verify",
-        "mt1 codex32",
+        "mt1 - github.com/bg002h/mnemonic-transaction",
         "1/6",
         "CUT       6 strings",
         "PREFIX    all 6 strings",
@@ -337,8 +337,17 @@ fn the_qr_advice_works_from_the_scanned_bytes() {
     let commands: Vec<&str> = err
         .lines()
         .map(str::trim)
-        .filter(|l| l.starts_with("xxd ") || l.starts_with("mt inspect") || l.contains("| mt "))
+        .filter(|l| {
+            ["umask ", "xxd ", "mt inspect"]
+                .iter()
+                .any(|c| l.starts_with(c))
+                || l.contains("| mt ")
+        })
         .collect();
+    // The lines are typed into one shell, so an `umask` holds for the next.
+    let umask = commands[0];
+    assert_eq!(umask, "umask 077");
+    let commands = &commands[1..];
 
     let dir = tempfile::tempdir().unwrap();
     let converts = commands.iter().any(|l| l.starts_with("xxd "));
@@ -351,9 +360,10 @@ fn the_qr_advice_works_from_the_scanned_bytes() {
     std::fs::write(dir.path().join("tx.psbt"), raw_hex).unwrap();
 
     let mut last = String::new();
-    for line in &commands {
+    for line in commands {
+        let typed = format!("{umask}\n{}", line.replace("mt ", "\"$MT\" "));
         let out = std::process::Command::new("/bin/sh")
-            .args(["-c", &line.replace("mt ", "\"$MT\" ")])
+            .args(["-c", &typed])
             .env("MT", assert_cmd::cargo::cargo_bin("mt"))
             // `xxd` is found here; the `mt` lines name the binary under test.
             .env(
@@ -370,6 +380,12 @@ fn the_qr_advice_works_from_the_scanned_bytes() {
         last = String::from_utf8_lossy(&out.stderr).to_string();
         assert_eq!(out.status.code(), Some(0), "{line}: {last}");
     }
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let made = std::fs::metadata(dir.path().join("scanned.hex")).unwrap();
+        assert_eq!(made.permissions().mode() & 0o077, 0);
+    }
     let last = last.trim_end().lines().last().unwrap().trim();
     assert!(last.starts_with("--transaction matches"), "{last}");
 }
@@ -383,7 +399,8 @@ fn the_qr_advice_names_the_conversion() {
     let words = err.split_whitespace().collect::<Vec<_>>().join(" ");
     let note = "SCAN the cut symbol with an ordinary QR reader. \
                 The QR holds the raw transaction bytes. If your reader saves those \
-                bytes, write them as hex first: xxd -p scanned.bin > scanned.hex \
+                bytes, write them as hex first. The first line keeps other users from \
+                reading the file: umask 077 xxd -p scanned.bin > scanned.hex \
                 mt refuses the unconverted bytes; that refusal says nothing against \
                 the plate. Then run: mt inspect --in scanned.hex";
     assert!(words.contains(note), "{err}");
@@ -454,7 +471,7 @@ fn the_world_readable_refusal_names_the_artifact_this_run_made() {
         let handle = std::fs::File::create(&sink).unwrap();
         std::fs::set_permissions(&sink, std::fs::Permissions::from_mode(0o644)).unwrap();
         let o = std::process::Command::new(assert_cmd::cargo::cargo_bin("mt"))
-            .arg("encode")
+            .args(["encode", "--offline"])
             .args(extra.iter())
             .env("PATH", "/nonexistent")
             .arg("--in")
@@ -582,7 +599,7 @@ fn the_world_readable_refusal_states_the_mode_and_claims_no_more() {
     let handle = std::fs::File::create(&sink).unwrap();
     std::fs::set_permissions(&sink, std::fs::Permissions::from_mode(0o644)).unwrap();
     let o = std::process::Command::new(assert_cmd::cargo::cargo_bin("mt"))
-        .args(["encode", "--qr"])
+        .args(["encode", "--offline", "--qr"])
         .env("PATH", "/nonexistent")
         .arg("--in")
         .arg(f.path())

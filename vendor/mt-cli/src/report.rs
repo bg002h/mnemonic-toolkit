@@ -95,7 +95,9 @@ pub enum Status {
     Live,
     /// An input was spent and its parent is **confirmed** — someone else took it.
     Dead,
-    /// An input's parent has not confirmed. The plate may still become live.
+    /// The node knows no confirmed parent for an input: the parent is in the
+    /// mempool, or a synced index has no record of it. The plate may still
+    /// become live.
     Pending,
     /// No node reachable at all.
     Unknown,
@@ -136,8 +138,13 @@ impl Status {
                 "LIVE — every input unspent in the UTXO set (mempool not consulted;\n          \
                  a conflicting spend may already be in flight)"
             }
-            Self::Dead => "DEAD — an input was spent by someone else. The engraving is scrap",
-            Self::Pending => "PENDING — a parent has not confirmed. This may still become live",
+            Self::Dead => {
+                "DEAD — an input was spent by another transaction. The engraving is scrap"
+            }
+            Self::Pending => {
+                "PENDING — this node knows no confirmed parent for an input.\n          \
+                 If the node is still syncing, wait and run mt again"
+            }
             Self::Unknown if crate::node::is_offline() => "UNKNOWN — --offline: no node was asked",
             Self::Unknown => "UNKNOWN — no node reachable",
             Self::Indeterminate => {
@@ -150,6 +157,37 @@ impl Status {
                 "UNKNOWN — an input is not in the UTXO set, its parent confirmed, and this\n                           node has not reported its -txindex synced: mt cannot tell whether this\n                           transaction is already mined or someone else spent the input. mt will\n                           not guess DEAD. Run mt again once getindexinfo shows the txindex synced\n                           (Bitcoin Core before 0.21 has no getindexinfo: point mt at a newer node)"
             }
         }
+    }
+}
+
+/// What a legacy payment that looks dead may be, and what a second payment is then.
+pub const MAY_BE_THIS_ONE: &str = "It may be this very payment: with a legacy input a transaction \
+     can confirm under another txid. Look for its outputs before you pay again, or you pay twice.";
+
+/// A payment that is done, can never be made, or has to wait: said as a warning, for
+/// `--quiet` prints no `STATUS` row.
+pub fn status_warning(status: Status, tx: &Transaction) -> Option<crate::refusal::Warning> {
+    use crate::refusal::Warning;
+    match status {
+        Status::AlreadyConfirmed => Some(Warning::new(
+            "this transaction is already in a block.",
+            "The payment is done: there is nothing left to send or to engrave.",
+        )),
+        Status::Dead => Some(Warning::new(
+            "another transaction spent an input of this one, so it can never be sent.",
+            if tx.input.iter().any(|i| i.witness.is_empty()) {
+                format!("The engraving is scrap. {MAY_BE_THIS_ONE}")
+            } else {
+                "The engraving is scrap.".to_string()
+            },
+        )),
+        Status::Pending => Some(Warning::new(
+            "an input spends a coin that is not in a block yet.",
+            "This transaction cannot confirm before the one that makes the coin does. If \
+             that one never does, this one is worth nothing. Check that the node is on \
+             this transaction's network: one of another network knows none of its coins.",
+        )),
+        _ => None,
     }
 }
 
@@ -196,6 +234,14 @@ pub struct Report {
     pub inputs: Vec<(String, Option<u64>, Provenance)>,
     /// Liveness.
     pub status: Status,
+    /// [`signed_copy`] of the transaction, or `None` where it is not signed yet: a
+    /// PSBT that is not finalized.
+    pub signed_copy: Option<String>,
+    /// The virtual size, for the fee rate, or `None` where it is not final: a PSBT
+    /// that is not finalized, or an input that is empty, gets larger when it is signed.
+    pub vsize: Option<usize>,
+    /// The script of the output each input spends, where a node named it.
+    pub spent_scripts: Vec<Option<bitcoin::ScriptBuf>>,
 }
 
 impl Report {
@@ -221,7 +267,7 @@ impl Report {
         // back to mainnet and SAYS SO in the row — an address rendered under the
         // wrong HRP is not an address anywhere, and silently showing one is
         // worse than admitting the assumption.
-        let chain_reply = node.map(Node::chain);
+        let chain_reply = readings.as_deref_mut().map(crate::node::Readings::chain);
         let chain = match chain_reply {
             Some(crate::node::ChainReply::Known(n)) => Some(n),
             _ => None,
@@ -239,6 +285,7 @@ impl Report {
         let mut any_index_not_synced = false;
 
         let mut inputs = Vec::new();
+        let mut spent_scripts = vec![None; tx.input.len()];
         // None once the known values overflow u64: no total, so no fee figure.
         let mut total_in: Option<u64> = Some(0);
         let mut all_known = true;
@@ -252,7 +299,10 @@ impl Report {
             let op = format!("{}:{}", i.previous_output.txid, i.previous_output.vout);
             match readings.as_deref_mut() {
                 Some(n) => {
-                    match n.txout(&i.previous_output.txid.to_string(), i.previous_output.vout) {
+                    let prev = i.previous_output.txid.to_string();
+                    let (coin, _) = n.coin(&prev, i.previous_output.vout);
+                    spent_scripts[idx as usize] = n.spent_script(&prev, i.previous_output.vout);
+                    match coin {
                         Utxo::Unspent(sats) => {
                             total_in = total_in.and_then(|t| t.checked_add(sats));
                             inputs.push((op, Some(sats), Provenance::ChainFetched));
@@ -414,7 +464,10 @@ impl Report {
             // for a transaction whose every input is final -- one anybody can
             // broadcast today, and §8.4 calls that the worst failure available.
             locktime: (
-                locktime::read(tx),
+                Locks {
+                    reference: locktime::Reference::of(chain_reply),
+                    ..locktime::read(tx)
+                },
                 Chain {
                     height: node.and_then(Node::block_count),
                     // Only fetched when a timestamp lock actually needs it:
@@ -428,6 +481,35 @@ impl Report {
             ),
             inputs,
             status,
+            signed_copy: Some(signed_copy(tx)),
+            vsize: tx
+                .input
+                .iter()
+                .all(|i| !i.script_sig.is_empty() || !i.witness.is_empty())
+                .then(|| tx.vsize()),
+            spent_scripts,
+        }
+    }
+
+    /// The `OUT` row: how many outputs, and on which chain their addresses
+    /// are shown when that is not simply the node's mainnet.
+    fn out_row(&self) -> String {
+        let count = self.outputs.len();
+        match self.network {
+            Some(bitcoin::Network::Bitcoin) => format!("OUT       {count} output(s)"),
+            Some(n) => format!("OUT       {count} output(s)   ({n})"),
+            None => {
+                let why = match self.chain_reply {
+                    Some(crate::node::ChainReply::Unrecognised) => {
+                        "the node named a chain mt does not know"
+                    }
+                    Some(crate::node::ChainReply::NotSaid) => {
+                        "the node did not say which chain it is on"
+                    }
+                    _ => "no node to ask",
+                };
+                format!("OUT       {count} output(s)   (addresses shown as MAINNET — {why})")
+            }
         }
     }
 
@@ -453,34 +535,28 @@ impl Report {
             let _ = writeln!(s, "TX        {}", self.txid);
         }
 
-        let _ = match self.network {
-            None if self.chain_reply == Some(crate::node::ChainReply::Unrecognised) => writeln!(
-                s,
-                "OUT       {} output(s)   (addresses shown as MAINNET — the node named a chain mt does not know)",
-                self.outputs.len()
-            ),
-            None if self.chain_reply == Some(crate::node::ChainReply::NotSaid) => writeln!(
-                s,
-                "OUT       {} output(s)   (addresses shown as MAINNET — the node did not say which chain it is on)",
-                self.outputs.len()
-            ),
-            Some(bitcoin::Network::Bitcoin) | None if self.network.is_none() => writeln!(
-                s,
-                "OUT       {} output(s)   (addresses shown as MAINNET — no node to ask)",
-                self.outputs.len()
-            ),
-            Some(n) if n != bitcoin::Network::Bitcoin => {
-                writeln!(s, "OUT       {} output(s)   ({n})", self.outputs.len())
+        match &self.signed_copy {
+            Some(n) => {
+                let _ = writeln!(s, "SIGNED COPY {n}");
             }
-            _ => writeln!(s, "OUT       {} output(s)", self.outputs.len()),
-        };
+            None => {
+                let _ = writeln!(s, "SIGNED COPY UNKNOWN   (this PSBT is not finalized)");
+            }
+        }
+
+        let _ = writeln!(s, "{}", self.out_row());
         for (addr, sats) in &self.outputs {
             let _ = writeln!(s, "            {addr}   {}", btc(*sats));
         }
 
+        // The rate only where the size is final: signing makes a PSBT larger.
+        let rate = |sats: u64| match self.vsize {
+            Some(vb) => format!("   ({:.1} sat/vB over {vb} vB)", sats as f64 / vb as f64),
+            None => String::new(),
+        };
         match self.fee {
             Some((sats, p)) if p.is_verified() => {
-                let _ = writeln!(s, "FEE       {}", btc(sats));
+                let _ = writeln!(s, "FEE       {}{}", btc(sats), rate(sats));
             }
             Some((sats, _)) => {
                 let qualifier = if self.inputs.iter().any(|(_, _, prov)| prov.is_verified()) {
@@ -488,7 +564,12 @@ impl Report {
                 } else {
                     "no input value verified"
                 };
-                let _ = writeln!(s, "FEE       {}   (CLAIMED — {qualifier})", btc(sats));
+                let _ = writeln!(
+                    s,
+                    "FEE       {}{}   (CLAIMED — {qualifier})",
+                    btc(sats),
+                    rate(sats)
+                );
             }
             None => {
                 let _ = writeln!(
@@ -522,6 +603,13 @@ impl Report {
         let _ = writeln!(s, "STATUS    {}", self.status.render());
         s
     }
+}
+
+/// The check number of the whole signed transaction: the first 8 characters of its
+/// wtxid. Its first 5 are the set number of the strings; a QR plate has no other
+/// number that covers the signatures.
+pub fn signed_copy(tx: &Transaction) -> String {
+    tx.compute_wtxid().to_string().chars().take(8).collect()
 }
 
 fn btc(sats: u64) -> String {
@@ -562,6 +650,11 @@ pub fn render_json(r: &Report, warnings: &[String]) -> String {
     let _ = writeln!(s, "{{");
     let _ = writeln!(s, "  \"txid\": \"{}\",", esc(&r.txid));
     let _ = writeln!(s, "  \"txid_provisional\": {},", r.txid_provisional);
+    let copy = r
+        .signed_copy
+        .as_ref()
+        .map_or("null".into(), |n| format!("\"{n}\""));
+    let _ = writeln!(s, "  \"signed_copy\": {copy},");
     match r.set {
         Some((n, _)) => {
             let _ = writeln!(s, "  \"strings\": {n},");
@@ -576,6 +669,19 @@ pub fn render_json(r: &Report, warnings: &[String]) -> String {
         }
         None => {
             let _ = writeln!(s, "  \"set_prefix\": null,");
+        }
+    }
+    // The chain the node named, in the text report's words. `null` is the
+    // MAINNET assumption, and the OUT row joins the warnings below.
+    match r.network {
+        Some(bitcoin::Network::Bitcoin) => {
+            let _ = writeln!(s, "  \"network\": \"MAINNET\",");
+        }
+        Some(n) => {
+            let _ = writeln!(s, "  \"network\": \"{n}\",");
+        }
+        None => {
+            let _ = writeln!(s, "  \"network\": null,");
         }
     }
     let _ = writeln!(s, "  \"outputs\": [");
@@ -644,6 +750,10 @@ pub fn render_json(r: &Report, warnings: &[String]) -> String {
     // does not parse -- in the tool's core offline scenario. A machine-readable
     // flag whose output must be sliced before it parses is not machine-readable.
     let _ = writeln!(s, "  \"warnings\": [");
+    let mut warnings = warnings.to_vec();
+    if r.network.is_none() {
+        warnings.push(r.out_row());
+    }
     for (i, w) in warnings.iter().enumerate() {
         let comma = if i + 1 == warnings.len() { "" } else { "," };
         let _ = writeln!(s, "    \"{}\"{comma}", esc(w));
@@ -696,6 +806,7 @@ pub fn no_node_warning(
     txid: &str,
     has_legacy: bool,
     fee_known: bool,
+    coins: &[(String, Option<u64>, Provenance)],
     from: ReadFrom,
 ) -> String {
     let mut s = String::new();
@@ -776,20 +887,42 @@ pub fn no_node_warning(
     } else {
         "ALL FOUR AT ONCE"
     };
-    let _ = writeln!(s, "         TO RESOLVE {resolves}, either:");
+    let _ = writeln!(s, "         TO RESOLVE {resolves}:");
     if crate::node::is_offline() {
         let _ = writeln!(
             s,
-            "           - run mt inspect again without --offline, with a bitcoind reachable, or"
+            "           - run mt inspect again without --offline, with a bitcoind reachable"
         );
     } else {
         let _ = writeln!(
             s,
-            "           - run mt inspect again with a bitcoind reachable, or"
+            "           - run mt inspect again with a bitcoind reachable"
         );
     }
-    let _ = writeln!(s, "           - look this txid up in any block explorer:");
+    let _ = writeln!(s);
+    let _ = writeln!(s, "         WITHOUT A NODE, look up in any block explorer:");
+    let _ = writeln!(
+        s,
+        "           - this txid. If it is there, the payment was sent. \"Not found\" is\n\
+         \x20            what a transaction that was never sent looks like: it says nothing\n\
+         \x20            of the coins"
+    );
     let _ = writeln!(s, "               {txid}");
+    let _ = writeln!(
+        s,
+        "           - the coins it spends: was one of them spent already?"
+    );
+    const NAMED: usize = 10;
+    for (coin, _, _) in coins.iter().take(NAMED) {
+        let _ = writeln!(s, "               {coin}");
+    }
+    if coins.len() > NAMED {
+        let _ = writeln!(
+            s,
+            "               and {} more: mt inspect --json lists them all",
+            coins.len() - NAMED
+        );
+    }
     // §10.20's caveat, at the ONE moment it is asked: the explorer has just been
     // named, and "no such transaction" is about to look like lost money.
     // ONLY WHERE IT CAN HAPPEN. Third-party malleability is a LEGACY-input
@@ -829,6 +962,9 @@ mod tests {
                 locktime: (lt.into(), Chain { height: h, mtp: h }),
                 inputs: vec![],
                 status: Status::Unknown,
+                signed_copy: None,
+                vsize: None,
+                spent_scripts: vec![],
             };
             let out = r.render();
             assert!(
@@ -858,16 +994,28 @@ mod tests {
             locktime: (Lock::Height(900_000).into(), Chain::default()),
             inputs: vec![("x:0".into(), None, Provenance::Unknown)],
             status: Status::Unknown,
+            signed_copy: None,
+            vsize: None,
+            spent_scripts: vec![],
         };
         let out = r.render();
-        for row in ["TX ", "OUT ", "FEE ", "LOCKTIME ", "INPUTS ", "STATUS "] {
+        for row in [
+            "TX ",
+            "SIGNED COPY ",
+            "OUT ",
+            "FEE ",
+            "LOCKTIME ",
+            "INPUTS ",
+            "STATUS ",
+        ] {
             assert!(out.contains(row), "row {row:?} was omitted");
         }
-        // FOUR rows unanswerable, and each says so in its own section's words:
+        // FIVE rows unanswerable, and each says so in its own section's words:
+        // SIGNED COPY is unknown of a PSBT that is not finalized;
         // FEE and INPUTS use `UNKNOWN`, STATUS uses `UNKNOWN — no node
         // reachable`, and LOCKTIME uses §8.4's `unknown (no node)`. Counting one
-        // spelling across all four would force mt to invent a sixth.
-        assert_eq!(out.matches("UNKNOWN").count(), 3, "got:\n{out}");
+        // spelling across all would force mt to invent a sixth.
+        assert_eq!(out.matches("UNKNOWN").count(), 4, "got:\n{out}");
         assert!(
             out.contains("current height unknown (no node)"),
             "got:\n{out}"
@@ -890,8 +1038,12 @@ mod tests {
                 .render()
                 .contains("ALREADY CONFIRMED")
         );
-        assert!(!Status::AlreadyConfirmed.render().contains("someone else"));
-        assert!(Status::Dead.render().contains("someone else"));
+        assert!(
+            !Status::AlreadyConfirmed
+                .render()
+                .contains("another transaction")
+        );
+        assert!(Status::Dead.render().contains("another transaction"));
     }
 
     #[test]
@@ -901,6 +1053,7 @@ mod tests {
             "deadbeef",
             true,
             false,
+            &[],
             ReadFrom::Strings,
         );
         assert!(w.contains("run mt inspect again with a bitcoind"));
@@ -928,6 +1081,9 @@ mod tests {
             locktime: (Lock::None.into(), Chain::default()),
             inputs: vec![],
             status: Status::Unknown,
+            signed_copy: None,
+            vsize: None,
+            spent_scripts: vec![],
         };
         let w = "a\nb\rc\td\u{8}e\u{c}f\u{0}g\u{1}h\u{1f}i\"j\\k".to_string();
         let out = render_json(&r, std::slice::from_ref(&w));

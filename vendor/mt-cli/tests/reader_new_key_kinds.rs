@@ -87,6 +87,7 @@ fn run(verb: &str, content: &[u8]) -> (Option<i32>, String, String) {
         .unwrap()
         .env("PATH", "/nonexistent")
         .arg(verb)
+        .args((verb == "encode").then_some("--offline"))
         .arg("--in")
         .arg(f.path())
         .output()
@@ -235,7 +236,7 @@ fn foreign_sets() -> Vec<(String, String)> {
         for w in [lone, mixed] {
             let t = tx(spk, &w);
             let bytes = consensus::serialize(&t);
-            let strings = mt_codec::encode(&bytes, &t.compute_txid().to_string()).unwrap();
+            let strings = mt_codec::encode(&bytes, &t.compute_wtxid().to_string()).unwrap();
             sets.push((
                 consensus::encode::serialize_hex(&t),
                 strings.join("\n") + "\n",
@@ -254,16 +255,61 @@ fn decode_returns_a_new_kind_transaction_byte_for_byte_wanted() {
     }
 }
 
+/// `decode` and `inspect` warn of a set's signatures where `verify` does, in the
+/// same words, and of no other.
 #[test]
-fn decode_inspect_and_verify_say_nothing_about_signatures_today() {
+fn decode_and_inspect_warn_of_signatures_as_verify_does() {
+    let heads = |err: &str| -> Vec<String> {
+        err.lines()
+            .filter(|l| l.starts_with("WARNING: input "))
+            .map(str::to_string)
+            .collect()
+    };
+    let mut warned = 0;
     for (_, strings) in foreign_sets() {
-        for verb in ["decode", "inspect", "verify"] {
-            let (code, out, err) = run(verb, strings.as_bytes());
+        let (_, _, verify) = run("verify", strings.as_bytes());
+        warned += heads(&verify).len();
+        for verb in ["decode", "inspect"] {
+            let (code, _, err) = run(verb, strings.as_bytes());
             assert_eq!(code, Some(OK), "{verb}: {err}");
-            let all = format!("{out}{err}").to_lowercase();
-            assert!(!all.contains("signature"), "{verb}: {all}");
+            assert_eq!(heads(&err), heads(&verify), "{verb}: {err}");
         }
     }
+    assert!(warned > 0);
+}
+
+/// `verify` runs `encode`'s satisfaction guard, as a warning
+/// (mt-repair-verify-satisfaction-check): it warns of a set whose raw hex
+/// `encode` refuses there, in the same words, and of no other but those that `encode`
+/// warns of.
+#[test]
+fn verify_warns_where_encode_of_the_raw_hex_refuses_the_signatures() {
+    let mut warned = 0;
+    for (hex, strings) in foreign_sets() {
+        let (_, _, refusal) = run("encode", hex.as_bytes());
+        let found = refusal
+            .lines()
+            .find_map(|l| l.split_once("§8.6, ").map(|(_, what)| what.to_string()));
+        let (code, _, err) = run("verify", strings.as_bytes());
+        assert_eq!(code, Some(OK), "{err}");
+        match found {
+            Some(what) => {
+                warned += 1;
+                assert!(err.contains(&format!("WARNING: {what}")), "{what}:\n{err}");
+            }
+            // "NOT CHECKED: the signatures" stands on every set with a witness.
+            None => {
+                let heads = |text: &str| -> Vec<String> {
+                    text.lines()
+                        .filter(|l| l.contains("WARNING: input ") && l.contains("signature"))
+                        .map(str::to_string)
+                        .collect()
+                };
+                assert_eq!(heads(&err), heads(&refusal), "{err}");
+            }
+        }
+    }
+    assert!(warned > 0);
 }
 
 /// A raw P2WSH spend whose witnessScript is 1 + 32m bytes long (2-of-15 is
@@ -296,12 +342,13 @@ fn raw_wsh_script_of_control_block_length_is_read_as_v0() {
             consensus::encode::serialize_hex(&tx(&spks()[0], w)).as_bytes(),
         )
     };
-    for w in [
-        vec![vec![], der.clone(), der.clone(), multi],
-        vec![vec![9u8; 32], der, hash.clone()],
+    // The second does not hold the preimage of <h>, so its script fails (§8.6 c).
+    for (w, ends) in [
+        (vec![vec![], der.clone(), der.clone(), multi], OK),
+        (vec![vec![9u8; 32], der, hash.clone()], INVALID),
     ] {
         let (code, _, err) = raw(&w);
-        assert_eq!(code, Some(OK), "{err}");
+        assert_eq!(code, Some(ends), "{err}");
         assert!(!err.contains("signature recognition is uncertain"), "{err}");
     }
     let (code, out, err) = raw(&[vec![9u8; 64], vec![], hash]);

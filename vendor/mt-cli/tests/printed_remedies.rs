@@ -16,13 +16,16 @@ use common::exit::INVALID;
 
 /// The remedy texts this FIX sets (PROPOSED, architect confirms). A wording
 /// change updates these constants and nothing else.
-const REMEDY_UNFINALIZED: &str = "Run `bitcoin-cli finalizepsbt <psbt>`. If its answer shows \
-`\"complete\": true`, pass the value of its `hex` field (the signed transaction), not the \
+const REMEDY_UNFINALIZED: &str = "With the PSBT in tx.psbt, as base64 on one line, run \
+this (on a command line it stays in the shell history, and a long one is refused): \
+bitcoin-cli -stdin finalizepsbt < tx.psbt If its answer shows `\"complete\": true`, pass the value of its `hex` field (the signed transaction), not the \
 whole answer. If it shows `\"complete\": false`, the PSBT still lacks signatures: sign it \
 first (`walletprocesspsbt`), then run `finalizepsbt` again.";
-const REMEDY_TXID: &str = "Fetch the transaction: `bitcoin-cli getrawtransaction <txid>`, then \
-pass that. If you have not broadcast yet, run `bitcoin-cli finalizepsbt <psbt>` instead and \
-pass the value of its `hex` field (present once it shows `\"complete\": true`).";
+const REMEDY_TXID: &str = "Fetch the transaction: `bitcoin-cli getrawtransaction <txid>` (a \
+confirmed one needs a node with -txindex, or the block hash after `false`), then pass that. If \
+you have not broadcast yet, put the PSBT in tx.psbt, as base64 on one line, run this \
+instead and pass the value of its `hex` field (present once it shows `\"complete\": true`): \
+bitcoin-cli -stdin finalizepsbt < tx.psbt";
 
 /// `mt`, offline by default: no `bitcoin-cli` on the child's `PATH`, so a
 /// machine with one never sends it fixture txids. A test that wants a node
@@ -60,7 +63,7 @@ fn encode_offline(input: &str) -> Run {
     let f = file_with(input);
     let o = mt()
         .env("PATH", "/nonexistent")
-        .args(["encode", "--in"])
+        .args(["encode", "--offline", "--in"])
         .arg(f.path())
         .output()
         .unwrap();
@@ -71,20 +74,20 @@ fn encode_offline(input: &str) -> Run {
     }
 }
 
-/// The last paragraph of the refusal that starts at `header`, unwrapped: the
-/// remedy (neither refusal below carries a verbatim block). `Refusal`'s Display
-/// wraps at 68 columns and indents by two spaces; joining the lines with one
-/// space restores the text, which has no double spaces.
-fn remedy_of(err: &str, header: &str) -> String {
+/// The refusal that starts at `header`, from `first` (the remedy's first words)
+/// to its end, unwrapped (neither refusal below carries a verbatim block).
+/// `Refusal`'s Display wraps at 68 columns and indents by two spaces; joining the
+/// lines with one space restores the text, which has no double spaces. A command
+/// stands on a line of its own.
+fn remedy_of(err: &str, header: &str, first: &str) -> String {
     let at = err
         .find(header)
         .unwrap_or_else(|| panic!("no refusal starting {header:?}; stderr:\n{err}"));
-    let block = err[at..]
-        .split("\n\n")
-        .filter(|b| !b.trim().is_empty())
-        .last()
-        .unwrap();
-    block.lines().map(str::trim).collect::<Vec<_>>().join(" ")
+    let block = err[at..].split_whitespace().collect::<Vec<_>>().join(" ");
+    let from = block
+        .find(first)
+        .unwrap_or_else(|| panic!("no remedy starting {first:?}; stderr:\n{err}"));
+    block[from..].to_string()
 }
 
 /// Row 1. The §8.1 refusal (a PSBT with unfinalized inputs) prints the remedy
@@ -100,7 +103,7 @@ fn i22_unfinalized_psbt_remedy_names_hex_field() {
     );
     assert!(r.out.is_empty(), "a refused encode wrote stdout: {}", r.out);
     assert_eq!(
-        remedy_of(&r.err, "mt encode: REFUSED — §8.1, "),
+        remedy_of(&r.err, "mt encode: REFUSED — §8.1, ", "With the PSBT"),
         REMEDY_UNFINALIZED
     );
 }
@@ -119,7 +122,7 @@ fn i22_txid_remedy_names_hex_field() {
     );
     assert!(r.out.is_empty(), "a refused encode wrote stdout: {}", r.out);
     assert_eq!(
-        remedy_of(&r.err, "mt encode: REFUSED — §10.10, "),
+        remedy_of(&r.err, "mt encode: REFUSED — §10.10, ", "Fetch the"),
         REMEDY_TXID
     );
 }
@@ -144,13 +147,40 @@ fn i22_txid_remedy_reading_verbs_point_to_inspect() {
             "{verb} did not refuse; stderr:\n{err}"
         );
         assert_eq!(
-            remedy_of(&err, &format!("mt {verb}: REFUSED — §10.10, ")),
+            remedy_of(
+                &err,
+                &format!("mt {verb}: REFUSED — §10.10, "),
+                &format!("`mt {verb}` reads")
+            ),
             format!(
                 "`mt {verb}` reads the mt1 strings from the plates, not a transaction. To look at \
-the transaction this txid names, fetch it with `bitcoin-cli getrawtransaction <txid>` and pass \
-that to `mt inspect`."
+the transaction this txid names, fetch it with `bitcoin-cli getrawtransaction <txid>` (a \
+confirmed one needs a node with -txindex, or the block hash after `false`) and pass that to \
+`mt inspect`."
             )
         );
+    }
+}
+
+/// mt-txid-0x-advice: Bitcoin Core takes a txid of 64 characters and nothing in front,
+/// so the advice to fetch it says to leave the 0x out. Without a 0x it does not.
+#[test]
+fn a_txid_with_0x_in_front_is_to_be_given_to_core_without() {
+    let (own, _) = common::fixture_txids(&base());
+    for verb in ["encode", "inspect", "decode", "verify"] {
+        for (front, wanted) in [("", 0), ("0x", 1), ("0X", 1)] {
+            let f = file_with(&format!("{front}{own}"));
+            let o = mt().args([verb, "--in"]).arg(f.path()).output().unwrap();
+            let err = String::from_utf8_lossy(&o.stderr);
+            assert_eq!(o.status.code(), Some(INVALID), "{verb}: {err}");
+            let flat = err.split_whitespace().collect::<Vec<_>>().join(" ");
+            assert_eq!(
+                flat.matches("Leave out the 0x in front: bitcoin-cli does not take it.")
+                    .count(),
+                wanted,
+                "{verb} {front}: {err}"
+            );
+        }
     }
 }
 
@@ -212,6 +242,9 @@ done; fi
 case "$verb" in
   getblockcount) echo 963832 ;;
   getindexinfo) echo '{{"txindex": {{"synced": true, "best_block_height": 963832}}}}' ;;
+  getnetworkinfo) echo '{{"version": 320100}}' ;;
+  signrawtransactionwithkey) [ "$arg1" = {raw} ] && ok=true || ok=false
+    echo '{{"hex": "'"$arg1"'", "complete": '"$ok"'}}' ;;
   getblockchaininfo) echo '{{"chain": "regtest", "mediantime": 1700000000}}' ;;
   gettxout) case "$arg1" in d13d*) echo '{{"value": 3.0, "confirmations": 5}}' ;; *) echo '{{"value": 5.0, "confirmations": 5}}' ;; esac ;;
   getrawtransaction)
@@ -227,7 +260,8 @@ case "$verb" in
   *) exit 1 ;;
 esac
 "#,
-            p0 = parents[0]
+            p0 = parents[0],
+            raw = base["raw_hex"].as_str().unwrap()
         ),
     )
     .unwrap();

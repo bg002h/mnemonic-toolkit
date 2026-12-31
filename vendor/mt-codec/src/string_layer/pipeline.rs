@@ -14,20 +14,20 @@ use crate::string_layer::bch::{
 use crate::string_layer::chunk::{self, Chunking};
 use crate::string_layer::header::ChunkHeader;
 
-/// Top 20 bits of a txid **in its display form** — the content id (§10.13 c).
+/// Top 20 bits of a wtxid **in its display form** — the content id (§10.13 c).
 ///
 /// The display form is the byte-reversed one a user reads, and "which 20 bits,
 /// from which end" is exactly where two implementations diverge silently. So
 /// this takes the display string rather than raw bytes, and takes it as the
 /// caller already has it.
-pub fn content_id_from_txid_display(txid_hex: &str) -> Result<u32> {
-    let invalid = Error::InvalidTxid {
-        len: txid_hex.len(),
+pub fn content_id_from_wtxid_display(wtxid_hex: &str) -> Result<u32> {
+    let invalid = Error::InvalidWtxid {
+        len: wtxid_hex.len(),
     };
-    if txid_hex.len() != 64 || !txid_hex.bytes().all(|b| b.is_ascii_hexdigit()) {
+    if wtxid_hex.len() != 64 || !wtxid_hex.bytes().all(|b| b.is_ascii_hexdigit()) {
         return Err(invalid);
     }
-    u32::from_str_radix(&txid_hex[..5], 16).map_err(|_| invalid)
+    u32::from_str_radix(&wtxid_hex[..5], 16).map_err(|_| invalid)
 }
 
 /// Render one chunk as an `mt1…` string.
@@ -49,12 +49,12 @@ fn encode_chunk(header: ChunkHeader, payload: &[u8]) -> String {
 
 /// Encode a transaction into the full `mt1` string set.
 ///
-/// `txid_display` is the transaction's txid as a user sees it. The caller
+/// `wtxid_display` is the transaction's wtxid as a user sees it. The caller
 /// supplies it rather than this crate computing it, because §10.13(c) settles
-/// *which* transaction's txid is meant — the **extracted** one — and that is a
+/// *which* transaction's wtxid is meant — the **extracted** one — and that is a
 /// PSBT question `mt-cli` owns.
-pub fn encode(payload: &[u8], txid_display: &str) -> Result<Vec<String>> {
-    let set_id = content_id_from_txid_display(txid_display)?;
+pub fn encode(payload: &[u8], wtxid_display: &str) -> Result<Vec<String>> {
+    let set_id = content_id_from_wtxid_display(wtxid_display)?;
     let plan = chunk::plan(payload.len())?;
     (0..plan.count)
         .map(|index| {
@@ -747,13 +747,13 @@ mod tests {
     #[test]
     fn decoded_chunk_invariant_prefix_is_the_corrected_one() {
         let clean = even_string_1();
-        // Offset 7 of the whole string is the `j` of `mt1p9h8jqq9`; read it as `x`.
+        // Offset 7 of the whole string is the `h` of `mt1p64chqq9`; read it as `x`.
         let at = 7;
-        assert_eq!(&clean[at..=at], "j");
+        assert_eq!(&clean[at..=at], "h");
         let mut damaged = clean.clone();
         damaged.replace_range(at..=at, "x");
         let c = decode_chunk(&damaged, None).unwrap();
-        assert_eq!(c.invariant_prefix, "p9h8jqq9");
+        assert_eq!(c.invariant_prefix, "p64chqq9");
         let c = decode_chunk(&clean, None).unwrap();
         assert_eq!(c.invariant_prefix, invariant_prefix(&clean).unwrap());
     }

@@ -13,21 +13,21 @@
 edition = "2024"
 rust-version = "1.85"
 name = "mt-codec"
-version = "0.5.0"
+version = "0.6.0"
 build = false
 autolib = false
 autobins = false
 autoexamples = false
 autotests = false
 autobenches = false
-description = "Reference implementation of the mt1 format — engravable codex32 backups of signed Bitcoin transactions"
+description = "Reference implementation of the mt1 format — engravable backups of signed Bitcoin transactions"
 readme = false
 keywords = [
     "bitcoin",
     "transaction",
     "backup",
     "bech32",
-    "codex32",
+    "engraving",
 ]
 categories = [
     "cryptography::cryptocurrencies",
@@ -51,6 +51,10 @@ path = "tests/bughunt.rs"
 [[test]]
 name = "correction"
 path = "tests/correction.rs"
+
+[[test]]
+name = "format_page"
+path = "tests/format_page.rs"
 
 [[test]]
 name = "partial"

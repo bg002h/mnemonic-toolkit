@@ -95,7 +95,7 @@ fn run(verb: &str, extra: &[&str], text: &str) -> std::process::Output {
 
 fn encode(extra: &[&str]) -> std::process::Output {
     let f = tmp(&p5_psbt());
-    mt().arg("encode")
+    mt().args(["encode", "--offline"])
         .env("PATH", "/nonexistent")
         .args(extra)
         .arg("--in")
@@ -104,10 +104,10 @@ fn encode(extra: &[&str]) -> std::process::Output {
         .unwrap()
 }
 
-/// The even set, offset 7 of string 1 (`j`, inside the invariant prefix) read as `x`.
+/// The even set, offset 7 of string 1 (`h`, inside the invariant prefix) read as `x`.
 fn even_prefix_damaged() -> Vec<String> {
     let mut st = even();
-    assert_eq!(&st[0][7..8], "j");
+    assert_eq!(&st[0][7..8], "h");
     st[0] = put(&st[0], 7, 'x');
     st
 }
@@ -124,10 +124,10 @@ fn bh1119_mt_f_decode_prefix_is_corrected() {
     assert_eq!(o.status.code(), Some(REPAIRED), "{}", s(&o.stderr));
     let err = s(&o.stderr);
     assert!(
-        err.contains("mt1 SET   6 strings, 1..6 all present, all begin mt1p9h8jqq9\n"),
+        err.contains("mt1 SET   6 strings, 1..6 all present, all begin mt1p64chqq9\n"),
         "corrected prefix absent:\n{err}"
     );
-    assert!(!err.contains("mt1p9h8xqq9"), "typed prefix printed:\n{err}");
+    assert!(!err.contains("mt1p64cxqq9"), "typed prefix printed:\n{err}");
 }
 
 #[test]
@@ -136,7 +136,7 @@ fn bh1119_mt_f_decode_json_prefix_is_corrected() {
     assert_eq!(o.status.code(), Some(REPAIRED), "{}", s(&o.stderr));
     let all = s(&o.stdout) + &s(&o.stderr);
     assert!(
-        all.contains("\"set_prefix\": \"p9h8jqq9\","),
+        all.contains("\"set_prefix\": \"p64chqq9\","),
         "corrected json prefix absent:\n{all}"
     );
 }
@@ -147,10 +147,10 @@ fn bh1119_mt_f_inspect_prefix_is_corrected() {
     assert_eq!(o.status.code(), Some(REPAIRED), "{}", s(&o.stderr));
     let all = s(&o.stdout) + &s(&o.stderr);
     assert!(
-        all.contains("mt1 SET   6 strings, 1..6 all present, all begin mt1p9h8jqq9\n"),
+        all.contains("mt1 SET   6 strings, 1..6 all present, all begin mt1p64chqq9\n"),
         "corrected prefix absent:\n{all}"
     );
-    assert!(!all.contains("mt1p9h8xqq9"), "typed prefix printed:\n{all}");
+    assert!(!all.contains("mt1p64cxqq9"), "typed prefix printed:\n{all}");
 }
 
 #[test]
@@ -159,7 +159,7 @@ fn bh1119_mt_f_inspect_json_prefix_is_corrected() {
     assert_eq!(o.status.code(), Some(REPAIRED), "{}", s(&o.stderr));
     let all = s(&o.stdout) + &s(&o.stderr);
     assert!(
-        all.contains("\"set_prefix\": \"p9h8jqq9\","),
+        all.contains("\"set_prefix\": \"p64chqq9\","),
         "corrected json prefix absent:\n{all}"
     );
 }
@@ -169,14 +169,14 @@ fn bh1119_mt_f_inspect_json_prefix_is_corrected() {
 #[test]
 fn bh1119_mt_f_prefix_not_from_unreadable_line() {
     let st = even();
-    let garbage = st[0].replacen("mt1p9h8jqq9qq", "mt1zzzzzzqq9qq", 1);
+    let garbage = st[0].replacen("mt1p64chqq9qq", "mt1zzzzzzqq9qq", 1);
     let mut lines = vec![garbage];
     lines.extend(st.iter().cloned());
     let o = run("decode", &[], &join(&lines));
     assert!(o.status.success(), "{}", s(&o.stderr));
     let err = s(&o.stderr);
     assert!(
-        err.contains("all begin mt1p9h8jqq9\n"),
+        err.contains("all begin mt1p64chqq9\n"),
         "set prefix absent:\n{err}"
     );
     assert!(
@@ -205,12 +205,12 @@ fn bh1119_mt_f_elided_restore_uses_corrected_prefix() {
         "only the full plate carries the damage:\n{err}"
     );
     assert_eq!(
-        err.matches("pos   8   read X, corrected to J").count(),
+        err.matches("pos   8   read X, corrected to H").count(),
         1,
         "the damage was reported on plates that do not carry it:\n{err}"
     );
     assert!(
-        err.contains("all begin mt1p9h8jqq9\n"),
+        err.contains("all begin mt1p64chqq9\n"),
         "set prefix:\n{err}"
     );
 }
@@ -252,7 +252,7 @@ fn bh1119_mt_f_verify_full_plate_prefix_damage_within_budget() {
         "each plate is within its 4-symbol budget:\n{err}"
     );
     assert!(
-        err.contains("mt verify: OK — 6 chunks, set 0x2dcf2, transaction re-derives."),
+        err.contains("mt verify: OK — 6 chunks, set 0xd5717, transaction re-derives."),
         "{err}"
     );
 }
@@ -260,13 +260,13 @@ fn bh1119_mt_f_verify_full_plate_prefix_damage_within_budget() {
 #[test]
 fn bh1119_mt_f_transliterated_prefix_noted_once() {
     let st = even();
-    assert_eq!(&st[0][6..7], "8");
-    let lines = elided_after(&put(&st[0], 6, 'b'));
+    assert_eq!(&st[0][4..5], "6");
+    let lines = elided_after(&put(&st[0], 4, 'b'));
     let o = run("decode", &[], &join(&lines));
     assert!(o.status.success(), "{}", s(&o.stderr));
     let err = s(&o.stderr);
     assert_eq!(
-        err.matches("you typed b, mt read it as 8").count(),
+        err.matches("you typed b, mt read it as 6").count(),
         1,
         "one typed character, reported once:\n{err}"
     );
@@ -350,7 +350,7 @@ fn bh1119_mt_f_prefix_row_unchanged_under_elision() {
     assert!(o.status.success(), "{}", s(&o.stderr));
     let err = s(&o.stderr);
     assert!(
-        err.contains("PREFIX    all 9 strings begin mt1pgej7qqg — strings sharing that\n"),
+        err.contains("PREFIX    all 9 strings begin mt1pe5h0qqg\n"),
         "{err}"
     );
 }
@@ -484,6 +484,10 @@ fn elided_plate2_typed_o() -> String {
     join(&lines)
 }
 
+/// The last `--json` warning with no node: these sets' `OUT` row.
+const NO_NODE_OUT_ROW: &str =
+    "OUT       2 output(s)   (addresses shown as MAINNET — no node to ask)";
+
 /// The `warnings` array of a `--json` document, exactly.
 fn json_warnings(doc: &str) -> Vec<String> {
     let v: serde_json::Value = serde_json::from_str(doc).unwrap_or_else(|e| panic!("{e}:\n{doc}"));
@@ -506,6 +510,7 @@ fn bh1119_mt_f_decode_json_elided_transliteration_prints_plate_position() {
         [
             "no bitcoind reachable: nothing here is confirmed against the chain",
             "pos 15: you typed o, mt read it as 0",
+            NO_NODE_OUT_ROW,
         ],
         "the plate position, not the restored-string position (26)"
     );
@@ -521,6 +526,7 @@ fn bh1119_mt_f_inspect_json_elided_transliteration_prints_plate_position() {
         [
             "no bitcoind reachable: nothing here is confirmed against the chain",
             "pos 15: you typed o, mt read it as 0",
+            NO_NODE_OUT_ROW,
         ],
         "the plate position, not the restored-string position (26)"
     );
@@ -529,14 +535,14 @@ fn bh1119_mt_f_inspect_json_elided_transliteration_prints_plate_position() {
 // ---- Q2 (Brian 2026-11-22, #23 Q2): a typo inside the restored prefix prints once --
 
 /// Input B of fold r1b: even string 1 with the next charset symbol at 0-based
-/// offsets 20, 25, 30, 35, 40 (unreadable: over budget) and its offset 6 `8`
+/// offsets 20, 25, 30, 35, 40 (unreadable: over budget) and its offset 4 `6`
 /// typed `b` (inside the prefix), then all six strings elided. P2 finds no full
 /// line that resolves and falls back to the typed prefix, so every elided line
 /// inherits the `b`.
 fn unreadable_full_typed_b_then_all_elided() -> String {
     let st = even();
-    assert_eq!(&st[0][6..7], "8");
-    let mut lines = vec![put(&damage(&st[0], &[20, 25, 30, 35, 40]), 6, 'b')];
+    assert_eq!(&st[0][4..5], "6");
+    let mut lines = vec![put(&damage(&st[0], &[20, 25, 30, 35, 40]), 4, 'b')];
     lines.extend(st.iter().map(|l| l[ELIDED_DROP..].to_string()));
     join(&lines)
 }
@@ -546,7 +552,7 @@ fn assert_one_prefix_warning(w: &[String]) {
     let pos: Vec<&String> = w.iter().filter(|x| x.starts_with("pos ")).collect();
     assert_eq!(
         pos,
-        ["pos 7: you typed b, mt read it as 8"],
+        ["pos 5: you typed b, mt read it as 6"],
         "once, at the full plate's position, none for the elided plates:\n{w:#?}"
     );
     let rest: Vec<&String> = w.iter().filter(|x| !x.starts_with("pos ")).collect();
@@ -554,13 +560,14 @@ fn assert_one_prefix_warning(w: &[String]) {
         rest,
         [
             "no bitcoind reachable: nothing here is confirmed against the chain",
-            "string 1 could not be read: character 'b' at data-part offset 3 is not in the bech32 alphabet",
+            "string 1 could not be read: character 'b' at data-part offset 1 is not in the bech32 alphabet",
+            NO_NODE_OUT_ROW,
         ],
         "{w:#?}"
     );
 }
 
-/// Text: exactly one transliteration row, `pos   7` on the full plate; the six
+/// Text: exactly one transliteration row, `pos   5` on the full plate; the six
 /// elided plates print none for it.
 #[test]
 fn bh1119_mt_f_prefix_transliteration_inherited_by_elided_prints_once() {
@@ -568,7 +575,7 @@ fn bh1119_mt_f_prefix_transliteration_inherited_by_elided_prints_once() {
     assert!(o.status.success(), "{}", s(&o.stderr));
     let err = s(&o.stderr);
     assert_eq!(
-        err.matches("  pos   7   you typed b, mt read it as 8\n")
+        err.matches("  pos   5   you typed b, mt read it as 6\n")
             .count(),
         1,
         "once, on the full plate:\n{err}"
@@ -576,7 +583,7 @@ fn bh1119_mt_f_prefix_transliteration_inherited_by_elided_prints_once() {
     assert_eq!(err.matches("you typed").count(), 1, "{err}");
 }
 
-/// `mt decode --json` (document on stderr): exactly one `pos 7` warning.
+/// `mt decode --json` (document on stderr): exactly one `pos 5` warning.
 #[test]
 fn bh1119_mt_f_decode_json_prefix_transliteration_inherited_by_elided_prints_once() {
     let o = run(
@@ -603,14 +610,14 @@ fn bh1119_mt_f_inspect_json_prefix_transliteration_inherited_by_elided_prints_on
 // ---- Q3 (Brian 2026-11-22, #23 Q3): the full plate is unreadable ------------------
 
 /// Input A of fold r1b: even string 1 with the next charset symbol at 0-based
-/// offsets 7 (`j` typed `n`, inside the prefix), 20, 25, 30, 35 (unreadable: over
+/// offsets 7 (`h` typed `c`, inside the prefix), 20, 25, 30, 35 (unreadable: over
 /// budget), then all six strings elided. P2 falls back to the typed prefix, so
-/// every elided line inherits the `n` and each chunk's BCH spends one symbol on it.
-fn unreadable_full_prefix_n_then_all_elided() -> String {
+/// every elided line inherits the `c` and each chunk's BCH spends one symbol on it.
+fn unreadable_full_prefix_c_then_all_elided() -> String {
     let st = even();
-    assert_eq!(&st[0][7..8], "j");
+    assert_eq!(&st[0][7..8], "h");
     let mut lines = vec![damage(&st[0], &[7, 20, 25, 30, 35])];
-    assert_eq!(&lines[0][..11], "mt1p9h8nqq9");
+    assert_eq!(&lines[0][..11], "mt1p64ccqq9");
     lines.extend(st.iter().map(|l| l[ELIDED_DROP..].to_string()));
     join(&lines)
 }
@@ -626,7 +633,7 @@ const Q3_BLOCK: &str = "\nCORRECTION APPLIED. 6 chunks needed repair:\n\
   \x20 chunk   5   1 of 4 symbols\n\
   \x20 chunk   6   1 of 4 symbols\n\
   \x20 string 1 of the input   its prefix was restored onto the elided strings\n\
-  \x20             pos   8   read N, corrected to J\n\n";
+  \x20             pos   8   read C, corrected to H\n\n";
 
 /// Shared by the decode, verify and inspect text rows.
 fn assert_q3_block(err: &str) {
@@ -636,7 +643,7 @@ fn assert_q3_block(err: &str) {
         "{err}"
     );
     assert_eq!(
-        err.matches("pos   8   read N, corrected to J\n").count(),
+        err.matches("pos   8   read C, corrected to H\n").count(),
         1,
         "once, under the line naming the full plate:\n{err}"
     );
@@ -657,21 +664,21 @@ fn assert_q3_block(err: &str) {
 
 #[test]
 fn bh1119_mt_f_unreadable_full_plate_prefix_correction_prints_once() {
-    let o = run("decode", &[], &unreadable_full_prefix_n_then_all_elided());
+    let o = run("decode", &[], &unreadable_full_prefix_c_then_all_elided());
     assert_eq!(o.status.code(), Some(REPAIRED), "{}", s(&o.stderr));
     assert_q3_block(&s(&o.stderr));
 }
 
 #[test]
 fn bh1119_mt_f_verify_unreadable_full_plate_prefix_correction_prints_once() {
-    let o = run("verify", &[], &unreadable_full_prefix_n_then_all_elided());
+    let o = run("verify", &[], &unreadable_full_prefix_c_then_all_elided());
     assert_eq!(o.status.code(), Some(REPAIRED), "{}", s(&o.stderr));
     assert_q3_block(&s(&o.stderr));
 }
 
 #[test]
 fn bh1119_mt_f_inspect_unreadable_full_plate_prefix_correction_prints_once() {
-    let o = run("inspect", &[], &unreadable_full_prefix_n_then_all_elided());
+    let o = run("inspect", &[], &unreadable_full_prefix_c_then_all_elided());
     assert_eq!(o.status.code(), Some(REPAIRED), "{}", s(&o.stderr));
     assert_q3_block(&s(&o.stderr));
 }
@@ -683,14 +690,14 @@ fn bh1119_mt_f_decode_json_unreadable_full_plate_correction_warnings_unchanged()
     let o = run(
         "decode",
         &["--json"],
-        &unreadable_full_prefix_n_then_all_elided(),
+        &unreadable_full_prefix_c_then_all_elided(),
     );
     assert_eq!(o.status.code(), Some(REPAIRED), "{}", s(&o.stderr));
     let warnings = json_warnings(&s(&o.stderr));
     let inspect = run(
         "inspect",
         &["--json"],
-        &unreadable_full_prefix_n_then_all_elided(),
+        &unreadable_full_prefix_c_then_all_elided(),
     );
     assert_eq!(
         inspect.status.code(),
@@ -710,6 +717,7 @@ fn bh1119_mt_f_decode_json_unreadable_full_plate_correction_warnings_unchanged()
             "chunk 4 needed 1 of 4 corrections",
             "chunk 5 needed 1 of 4 corrections",
             "chunk 6 needed 1 of 4 corrections",
+            NO_NODE_OUT_ROW,
         ]
     );
 }
@@ -731,7 +739,7 @@ fn elided_wrong_length_uses_the_engraved_character_counts() {
 }
 
 fn fallback_with_plate_damage(at: &[usize]) -> String {
-    let mut lines: Vec<_> = unreadable_full_prefix_n_then_all_elided()
+    let mut lines: Vec<_> = unreadable_full_prefix_c_then_all_elided()
         .lines()
         .map(str::to_owned)
         .collect();
@@ -750,7 +758,7 @@ fn unreadable_full_prefix_leaves_four_repairs_for_a_peer_plate() {
     assert_eq!(o.stdout, clean.stdout);
     assert!(err.contains("chunk   2   4 of 4 symbols"), "{err}");
     assert_eq!(
-        err.matches("pos   8   read N, corrected to J").count(),
+        err.matches("pos   8   read C, corrected to H").count(),
         1,
         "{err}"
     );
@@ -807,7 +815,7 @@ fn duplicate_correction_position_belongs_to_the_kept_elided_copy() {
 
 #[test]
 fn prefix_evidence_survives_a_recovered_duplicate_tie() {
-    let mut lines: Vec<_> = unreadable_full_prefix_n_then_all_elided()
+    let mut lines: Vec<_> = unreadable_full_prefix_c_then_all_elided()
         .lines()
         .map(str::to_owned)
         .collect();
@@ -822,7 +830,7 @@ fn prefix_evidence_survives_a_recovered_duplicate_tie() {
     assert_eq!(o.status.code(), Some(REPAIRED), "{err}");
     assert_eq!(o.stdout, run("decode", &[], &join(&even())).stdout);
     assert_eq!(
-        err.matches("pos   8   read N, corrected to J").count(),
+        err.matches("pos   8   read C, corrected to H").count(),
         1,
         "{err}"
     );

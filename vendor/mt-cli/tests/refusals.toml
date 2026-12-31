@@ -159,6 +159,12 @@ check = "src/validate.rs::has_signature_guard"
 class = "INVALID"
 
 [[refusal]]
+spec  = "§8.6b"
+test  = "mt_half_signed_bare_multisig_is_refused"
+check = "src/validate.rs::bare_signatures_complete_guard"
+class = "INVALID"
+
+[[refusal]]
 spec  = "§8.7b"
 test  = "refuses_over_the_chunk_ceiling"
 check = "src/validate.rs::chunk_ceiling_guard"
@@ -211,7 +217,7 @@ class = "INVALID"
 # and the ledger keys on the TEST, so both are declared rather than one hidden.
 [[refusal]]
 spec  = "§8.2e"
-test  = "unrecognised_input_shows_the_bytes"
+test  = "unrecognised_input_shows_no_byte_of_it"
 check = "src/input.rs::recognised_guard"
 class = "INVALID"
 
@@ -293,6 +299,12 @@ class = "INVALID"
 spec  = "§10.10"
 test  = "a_pasted_txid_is_named_on_every_verb"
 check = "src/cli.rs::txid_paste_guard"
+class = "INVALID"
+
+[[refusal]]
+spec  = "§8.2e"
+test  = "mt_verify_transaction_given_strings"
+check = "src/input.rs::transaction_flag_guard"
 class = "INVALID"
 
 # A flag that cannot work must REFUSE rather than sit inert. `--json` was wired
@@ -584,18 +596,16 @@ test  = "bh1119_mt_i11_transaction_refusal_precedes_dash_refusal"
 check = "src/cli.rs::transaction_unsupported_guard"
 class = "USAGE"
 
-# `verify` never asks a node (§1.1): a named --bitcoin-cli would be accepted
-# and never run. Usage, like --transaction on decode (review 2026-11-26 M2).
+# §6b: Bitcoin Core has every coin and does not accept the signing data.
 [[refusal]]
-spec  = "§10.10"
-test  = "verify_refuses_a_named_bitcoin_cli"
-check = "src/cli.rs::bitcoin_cli_unsupported_guard"
-class = "USAGE"
+spec  = "§6b"
+test  = "a_wrong_signature_is_refused_by_both_verbs"
+check = "src/cli.rs::signatures_guard"
+class = "NO"
 
 # `--offline` (ruling 2026-11-26, exit-code spec §2b item 1) never asks a node;
 # a named --bitcoin-cli makes the node required (R9). Both on one command line
-# is usage. And `verify` never asks a node, so --offline there is accepted and
-# ignored: usage, like --bitcoin-cli on verify.
+# is usage, on every verb that asks one.
 [[refusal]]
 spec  = "§10.10"
 test  = "offline_with_a_named_bitcoin_cli_is_usage"
@@ -604,8 +614,8 @@ class = "USAGE"
 
 [[refusal]]
 spec  = "§10.10"
-test  = "verify_refuses_offline"
-check = "src/cli.rs::offline_unsupported_guard"
+test  = "offline_and_a_named_node_contradict_each_other"
+check = "src/cli.rs::offline_with_bitcoin_cli_guard"
 class = "USAGE"
 
 # The existing --json/--quiet refusal keeps precedence over both new ones.
@@ -907,3 +917,107 @@ spec  = "§8.9"
 test  = "verify_transaction_refuses_ms1_before_sniffing_it"
 check = "src/validate.rs::secret_guard"
 class = "INVALID"
+
+# A UTF-16 file, which `>` makes in Windows PowerShell 5.1, is named with its way out.
+[[refusal]]
+spec  = "§8.2e"
+test  = "a_byte_order_mark_is_read_and_utf_16_is_named"
+check = "src/input.rs::utf16_guard"
+class = "INVALID"
+
+[[refusal]]
+spec  = "§1.1"
+test  = "every_mixture_of_two_signings_is_refused"
+check = "src/cli.rs::content_id_guard"
+class = "INVALID"
+
+[[refusal]]
+spec  = "§6b"
+test  = "encode_makes_no_strings_that_nobody_has_judged"
+check = "src/cli.rs::signatures_checked_guard"
+class = "REFUSED"
+
+[[refusal]]
+spec  = "§8.6c"
+test  = "a_script_with_a_signature_too_few_is_refused_or_warned_of"
+check = "src/cli.rs::script_holds_guard"
+class = "INVALID"
+
+[[refusal]]
+spec  = "§8.6c"
+test  = "a_lock_that_can_never_pass_is_refused_or_warned_of"
+check = "src/cli.rs::script_holds_guard"
+class = "INVALID"
+
+# --parent: the transaction that made a coin which the payment spends.
+[[refusal]]
+spec  = "§1.1"
+test  = "the_parent_is_not_read_from_standard_input"
+check = "src/parents.rs::takes_a_file_guard"
+class = "USAGE"
+
+[[refusal]]
+spec  = "§6a"
+test  = "the_parent_proves_the_amount"
+check = "src/parents.rs::amount_guard"
+class = "NO"
+
+[[refusal]]
+spec  = "§8.2d"
+test  = "a_parent_that_no_input_spends_is_refused"
+check = "src/parents.rs::of"
+class = "INVALID"
+
+[[refusal]]
+spec  = "§8.2d"
+test  = "an_output_that_the_parent_does_not_have_is_refused"
+check = "src/parents.rs::of"
+class = "INVALID"
+
+[[refusal]]
+spec  = "§8.2e"
+test  = "a_parent_file_holds_one_raw_transaction"
+check = "src/parents.rs::read"
+class = "INVALID"
+
+[[refusal]]
+spec  = "§8.2e"
+test  = "a_parent_file_that_is_not_there_is_refused"
+check = "src/parents.rs::read"
+class = "IO"
+
+[[refusal]]
+spec  = "§8.2i"
+test  = "the_parent_is_never_the_output"
+check = "src/validate.rs::same_file_guard"
+class = "REFUSED"
+
+[[refusal]]
+spec  = "§8.2b"
+test  = "a_parent_that_can_never_exist_is_refused"
+check = "src/parents.rs::can_exist_guard"
+class = "INVALID"
+
+[[refusal]]
+spec  = "§8.5"
+test  = "a_coin_that_is_gone_from_a_parent_in_a_block_is_refused"
+check = "src/parents.rs::coin_gone_guard"
+class = "NO"
+
+[[refusal]]
+spec  = "§8.5"
+test  = "a_parent_that_was_replaced_is_refused"
+check = "src/parents.rs::parent_dead_guard"
+class = "NO"
+
+[[refusal]]
+spec  = "§8.2b"
+test  = "a_parent_that_spends_a_coin_of_the_payment_is_refused"
+check = "src/parents.rs::one_coin_twice_guard"
+class = "INVALID"
+
+[[refusal]]
+spec  = "§8.5"
+test  = "a_parent_whose_own_coin_is_gone_is_refused_without_an_index"
+check = "src/parents.rs::own_coin_gone_guard"
+class = "NO"
