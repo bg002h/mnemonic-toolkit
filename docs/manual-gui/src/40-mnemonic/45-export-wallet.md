@@ -225,15 +225,14 @@ and paths, an account other than 0 is refused, as is every `--slot`.
 
 ## `--path-exact` {#mnemonic-export-wallet-path-exact}
 
-Checkbox. A path that begins with 44, 45, 48, 49, 84, 86, 87, 352 or
-270028 and has no hardening mark (`h` or `'`) on the purpose, coin type,
-account (for 270028 the seat), (for 48) script type or (for 352) the step
-after the account is refused (exit 2; under 45 only the purpose counts).
-Mostly a mark was lost when the path was copied. Tick the box only when you
-know that your wallet was made on the path exactly as written. Without the
-marks it is another wallet, one that no other wallet program shows by
-itself; so never tick it only to get past the message. The box is never
-saved.
+Checkbox. A path that begins with 44, 45, 48, 49, 84, 86 or 87 and has no
+hardening mark (`h` or `'`) on the purpose, coin type, account or (for 48)
+script type is refused (exit 2; under 45 only the purpose counts). Paths
+under 352 and 270028 are not checked: compare their marks yourself. Mostly a
+mark was lost when the path was copied. Tick the box only when you know that
+your wallet was made on the path exactly as written. Without the marks it is
+another wallet, one that no other wallet program shows by itself; so never
+tick it only to get past the message. The box is never saved.
 
 ## `--slot` {#mnemonic-export-wallet-slot}
 
