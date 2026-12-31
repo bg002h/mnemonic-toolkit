@@ -9,10 +9,10 @@ In the subcommand selector the form is titled **Inspect (mt1 report)**.
 ## Outline {#mt-inspect-outline}
 
 - [`--allow-argv-secret`](#mt-inspect-allow-argv-secret) — Accepted for compatibility; it changes nothing
-- [`--bitcoin-cli`](#mt-inspect-bitcoin-cli) — Path to `bitcoin-cli`, for a binary not on `PATH` (`decode` and `inspect`; `verify` never asks a node and refuses it, 64)
+- [`--bitcoin-cli`](#mt-inspect-bitcoin-cli) — Path to `bitcoin-cli`, for a binary not on `PATH`
 - [`--in`](#mt-inspect-in) — Read the strings from a file
 - [`--json`](#mt-inspect-json) — Machine-readable report
-- [`--offline`](#mt-inspect-offline) — Never ask a node: no `bitcoin-cli` is run, not even one on `PATH` (`decode` and `inspect`; `verify` never asks a node and refuses it, 64)
+- [`--offline`](#mt-inspect-offline) — Never ask a node: no `bitcoin-cli` is run, not even one on `PATH`
 
 ## `--allow-argv-secret` {#mt-inspect-allow-argv-secret}
 
@@ -20,7 +20,7 @@ Checkbox. Accepted for compatibility; it changes nothing. A transaction, PSBT or
 
 ## `--bitcoin-cli` {#mt-inspect-bitcoin-cli}
 
-Path field with a **Browse…** button (an open-file dialog). Path to `bitcoin-cli`, for a binary not on `PATH` (`decode` and `inspect`; `verify` never asks a node and refuses it, 64). Naming it disables `--offline` (the CLI refuses both). This field is a named exception to "the form's default equals the CLI's": it starts empty, and any text, even `bitcoin-cli`, is sent, because naming the flag makes the node required while leaving it out only warns. The window waits while a node is asked.
+Path field with a **Browse…** button (an open-file dialog). Path to `bitcoin-cli`, for a binary not on `PATH`. Naming it disables `--offline` (the CLI refuses both). This field is a named exception to "the form's default equals the CLI's": it starts empty, and any text, even `bitcoin-cli`, is sent, because naming the flag makes the node required while leaving it out only warns. The window waits while a node is asked.
 
 ## `--in` {#mt-inspect-in}
 
@@ -32,7 +32,7 @@ Checkbox. Machine-readable report.
 
 ## `--offline` {#mt-inspect-offline}
 
-Checkbox. Never ask a node: no `bitcoin-cli` is run, not even one on `PATH` (`decode` and `inspect`; `verify` never asks a node and refuses it, 64). Ticking it disables `--bitcoin-cli` (the CLI refuses both).
+Checkbox. Never ask a node: no `bitcoin-cli` is run, not even one on `PATH`. Ticking it disables `--bitcoin-cli` (the CLI refuses both).
 
 ## The stdin field
 
