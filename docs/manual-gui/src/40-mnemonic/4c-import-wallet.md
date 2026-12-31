@@ -422,7 +422,8 @@ Screenshot: TODO post-v0.11.0-GUI tag.
 
 Nothing in a wallet file proves who made it. Whoever can change the file can put a
 key of their own in it, beside the fingerprint of an honest signer. So the program
-writes a `note:` on stderr; tick **show stderr** to read it.
+writes a `note:` on stderr. Read it there: the exit line stays `exit: 0 — done`. If
+**show stderr** is off, tick it.
 
 - A wallet of several keys: compare the rule, every whole key and the first
   address with every other signer.
