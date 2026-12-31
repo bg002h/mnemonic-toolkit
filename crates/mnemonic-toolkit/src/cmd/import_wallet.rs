@@ -1714,7 +1714,7 @@ descriptor|electrum|jade|sparrow|specter>"
             show_what_no_record_signs(&round1_verifications, p, stderr)?;
         }
     } else {
-        for p in parsed.iter().filter(|p| p.cosigners.len() > 1) {
+        for p in &parsed {
             show_what_nobody_signed(p, stderr)?;
         }
     }
@@ -3053,12 +3053,29 @@ fn not_as_signed(records: &[Round1Verification], wallets: &[ParsedImport]) -> Ve
     found
 }
 
-/// A wallet file of several keys without Round-1 records: whoever made or
-/// changed it chose every key, and a fingerprint is only stated.
+/// A wallet file without Round-1 records: whoever made or changed it chose every
+/// key, and a fingerprint is only stated.
+///
+/// No note for one key whose seed was given: `apply_seed_overlay` attaches the
+/// entropy only after the seed gave this very key at the stated path, and the
+/// stated fingerprint. In a wallet of several keys a seed proves neither the
+/// other keys nor the rule, so the note stays.
 fn show_what_nobody_signed<E: Write>(
     wallet: &ParsedImport,
     stderr: &mut E,
 ) -> Result<(), ToolkitError> {
+    let (compare, shown) = match wallet.cosigners.as_slice() {
+        [] => return Ok(()),
+        [one] if one.entropy.is_some() => return Ok(()),
+        [one] => (
+            "the whole key and the address with what your own signing device or seed gives",
+            format!("key {}", one.xpub),
+        ),
+        _ => (
+            "the rule, every whole key and the address with every other signer",
+            format!("rule {}", rule_text(&wallet.original_descriptor)),
+        ),
+    };
     let address = match crate::wallet_import::bsms::first_address(wallet, wallet.network) {
         Ok(address) => format!(", first address {address}"),
         Err(_) => String::new(),
@@ -3066,9 +3083,7 @@ fn show_what_nobody_signed<E: Write>(
     writeln!(
         stderr,
         "note: nothing in this file proves who made it, and a [fingerprint] proves no key. Compare \
-         the rule, every whole key and the address with every other signer before the wallet \
-         receives coins: rule {}{address}",
-        rule_text(&wallet.original_descriptor)
+         {compare} before the wallet receives coins: {shown}{address}"
     )
     .map_err(ToolkitError::Io)
 }

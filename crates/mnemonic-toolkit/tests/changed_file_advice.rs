@@ -137,6 +137,112 @@ fn import_of_an_unsigned_multisig_file_says_what_to_compare() {
     }
 }
 
+/// The account key of `phrase` at `path`.
+fn key_at(phrase: &str, path: &str) -> String {
+    let out = Command::cargo_bin("mnemonic")
+        .unwrap()
+        .args(["convert", "--from", "phrase=-", "--to", "xpub"])
+        .args(["--path", path])
+        .write_stdin(phrase)
+        .output()
+        .unwrap();
+    let s = String::from_utf8(out.stdout).unwrap();
+    s.lines()
+        .find_map(|l| l.strip_prefix("xpub: "))
+        .unwrap()
+        .to_string()
+}
+
+fn first_address(descriptor: &str) -> String {
+    use miniscript::{Descriptor, DescriptorPublicKey};
+    use std::str::FromStr;
+    Descriptor::<DescriptorPublicKey>::from_str(descriptor)
+        .unwrap()
+        .into_single_descriptors()
+        .unwrap()[0]
+        .derive_at_index(0)
+        .unwrap()
+        .address(bitcoin::Network::Bitcoin)
+        .unwrap()
+        .to_string()
+}
+
+fn import_descriptor(descriptor: &str, json: bool, seed: Option<&str>) -> String {
+    let mut c = Command::cargo_bin("mnemonic").unwrap();
+    c.args(["import-wallet", "--format", "descriptor", "--blob", "-"]);
+    if json {
+        c.arg("--json");
+    }
+    if let Some(seed) = seed {
+        c.args(["--slot", "@0.phrase=@env:CHANGED_FILE_SEED"])
+            .env("CHANGED_FILE_SEED", seed);
+    }
+    let out = c.write_stdin(descriptor).output().unwrap();
+    let err = String::from_utf8(out.stderr).unwrap();
+    assert_eq!(out.status.code(), Some(0), "{err}");
+    err
+}
+
+const UNPROVED: &str = "nothing in this file proves who made it";
+
+/// A file of one key, with a stranger's key beside the owner's fingerprint: the
+/// whole key and the first address are shown. With the seed of the key the
+/// program has derived this very key itself, and the note is left out.
+#[test]
+fn import_of_a_one_key_file_says_what_to_compare() {
+    let owner = key(C[0], "fingerprint");
+    for (kind, account) in [("wpkh", "84'/0'/0'"), ("tr", "86'/0'/0'")] {
+        let of = |phrase: &str| {
+            let xpub = key_at(phrase, &format!("m/{account}"));
+            (format!("{kind}([{owner}/{account}]{xpub}/<0;1>/*)"), xpub)
+        };
+        let (changed, xpub) = of(STRANGER);
+        let (honest, _) = of(C[0]);
+        let note = format!(
+            "note: {UNPROVED}, and a [fingerprint] proves no key. Compare the whole key and the \
+             address with what your own signing device or seed gives before the wallet receives \
+             coins: key {xpub}, first address {}\n",
+            first_address(&changed)
+        );
+        for json in [false, true] {
+            let err = import_descriptor(&changed, json, None);
+            assert!(err.contains(&note), "{kind} {json}: {err}");
+            assert_eq!(err.matches(UNPROVED).count(), 1, "{err}");
+            let err = import_descriptor(&honest, json, None);
+            assert!(err.contains(UNPROVED), "{kind} {json}: {err}");
+            let err = import_descriptor(&honest, json, Some(C[0]));
+            assert!(!err.contains(UNPROVED), "{kind} {json}: {err}");
+        }
+    }
+}
+
+/// The seed of one signer proves neither the other keys nor the rule.
+#[test]
+fn a_seed_for_one_of_several_keys_keeps_the_note() {
+    let keys: Vec<String> = [C[0], C[1], STRANGER]
+        .iter()
+        .zip(C)
+        .map(|(holder, stated)| {
+            let fingerprint = key(stated, "fingerprint");
+            format!("[{fingerprint}/87'/0'/0']{}/<0;1>/*", key(holder, "xpub"))
+        })
+        .collect();
+    let descriptor = format!("wsh(sortedmulti(2,{}))", keys.join(","));
+    for json in [false, true] {
+        for seed in [None, Some(C[0])] {
+            let err = import_descriptor(&descriptor, json, seed);
+            for text in [
+                UNPROVED,
+                "every other signer",
+                "rule wsh(sortedmulti(2,@0",
+                &format!("first address {}\n", first_address(&descriptor)),
+            ] {
+                assert!(err.contains(text), "{text}: {err}");
+            }
+        }
+    }
+}
+
 /// A name with a line end would write lines of its own into the setup file.
 #[test]
 fn signer_setup_file_refuses_a_name_with_control_characters() {
