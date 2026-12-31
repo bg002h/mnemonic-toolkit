@@ -452,9 +452,11 @@ Vendor-specific details encoded here:
   **refuses** rather than substitute a placeholder origin into a steel
   backup.
 - **`Name:` truncation.** Capped at 20 Unicode scalar values per the
-  Coldcard reference format; non-ASCII names are truncated at
-  codepoint granularity (not byte) so multi-byte sequences are not
-  split.
+  Coldcard reference format. The name, given with `--wallet-name` or
+  taken from an imported file, begins with a letter (`A` to `Z`, `a` to
+  `z`) or a digit (`0` to `9`), and holds only letters, digits, spaces,
+  hyphens, underscores and periods; another name stops the export
+  (exit 2).
 
 The same text is byte-identical to Jade's
 `register_multisig.multisig_file` — switch `--format coldcard` to

@@ -99,7 +99,7 @@ fn a_right_first_address_is_accepted_as_bip_129_defines_it() {
             let (code, out, err) = import(&record, &[]);
             assert_eq!(code, 0, "{tail}, {limit}, {said:?}: {err}");
             assert!(out.contains("cosigners=2"), "{out}");
-            assert!(!err.contains("first address"), "{err}");
+            assert!(!err.contains("its descriptor gives"), "{err}");
         }
         let other = address(wallet, if chain == 0 { 1 } else { 0 });
         let record = format!("BSMS 1.0\n{descriptor}\n{limit}\n{other}\n");

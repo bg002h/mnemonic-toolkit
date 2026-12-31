@@ -431,7 +431,9 @@ fn setup_file_ascii_only() {
             .assert()
             .code(2)
             .stdout("")
-            .stderr(predicates::str::contains("ASCII"));
+            .stderr(predicates::str::contains(
+                "holds only letters, digits, spaces, hyphens, underscores and periods",
+            ));
     }
 }
 

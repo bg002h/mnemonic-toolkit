@@ -788,9 +788,10 @@ fn the_rule_that_no_record_signs_is_shown() {
             let (code, _, err) = import_of_three(wallet, more);
             assert_eq!(code, 0, "{wallet}: {err}");
             let note = format!(
-                "note: a Round-1 record signs one key only, not the rule of the wallet. Compare \
-                 this rule, which signer has which [fingerprint], and the address with every other \
-                 signer before the wallet receives coins: rule {rule}"
+                "note: a Round-1 record signs one key only, not the rule of the wallet, and a \
+                 [fingerprint] proves no key. Compare this rule, every signer's whole key with its \
+                 [fingerprint], and the address with every other signer before the wallet receives \
+                 coins: rule {rule}"
             );
             assert!(err.contains(&note), "{wallet}: {err}");
             assert!(!err.contains("warning: import-wallet: --bsms-round1"));

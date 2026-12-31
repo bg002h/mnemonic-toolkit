@@ -30,6 +30,7 @@ mod bughunt_s2;
 mod bughunt_s3;
 mod bughunt_s4;
 mod bughunt_s5;
+mod changed_file_advice;
 mod cli_addresses;
 mod cli_addresses_electrum;
 mod cli_argv_accept_warn;

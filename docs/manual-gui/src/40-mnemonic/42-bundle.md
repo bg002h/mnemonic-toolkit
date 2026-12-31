@@ -248,6 +248,10 @@ places, a non-zero `--account` is refused only for a canonical shape (see [`--ac
 the GUI pins `--account` to `0` whenever `--descriptor` is set, so the
 form never sends one.
 
+For a descriptor that holds its own keys, stderr has a `note:`: nothing in it
+proves who made it, and a fingerprint proves no key. Compare what the note names
+before the wallet receives coins. `--descriptor-file` prints it too.
+
 The GUI renders this flag as a plain Text widget with no `?`
 help-icon (per [§33 Option C placement](#help-icons-and-deep-links-into-this-manual)
 — Text fields rely on their hover tooltip).
@@ -281,6 +285,9 @@ A seed overlay (`--slot @N.phrase=`) applies to slots where the
 envelope's `ms1[N] == ""` (watch-only); supplying an overlay for an
 already-seeded slot is `BadInput`. `--threshold` and a non-zero
 `--account` are refused: the envelope states them.
+
+Stderr says in a `note:` what to compare before the wallet receives coins, as
+[`import-wallet`](#iw-what-to-compare) does.
 
 Two value shapes: a filesystem path or `-` (stdin). The GUI renders
 this as a Path widget; `stdio_sentinel: true` (accepts `-`).

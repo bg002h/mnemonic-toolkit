@@ -2465,7 +2465,8 @@ v31.1): every entry returns `success: true`, every checksum matches Core's own
 
 ### Notes
 
-- **`--wallet-name` for multisig setup files.** Coldcard and Jade require an ASCII name for this export. A non-ASCII name stops the export (exit 2). Only the first 20 characters appear on the `Name:` line.
+- **`--wallet-name` for multisig setup files.** The setup file of a Coldcard or Jade is plain text, so the wallet name in it begins with a letter (`A` to `Z`, `a` to `z`) or a digit (`0` to `9`), and holds only letters, digits, spaces, hyphens, underscores and periods. Another name stops the export (exit 2, nothing written). The rule holds for a name that you type and for one that comes from an imported file: give another with `--wallet-name`. Only the first 20 characters appear on the `Name:` line. The JSON formats take any name.
+- **A descriptor or a file from somebody else.** With `--descriptor` (one that holds its own keys) or `--from-import-json`, stderr says what to compare before the wallet receives coins: see [What nobody signed](#mnemonic-import-wallet-unsigned-note).
 - **Overlapping keys.** A parent key with a fixed suffix and its child can represent the same signer. Check duplicate-key warnings before relying on a multisig threshold.
 - **Coldcard single-sig account.** The JSON account number comes from the third step of the key origin. Use a three-step hardened path whose first step matches the selected scheme. Other paths are refused (exit 8).
 - **`@N.master_xpub=`.** `--format coldcard` with a single-key scheme (`bip44` / `bip49` / `bip84`) writes it as the file's top-level `xpub`. Without the slot that field is left out, which a Coldcard accepts. In every format it gives the key's master fingerprint when `@N.fingerprint=` is left out; it is refused (exit 2) when it is no master key or when its fingerprint is not the one that `@N.fingerprint=` states. `bundle` and `verify-bundle` take it so too, also with `--descriptor`, whose own fingerprint must then agree with it.
@@ -2584,7 +2585,9 @@ Restore is built around the master fingerprint as the
   zz`) → exit 2, before any comparison and whether or not
   `--allow-mismatch` is given: a malformed reference cannot be overridden.
 - **No reference at all** → emit, with a loud `UNVERIFIED` stderr banner
-  pointing at the fingerprint to verify against your own records.
+  pointing at the fingerprint to verify against your own records. The seed is
+  yours here, so the fingerprint shows whether the passphrase was right. It proves
+  no key that comes from a card or a file.
 
 With `--json` the same outcome is `verification.status`: `"verified"` (a
 reference was given and matched), `"overridden"` (it did not match and
@@ -2868,7 +2871,7 @@ cross-checked):
 
 ```text
 2-of-3 multisig restore
-CONFIRM: verify each cosigner fingerprint against your records before importing.
+CONFIRM: before importing, compare the rule, every cosigner's whole key and the first address with your records; a fingerprint proves no key.
   descriptor: wsh(sortedmulti(2,[73c5da0a/87'/0'/0']xpub6.../<0;1>/*,[b8688df1/87'/0'/0']xpub6.../<0;1>/*,[28645006/87'/0'/0']xpub6.../<0;1>/*))#yjp7hj7w
   first recv: bc1q...
   cosigner @0: 73c5da0a [87'/0'/0']  from md1 (not independently verified)
@@ -3121,6 +3124,58 @@ one envelope per emitted bundle. Each envelope carries:
 - `roundtrip` — `{byte_exact: bool, semantic_match: bool, diff: Option<String>, status: "ok" | "blocked_no_emitter" | "canonicalize_failed"}`. The `diff` field is `Some(...)` iff `byte_exact == false`; under `--json` the diff lives in the envelope only (stderr is silent).
 - `bsms_audit?` — BSMS source only: `{token, signature, first_address, derivation_path, signature_verified: false}`. v0.26.0 preserves these fields verbatim from the Round-2 blob but does not verify the signature (FOLLOWUP `bsms-verify-signatures`). The first address is checked: a record whose first address is not the one of its descriptor is refused (exit 2).
 - `source_metadata?` — Bitcoin Core source only: per-entry `active` / `internal` / `range` / `wallet_name` preserved from the input.
+
+### What nobody signed {#mnemonic-import-wallet-unsigned-note}
+
+Nothing in a wallet file proves who made it. Whoever can change the file can put a
+key of their own in it, beside the master fingerprint of an honest signer: a
+fingerprint is only written there, and proves no key. So `import-wallet` prints
+a `note:`, with and without `--json`; the exit code does not change.
+
+For a wallet of several keys it shows the rule, with its keys as `@0`, `@1`, …, and
+the first address. Compare the rule, every whole key and the address with every
+other signer:
+
+```text
+note: nothing in this file proves who made it, and a [fingerprint] proves no key. Compare the rule, every whole key and the address with every other signer before the wallet receives coins: rule <rule>, first address <address>
+```
+
+For a wallet of one key it shows the key. Compare it, and the address, with what
+your own signing device or seed gives:
+
+```text
+note: nothing in this file proves who made it, and a [fingerprint] proves no key. Compare the whole key and the address with what your own signing device or seed gives before the wallet receives coins: key <xpub>, first address <address>
+```
+
+The note is not printed for a wallet of one key when you give its seed with `--ms1`
+or `--slot @0.phrase=`: the run then derives the key at the path in the file and
+stops if it is another key or another master fingerprint. In a wallet of several
+keys a seed proves one key only, so the note stays. With `--bsms-round1` another
+note stands in its place, since the records sign the keys but not the rule.
+
+A wallet of one key can hold a condition beside the key, such as a wait
+(`older`, `after`) or a hash. The note then shows the rule too:
+
+```text
+note: nothing in this file proves who made it, and a [fingerprint] proves no key. Compare the rule, the whole key and the address with your own records before the wallet receives coins: rule <rule>, key <xpub>, first address <address>
+```
+
+It stays when you give the seed, for the seed does not prove the condition:
+
+```text
+note: nothing in this file proves who made it. The seed that you gave proves the key, not the rule. Compare the rule and the address with your own records before the wallet receives coins: rule <rule>, first address <address>
+```
+
+From a key with a hardened step after it (`/*h`) no address can be computed. The
+note then ends with `. The first address could not be computed here: take it from
+your own signing device`.
+
+`bundle --import-json` and `export-wallet --from-import-json` print the same note
+(`bundle` not for a wallet of one key with no condition whose seed you give with
+`--slot @0.phrase=`).
+`bundle --descriptor`, `bundle --descriptor-file` and `export-wallet --descriptor`
+print it for a descriptor that holds its own keys: `nothing in this descriptor
+proves ...`.
 
 ### `--ms1` / `--slot @N.phrase=` seed overlay {#mnemonic-import-wallet-seed-overlay}
 

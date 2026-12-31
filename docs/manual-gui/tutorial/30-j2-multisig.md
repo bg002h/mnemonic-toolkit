@@ -111,8 +111,9 @@ assembled descriptor into the **`--descriptor`** box and set
 
 The panel returns the canonical descriptor with its BIP-380 checksum
 appended: `…#4wup4at0`. This is the coordinator's authoritative wallet
-string; every cosigner should verify each fingerprint in it against
-their own records before trusting it.
+string; before trusting it, every cosigner should compare the rule and
+every whole key in it with the other cosigners. A fingerprint proves no
+key: a changed descriptor can hold a stranger's key beside it.
 
 ![GUI form (screenshot)](../figures/tutorial/tut-j2-04-canonicalise-form.png)
 
@@ -273,8 +274,10 @@ standard output is the plain text summary — the descriptor, the **first
 receive address**
 `bc1qkssenl2m6t3aynza394sr9m86vt6md2v76kj52jun2xlwrdeaa4q84qtpl`
 (byte-for-byte the address from the BSMS step — same wallet) and each
-cosigner's fingerprint. Standard error carries an `UNVERIFIED` line to
-cross-check those fingerprints before importing, so the exit line is
+cosigner's fingerprint. Before importing, compare the rule, every
+cosigner's whole key and the first address with your records; a
+fingerprint proves no key. Standard error carries an `UNVERIFIED` line,
+since nothing was cross-checked, so the exit line is
 amber: `exit: 0 — done, but not everything was checked: read the
 UNVERIFIED line in stderr`. To emit a bare descriptor or a Bitcoin Core
 payload instead, choose it in **`--format`** (Journey 5 does exactly

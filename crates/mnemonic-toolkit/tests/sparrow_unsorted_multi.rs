@@ -481,8 +481,20 @@ fn fixture(name: &str) -> PathBuf {
     PathBuf::from("tests/fixtures/wallet_import").join(name)
 }
 
+/// Every import of several keys ends with the note on what to compare
+/// (`changed_file_advice`); these tests are of the other lines.
+fn without_compare_note(mut o: Out) -> Out {
+    let kept: Vec<&str> = o
+        .stderr
+        .split_inclusive('\n')
+        .filter(|l| !l.starts_with("note: nothing in this file proves"))
+        .collect();
+    o.stderr = kept.concat();
+    o
+}
+
 fn import_text(text: &str) -> Out {
-    run(
+    without_compare_note(run(
         &s(&[
             "import-wallet",
             "--network",
@@ -494,7 +506,7 @@ fn import_text(text: &str) -> Out {
             "-",
         ]),
         text,
-    )
+    ))
 }
 
 fn import_fixture(name: &str, json: bool) -> Out {
@@ -510,7 +522,7 @@ fn import_fixture(name: &str, json: bool) -> Out {
         a.push("--json".into());
     }
     a.extend(s(&["--blob", "-"]));
-    run(&a, &text)
+    without_compare_note(run(&a, &text))
 }
 
 fn bundle_of(o: &Out) -> Value {

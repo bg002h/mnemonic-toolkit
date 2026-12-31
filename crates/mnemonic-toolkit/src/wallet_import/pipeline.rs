@@ -31,6 +31,18 @@ macro_rules! xpub_token {
     };
 }
 
+/// `text` with every extended key written `xpub` or `tpub` (SLIP-132 prefixes
+/// swapped), as the descriptor parser wants them. A token that is no key stays.
+pub(crate) fn with_neutral_keys(text: &str) -> String {
+    static R: OnceLock<Regex> = OnceLock::new();
+    R.get_or_init(|| Regex::new(xpub_token!()).expect("xpub_token is a fixed string literal"))
+        .replace_all(text, |found: &regex::Captures| {
+            crate::slip0132::normalize_xpub_prefix(&found[0])
+                .map_or_else(|_| found[0].to_string(), |(key, _)| key)
+        })
+        .into_owned()
+}
+
 /// SPEC §4.2 step 5 regex: `[fp/path]xpub`. Accepts SLIP-132 prefix
 /// variants (`xpub|tpub|ypub|Ypub|zpub|Zpub|upub|Upub|vpub|Vpub`) — the xpub
 /// string is canonicalized via `slip0132::normalize_xpub_prefix` before

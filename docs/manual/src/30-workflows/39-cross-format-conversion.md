@@ -54,6 +54,11 @@ mnemonic import-wallet --format bsms --blob coordinator.bsms.txt --json \
   > core-import.json
 ```
 
+Nothing in the file proves who made it: whoever can change it can put a key of
+their own in it, beside the fingerprint of one of you. `import-wallet` prints a
+note with the rule and the first address. Before you go on, compare the rule,
+every whole key and that address with every other signer. Stop if one differs.
+
 Then on Bitcoin Core:
 
 ```sh

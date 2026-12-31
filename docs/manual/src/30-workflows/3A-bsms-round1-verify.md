@@ -197,15 +197,20 @@ rule of the wallet, with its keys as `@0`, `@1`, … and the fingerprint of the
 signer's device behind each, and the first address:
 
 ```text
-note: a Round-1 record signs one key only, not the rule of the wallet. Compare this rule, which signer has which [fingerprint], and the address with every other signer before the wallet receives coins: rule wsh(sortedmulti(2,@0[5046779f]/**,@1[81fe63d9]/**,@2[cbb5cde9]/**)), first address bc1q090nc2q7mtqrk3kh2pmju2rzp36zne3x0cp9d4ykjxs7vvyzcs6s08h83r
+note: a Round-1 record signs one key only, not the rule of the wallet, and a [fingerprint] proves no key. Compare this rule, every signer's whole key with its [fingerprint], and the address with every other signer before the wallet receives coins: rule wsh(sortedmulti(2,@0[5046779f]/**,@1[81fe63d9]/**,@2[cbb5cde9]/**)), first address bc1q090nc2q7mtqrk3kh2pmju2rzp36zne3x0cp9d4ykjxs7vvyzcs6s08h83r
 ```
 
 Read the number of signatures, count the keys, and see whose fingerprint stands in
 which place. One that stands twice has two places, or two signers state the same
 fingerprint: a second `note:` then shows the whole keys to compare. Then every signer runs this on
-the file that they themselves received, and all compare the rule with its
-fingerprints and the first address over a channel that the coordinator does not control, by voice for
+the file that they themselves received, and all compare the rule, every whole
+key with its fingerprint, and the first address over a channel that the coordinator does not control, by voice for
 example. Send no coins to the wallet before all of them agree.
+
+The fingerprint alone is not enough. A record is signed by the key that stands in
+it, so a stranger can sign a good record of a key of their own and write another
+signer's fingerprint in it. Every check above then passes. Only the signer who
+holds the device can say that the whole key is theirs.
 
 ## Verification protocol details
 

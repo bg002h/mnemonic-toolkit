@@ -140,6 +140,10 @@ both the clap `conflicts_with` and the runtime pre-check
 when neither flag is set, both render with `Visibility::Required`;
 when one has a value, the other is `Disabled`.
 
+For a descriptor that holds its own keys, stderr has a `note:`: nothing in it
+proves who made it, and a fingerprint proves no key. Compare what the note names
+before the wallet receives coins.
+
 ## `--threshold` {#mnemonic-export-wallet-threshold}
 
 Multisig threshold K. Same range (1 to 16 inclusive) and same
@@ -305,10 +309,9 @@ Coldcard generic JSON (single-sig) or text (multisig). For single-sig, the
 account is the third step of the key origin. The three steps must be hardened
 and the first must match the selected scheme (exit 8 otherwise). Multisig
 text caps `Name:` at 20 Unicode scalar values per the Coldcard
-reference format; longer `--wallet-name` values are truncated to
-the first 20 codepoints (not bytes — non-ASCII names handled at
-codepoint granularity per the chapter notes in
-`docs/manual/src/40-cli-reference/41-mnemonic.md:170`).
+reference format; longer names are cut to the first 20 characters. See
+[`--wallet-name`](#mnemonic-export-wallet-wallet-name) for the characters that
+it takes.
 
 ### `coldcard-multisig` {#mnemonic-export-wallet-format-coldcard-multisig}
 
@@ -336,7 +339,7 @@ more than 32 keys, a suffix other than `/<0;1>/*`. Not offered by
 
 Blockstream Jade format (byte-identical to the Coldcard multisig
 text for multisig templates; distinct JSON shape for single-sig).
-Same `--wallet-name` 20-codepoint cap as Coldcard.
+Same `--wallet-name` 20-codepoint cap and characters as Coldcard.
 
 ### `sparrow` {#mnemonic-export-wallet-format-sparrow}
 
@@ -475,6 +478,11 @@ Wallet label. Optional for most formats (defaults to
 20-codepoint cap for `coldcard` + `jade` multisig text formats
 (silently truncates longer names).
 
+The name in a Coldcard or Jade multisig setup file begins with a letter (`A` to
+`Z`, `a` to `z`) or a digit (`0` to `9`), and holds only letters, digits, spaces,
+hyphens, underscores and periods. Another name, typed here or taken from an
+imported file, stops the export (exit 2).
+
 ## `--bsms-form` {#mnemonic-export-wallet-bsms-form}
 
 (v0.27.0) The BSMS Round-2 emit shape for
@@ -513,6 +521,9 @@ template-requiring file-import formats (`sparrow` / `coldcard` /
 envelope descriptor, so those now round-trip via `--from-import-json`
 (you still cannot pass `--scheme` explicitly — it remains mutually
 exclusive).
+
+The output says in a `note:` on stderr what to compare before the wallet
+receives coins, as [`import-wallet`](#iw-what-to-compare) does.
 
 Two value shapes: a filesystem path or `-` (stdin). The GUI renders
 this as a Path widget; `stdio_sentinel: true`.

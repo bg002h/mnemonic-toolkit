@@ -1713,6 +1713,10 @@ descriptor|electrum|jade|sparrow|specter>"
         for p in &parsed {
             show_what_no_record_signs(&round1_verifications, p, stderr)?;
         }
+    } else {
+        for p in &parsed {
+            show_what_nobody_signed(p, stderr)?;
+        }
     }
 
     // Emit stdout.
@@ -3049,6 +3053,35 @@ fn not_as_signed(records: &[Round1Verification], wallets: &[ParsedImport]) -> Ve
     found
 }
 
+/// A wallet file without Round-1 records: whoever made or changed it chose every
+/// key, and a fingerprint is only stated.
+///
+/// No note for a plain wallet of one key whose seed was given: `apply_seed_overlay`
+/// attaches the entropy only after the seed gave this very key at the stated path,
+/// and the stated fingerprint. A seed proves neither the other keys of a wallet of
+/// several nor a condition beside one key, so there the note stays.
+fn show_what_nobody_signed<E: Write>(
+    wallet: &ParsedImport,
+    stderr: &mut E,
+) -> Result<(), ToolkitError> {
+    let (one_key, seed_gives_it) = match wallet.cosigners.as_slice() {
+        [] => return Ok(()),
+        [one] => (Some(one.xpub.to_string()), one.entropy.is_some()),
+        _ => (None, false),
+    };
+    let address = crate::wallet_import::bsms::first_address(wallet, wallet.network).ok();
+    match crate::unsigned_note::unsigned_note(
+        "file",
+        one_key,
+        seed_gives_it,
+        &wallet.original_descriptor,
+        address,
+    ) {
+        Some(note) => writeln!(stderr, "{note}").map_err(ToolkitError::Io),
+        None => Ok(()),
+    }
+}
+
 /// A Round-1 record signs one key and nothing about the wallet that the
 /// coordinator makes of the keys. So the rule and the first address are shown,
 /// for the signers to compare with each other.
@@ -3057,16 +3090,15 @@ fn show_what_no_record_signs<E: Write>(
     wallet: &ParsedImport,
     stderr: &mut E,
 ) -> Result<(), ToolkitError> {
-    let address = match crate::wallet_import::bsms::first_address(wallet, wallet.network) {
-        Ok(address) => format!(", first address {address}"),
-        Err(_) => String::new(),
-    };
+    let address = crate::unsigned_note::address_text(
+        crate::wallet_import::bsms::first_address(wallet, wallet.network).ok(),
+    );
     writeln!(
         stderr,
-        "note: a Round-1 record signs one key only, not the rule of the wallet. Compare this rule, \
-         which signer has which [fingerprint], and the address with every other signer before the \
-         wallet receives coins: rule {}{address}",
-        rule_text(&wallet.original_descriptor)
+        "note: a Round-1 record signs one key only, not the rule of the wallet, and a [fingerprint] \
+         proves no key. Compare this rule, every signer's whole key with its [fingerprint], and \
+         the address with every other signer before the wallet receives coins: rule {}{address}",
+        crate::unsigned_note::rule_text(&wallet.original_descriptor)
     )
     .map_err(ToolkitError::Io)?;
     for keys in keys_with_one_fingerprint(wallet) {
@@ -3114,23 +3146,6 @@ fn keys_with_one_fingerprint(wallet: &ParsedImport) -> Vec<Vec<String>> {
         .into_values()
         .filter(|keys| keys.len() > 1)
         .collect()
-}
-
-/// The descriptor with its keys written `@0[fingerprint]`, `@1[fingerprint]`, … in
-/// their order. The fingerprint says whose key stands where, and shows a signer
-/// who has more than one place.
-fn rule_text(descriptor: &str) -> String {
-    let body = descriptor.split('#').next().unwrap_or(descriptor);
-    match crate::wallet_import::pipeline::concrete_keys_to_placeholders(body) {
-        Ok((placeholders, ..)) => {
-            static ORIGIN: std::sync::OnceLock<regex::Regex> = std::sync::OnceLock::new();
-            let origin = ORIGIN.get_or_init(|| {
-                regex::Regex::new(r"(@\d+\[[0-9a-fA-F]{8})[^\]]*\]").expect("origin regex is fixed")
-            });
-            origin.replace_all(&placeholders, "$1]").into_owned()
-        }
-        Err(_) => body.to_string(),
-    }
 }
 
 #[derive(Debug)]

@@ -1066,6 +1066,16 @@ pub fn run<W: Write, E: Write>(
     if let Some(line) = count_not_used(args, &canonical) {
         writeln!(stderr, "{line}").map_err(ToolkitError::Io)?;
     }
+    if args.descriptor.is_some() {
+        let network = args.network.to_bitcoin_network();
+        crate::unsigned_note::show_for_descriptor(
+            "descriptor",
+            &canonical,
+            false,
+            network,
+            stderr,
+        )?;
+    }
     if args.format == CliExportFormat::ColdcardEdge {
         for line in crate::wallet_export::coldcard_edge_warnings(&inputs) {
             writeln!(stderr, "{line}").map_err(ToolkitError::Io)?;
@@ -1464,6 +1474,14 @@ fn run_from_import_json<W: Write, E: Write>(
     if let Some(line) = count_not_used(args, &canonical_descriptor) {
         writeln!(stderr, "{line}").map_err(ToolkitError::Io)?;
     }
+    let bitcoin_network = network.to_bitcoin_network();
+    crate::unsigned_note::show_for_descriptor(
+        "file",
+        &canonical_descriptor,
+        false,
+        bitcoin_network,
+        stderr,
+    )?;
     if parsed_ms.has_wildcard() {
         for line in core_state_not_kept(args, core_entry, core_range) {
             writeln!(stderr, "{line}").map_err(ToolkitError::Io)?;
