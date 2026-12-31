@@ -36,10 +36,9 @@ pub struct KeyCard {
     /// bit 2 = 0) for the privacy-preserving mode.
     pub origin_fingerprint: Option<Fingerprint>,
 
-    /// Derivation path from master to `xpub`. Encoded on the wire
-    /// either via a 1-byte standard-path indicator (BIP 44/49/84/86/
-    /// 48-segwit/48-nested/87 + testnet variants) or via the explicit
-    /// `0xFE` escape hatch with LEB128 components.
+    /// Derivation path from master to `xpub`. Encoded on the wire as a
+    /// 1-byte indicator of the standard table, a 1-byte short path, an
+    /// indicator with an account number, or `0xFE` and the written-out path.
     pub origin_path: DerivationPath,
 
     /// The BIP 32 extended public key. The wire format carries a
@@ -52,10 +51,16 @@ pub struct KeyCard {
     ///                 or Normal{0} when origin_path is empty (depth-0 / no-path key)
     /// ```
     pub xpub: Xpub,
+
+    /// The origin path is in its short form on the card (SPEC §3.5, Cases C
+    /// and D). decode sets it; encode writes the short form when it is true,
+    /// and refuses with Error::NoShortPath a path that has none.
+    pub short_path: bool,
 }
 
 impl KeyCard {
-    /// Construct a `KeyCard` from its four owned fields.
+    /// Construct a `KeyCard` from its four owned fields. `short_path` is
+    /// `false`; set the field to write the path in its short form.
     ///
     /// `KeyCard` is `#[non_exhaustive]` so that future versions can
     /// add fields without breaking external callers; the constructor
@@ -97,16 +102,14 @@ impl KeyCard {
             origin_fingerprint,
             origin_path,
             xpub,
+            short_path: false,
         }
     }
 
     /// Check this card against every rule `encode` enforces
-    /// (`design/SPEC_mk_v0_1.md` §4, encoder-side invariants), including the
-    /// depth-0 and depth-1 key rules
-    /// a decoder does not reject. A card returned by
-    /// `decode` can fail it: cards minted before mk-codec 0.6.0 may carry an
-    /// key that breaks either depth's rules. Readers report that (`mk verify` exits 1,
-    /// `mk decode` warns) rather than refuse to read the card.
+    /// (`design/SPEC_mk_v0_1.md` §4), including the depth-0 and depth-1 key
+    /// rules. A card that `decode` returned always passes; this is for a card
+    /// put together with [`KeyCard::new`].
     pub fn validate(&self) -> Result<()> {
         crate::bytecode::encode::validate_card(self)
     }
@@ -126,16 +129,11 @@ impl KeyCard {
     ///
     /// # Errors
     ///
-    /// Surfaces the encoder-side invariants of
-    /// [`crate::bytecode::encode_bytecode`] (e.g.
-    /// [`crate::Error::TooManyWalletTies`],
+    /// A card that [`KeyCard::validate`] refuses has no canonical bytes: this
+    /// returns the same error (e.g. [`crate::Error::TooManyWalletTies`],
     /// [`crate::Error::XpubOriginPathMismatch`]).
-    ///
-    /// Unlike `encode`, this does not apply the depth-0 and depth-1 key rules of
-    /// [`KeyCard::validate`], so a decoded legacy card still has a canonical
-    /// identity.
     pub fn canonical_payload_bytes(&self) -> Result<Vec<u8>> {
-        crate::bytecode::encode::encode_canonical_payload(self)
+        crate::bytecode::encode_bytecode(self)
     }
 
     /// Reconstruct a `KeyCard` from its canonical pre-chunking bytecode.
@@ -178,6 +176,11 @@ pub fn encode_with_chunk_set_id(card: &KeyCard, chunk_set_id: u32) -> Result<Vec
 }
 
 /// Decode one or more `mk1`-prefixed strings into a `KeyCard`.
+///
+/// Up to four wrong characters in each string are corrected, and this function
+/// does not say so. A caller that shows the card to a person reads the count
+/// from [`crate::string_layer::decode_string`] (`corrections_applied`) for each
+/// string and reports it, as `mk` does.
 pub fn decode(strings: &[&str]) -> Result<KeyCard> {
     crate::string_layer::decode(strings)
 }

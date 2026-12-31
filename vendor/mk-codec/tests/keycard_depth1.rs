@@ -1,5 +1,5 @@
 //! Architect rows (bh #17 Q1): depth-1 origin fingerprint vs xpub.parent_fingerprint.
-//! K12 refused at mint; K13/K14 controls; V3 decode still reads a legacy card, validate reports it.
+//! K12 refused at mint; K13/K14 controls; V3 decode and validate refuse the same card.
 use std::str::FromStr;
 
 use bitcoin::bip32::{ChildNumber, DerivationPath, Fingerprint, Xpub};
@@ -53,8 +53,8 @@ fn kv_depth1_no_origin_fp_encodes() {
 }
 
 #[test]
-fn kv_validate_reports_legacy_depth1_card() {
-    let c = decode(&LEGACY_D1).expect("a legacy depth-1 card still decodes");
-    assert_eq!(c, card(Some(FOUR)));
+fn kv_decode_refuses_an_invalid_depth1_card() {
+    assert_eq!(decode(&LEGACY_D1).unwrap_err().to_string(), D1_DISPLAY);
+    let c = card(Some(FOUR));
     assert_eq!(c.validate().unwrap_err().to_string(), D1_DISPLAY);
 }

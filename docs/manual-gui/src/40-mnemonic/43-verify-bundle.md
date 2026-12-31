@@ -186,6 +186,7 @@ values as [`mnemonic bundle --language`](#mnemonic-bundle-language).
 - [`korean`](#mnemonic-verify-bundle-language-korean)
 - [`portuguese`](#mnemonic-verify-bundle-language-portuguese)
 - [`spanish`](#mnemonic-verify-bundle-language-spanish)
+- [`(none)`](#mnemonic-verify-bundle-language-)
 
 ### `english` {#mnemonic-verify-bundle-language-english}
 
@@ -226,6 +227,13 @@ See [`mnemonic bundle --language portuguese`](#mnemonic-bundle-language-portugue
 ### `spanish` {#mnemonic-verify-bundle-language-spanish}
 
 See [`mnemonic bundle --language spanish`](#mnemonic-bundle-language-spanish).
+
+### `(none)` {#mnemonic-verify-bundle-language-}
+
+The preset of a new form: no `--language` is sent, and the program uses
+its default, `english`, unless the input names a language itself. A form
+that an earlier version saved still holds `english`: set it to `(none)`
+once.
 
 ## `--passphrase` {#mnemonic-verify-bundle-passphrase}
 

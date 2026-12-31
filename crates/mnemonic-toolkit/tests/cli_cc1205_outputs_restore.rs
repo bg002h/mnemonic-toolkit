@@ -716,8 +716,8 @@ fn cc1205_ms1_tk_share_one_bit_filler_symbols_uniform() {
 }
 
 // ---------------- stage B: row 5 (mk-codec 0.6.0) ----------------
-/// Public legacy card (mnemonic-key crates/mk-cli/tests/keycard_validation.rs): a depth-0 key
-/// with parent fingerprint 01010101, which mk-codec 0.6.0 `KeyCard::validate` refuses.
+/// Public card (mnemonic-key crates/mk-cli/tests/keycard_validation.rs) of a depth-0 key with
+/// parent fingerprint 01010101: it breaks a BIP 32 key rule, and mk-codec 0.10 `decode` refuses it.
 const LEGACY_I8: [&str; 2] = [
     "mk1pp5g74pqpgqaatd7allqqpp4sl8szqgpqyqszqgpqyqszqgpqyqszqgpqyqszqgpqyqszqgpqyqszqgpqyqszqnehen8uw85a00snv0p5tec",
     "mk1pp5g74ppl8wthtz45p3ftn58pvrs9xlumvkuu2xet8egzkcklqte3g3atwxqjkhhmks8n4h2y",
@@ -741,22 +741,27 @@ fn repair_mk1(a: &str, b: &str) -> (Option<i32>, String) {
         .unwrap();
     (o.status.code(), String::from_utf8(o.stderr).unwrap())
 }
+const RULE: &str =
+    "depth-0 key has parent fingerprint 01010101; BIP 32 requires 00000000 for a master key";
 #[test]
 fn cc1205_tk_repair_mk1_invalid_card_clean() {
     let (code, err) = repair_mk1(LEGACY_I8[0], LEGACY_I8[1]);
     assert_eq!(code, Some(2), "stderr: {err}");
     assert!(
-        err.contains("repair: error: this card is invalid ("),
+        err.contains(&format!(
+            "nothing to correct, but the input (chunk_set_id 0xa23d5) is not a card: {RULE}"
+        )),
         "stderr: {err}"
     );
-    assert!(err.contains("); it is read as written"), "stderr: {err}");
 }
 #[test]
 fn cc1205_tk_repair_mk1_invalid_card_corrected() {
     let (code, err) = repair_mk1(LEGACY_I8[0], &flip_at(LEGACY_I8[1], 20));
-    assert_eq!(code, Some(18), "stderr: {err}");
+    assert_eq!(code, Some(2), "stderr: {err}");
     assert!(
-        err.contains("repair: error: this card is invalid ("),
+        err.contains(&format!(
+            "the set does not reassemble (chunk_set_id 0xa23d5): {RULE}"
+        )),
         "stderr: {err}"
     );
 }
@@ -776,14 +781,8 @@ fn cc1205_tk_repair_mk1_invalid_card_json() {
         .unwrap();
     let err = String::from_utf8_lossy(&o.stderr);
     assert_eq!(o.status.code(), Some(2), "stderr: {err}");
-    let v: serde_json::Value = serde_json::from_slice(&o.stdout).unwrap();
-    let nac = &v["not_a_card"];
-    let kind = if nac.is_array() {
-        &nac[0]["kind"]
-    } else {
-        &nac["kind"]
-    };
-    assert_eq!(kind, "invalid_card", "{v}");
+    assert!(o.stdout.is_empty(), "stderr: {err}");
+    assert!(err.contains(RULE), "stderr: {err}");
 }
 
 // ---------------- stage B: mk-codec 0.6.0 refusals through public verbs (R10 (b), (c)) ----------------
@@ -834,137 +833,23 @@ fn cc1205_tk_mk_codec_060_master_parent_fingerprint_nonzero_refused() {
     assert_master_key_refused("41d63b50", &bad);
 }
 
-// ---------------- review tk-b-s1 C1: a Word Card of a legacy mk1 card still decodes ----------------
-fn word_card_words(args: &[&str]) -> Vec<Vec<String>> {
-    let o = mnemonic()
-        .arg("word-card")
-        .args(args)
-        .arg("--json")
-        .output()
-        .unwrap();
-    // 0 for a valid card; 2 (warned, still printed) for a legacy invalid one.
-    assert!(
-        matches!(o.status.code(), Some(0) | Some(2)),
-        "{}",
-        String::from_utf8_lossy(&o.stderr)
-    );
-    let v: serde_json::Value = serde_json::from_slice(&o.stdout).unwrap();
-    v["cards"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .map(|c| {
-            c["words"]
-                .as_array()
-                .unwrap()
-                .iter()
-                .map(|w| w.as_str().unwrap().to_string())
-                .collect()
-        })
-        .collect()
-}
+// ---------------- a Word Card is not made of a card that breaks a key rule ----------------
+/// The 84 words that `word-card --from` of an older `mnemonic` (mk-codec 0.9.0) made of `LEGACY_I8`.
+const LEGACY_I8_WORDS: &str = "abandon action easily gas boost thing energy abandon abandon abandon abandon anxiety auction problem lava zoo abandon awkward rail peace someone amount doctor acoustic avoid letter advice cage poem absurd amount doctor acoustic avoid letter advice cage predict absurd amount doctor acoustic avoid letter advice cage pumpkin absurd amount doctor agent orbit creek winner describe raccoon roof glance gym share friend drum clown theory result orbit traffic slice ordinary mirror provide skate clock return black scheme tower dutch stick shock urban royal vague economy";
 #[test]
-fn cc1205_tk_word_card_decodes_a_legacy_invalid_mk1() {
-    let legacy = mk_codec::decode(&LEGACY_I8).unwrap();
-    assert!(
-        legacy.validate().is_err(),
-        "fixture must be a legacy invalid card"
-    );
-    let cards = word_card_words(&["--from", &LEGACY_I8.join(" ")]);
-    let o = mnemonic()
-        .args(["word-card", "--decode"])
-        .args(&cards[0])
-        .output()
-        .unwrap();
-    let err = String::from_utf8_lossy(&o.stderr);
-    let out = String::from_utf8(o.stdout).unwrap();
-    assert_eq!(o.status.code(), Some(2), "stderr: {err}");
-    assert!(out.contains(&format!("xpub: {}", legacy.xpub)), "{out}");
-    let mk1: Vec<&str> = out
-        .lines()
-        .filter_map(|l| l.strip_prefix("mk1: "))
-        .collect();
-    assert_eq!(mk_codec::decode(&mk1).unwrap(), legacy, "{out}");
-    assert!(
-        err.contains("word-card: warning: this card is invalid ("),
-        "stderr: {err}"
-    );
-}
-#[test]
-fn cc1205_tk_word_card_raid_recovers_a_lost_legacy_invalid_plate() {
-    let legacy = mk_codec::decode(&LEGACY_I8).unwrap();
-    let cards = word_card_words(&[
-        "--raid",
-        "1",
-        "--from",
-        &LEGACY_I8.join(" "),
-        "--from",
-        &LEGACY_I8.join(" "),
-    ]);
-    // Plate 0 is lost; plates 1 (data) and 2 (parity) survive.
-    let o = mnemonic()
-        .args(["word-card", "--decode", "--decode-plate"])
-        .arg(cards[1].join(" "))
-        .arg("--decode-plate")
-        .arg(cards[2].join(" "))
-        .output()
-        .unwrap();
-    let err = String::from_utf8_lossy(&o.stderr);
-    let out = String::from_utf8(o.stdout).unwrap();
-    assert_eq!(o.status.code(), Some(2), "stderr: {err}");
-    assert!(
-        out.contains(&format!("[0 *recovered] xpub: {}", legacy.xpub)),
-        "{out}"
-    );
-    assert!(
-        err.contains("word-card: warning: plate 0: this card is invalid ("),
-        "stderr: {err}"
-    );
-}
-
-// ---------------- fold of review tk-b-s1 C1 (Brian 12-06): `word-card --from` of a legacy mk1 warns ----------------
-#[test]
-fn cc1205_tk_word_card_from_a_legacy_invalid_mk1_warns() {
-    let o = mnemonic()
-        .args(["word-card", "--from", &LEGACY_I8.join(" "), "--json"])
-        .output()
-        .unwrap();
-    let err = String::from_utf8_lossy(&o.stderr);
-    assert_eq!(o.status.code(), Some(2), "stderr: {err}");
-    // The card is still transcribed: the words decode back to the legacy card.
-    let v: serde_json::Value = serde_json::from_slice(&o.stdout).unwrap();
-    assert_eq!(v["cards"].as_array().unwrap().len(), 1, "{v}");
-    assert!(
-        err.contains("word-card: warning: this card is invalid ("),
-        "stderr: {err}"
-    );
-    assert!(err.contains("; it is read as written"), "stderr: {err}");
-}
-#[test]
-fn cc1205_tk_word_card_raid_from_a_legacy_invalid_mk1_warns() {
-    let o = mnemonic()
-        .args([
-            "word-card",
-            "--raid",
-            "1",
-            "--from",
-            &LEGACY_I8.join(" "),
-            "--from",
-            &LEGACY_I8.join(" "),
-        ])
-        .output()
-        .unwrap();
-    let err = String::from_utf8_lossy(&o.stderr);
-    assert_eq!(o.status.code(), Some(2), "stderr: {err}");
-    assert!(!o.stdout.is_empty());
-    assert!(
-        err.contains("word-card: warning: plate 0: this card is invalid ("),
-        "stderr: {err}"
-    );
-    assert!(
-        err.contains("word-card: warning: plate 1: this card is invalid ("),
-        "stderr: {err}"
-    );
+fn cc1205_tk_word_card_from_an_invalid_mk1_is_refused() {
+    let card = LEGACY_I8.join(" ");
+    let one = vec!["word-card", "--from", &card];
+    let raid = vec!["word-card", "--raid", "1", "--from", &card, "--from", &card];
+    let mut words = vec!["word-card", "--decode"];
+    words.extend(LEGACY_I8_WORDS.split(' '));
+    for args in [one, raid, words] {
+        let o = mnemonic().args(&args).output().unwrap();
+        let err = String::from_utf8_lossy(&o.stderr);
+        assert_eq!(o.status.code(), Some(2), "stderr: {err}");
+        assert!(o.stdout.is_empty(), "stderr: {err}");
+        assert!(err.contains(RULE), "stderr: {err}");
+    }
 }
 
 // ---------------- fold of review tk-b-s1 C1 (Brian 12-06): the minting refusal says the remedy ----------------
@@ -1076,10 +961,9 @@ fn cc1205_tk_mk_codec_060_printed_remedy_runs() {
     assert_eq!(code, Some(0), "named fingerprint: {err}");
 }
 
-// ---------------- fold of review tk-b-s1 I1: the manual's "a failing call prints nothing" exception ----------------
-/// Characterizes the code the I1 manual texts describe (passes on the stage B head; not a RED row).
+// ---------------- a set that is not a card: nothing is printed, the other groups neither ----------------
 #[test]
-fn cc1205_tk_repair_mk1_invalid_card_prints_every_group_at_exit_2() {
+fn cc1205_tk_repair_mk1_invalid_card_prints_nothing_at_exit_2() {
     const MD1: [&str; 3] = [
         "md1psstgssqyq802gggqpsq95r02m0h0z4qsqwj3gl98nl6gx0vzgkzukga3amkzuw2",
         "md1psstgssyj69nyk0pddjswey4f9xe0jhppwl7c0pk7qmg8tcm546fhqpfcfdunzwl",
@@ -1090,16 +974,10 @@ fn cc1205_tk_repair_mk1_invalid_card_prints_every_group_at_exit_2() {
         args.extend(["--md1", m]);
     }
     let o = mnemonic().args(&args).output().unwrap();
-    let out = String::from_utf8(o.stdout).unwrap();
-    assert_eq!(
-        o.status.code(),
-        Some(2),
-        "{}",
-        String::from_utf8_lossy(&o.stderr)
-    );
-    for s in LEGACY_I8.iter().chain(MD1.iter()) {
-        assert!(out.lines().any(|l| l == *s), "{out}");
-    }
+    let err = String::from_utf8_lossy(&o.stderr);
+    assert_eq!(o.status.code(), Some(2), "stderr: {err}");
+    assert!(o.stdout.is_empty(), "stderr: {err}");
+    assert!(err.contains(RULE), "stderr: {err}");
 }
 
 #[test]

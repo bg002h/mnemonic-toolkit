@@ -1,3 +1,4 @@
+warning: [73c5da0a/84'/0'/4'] is the taproot internal key of this wallet and alone can spend, whatever the threshold. A new wallet that shall always need the threshold takes the key that nobody holds in its place: 50929b74c1a04954b78b4b6035e97a5e078a5a0f28ec96d547bfee9ace803ac0.
 # === Wallet bundle: descriptor, mainnet ===
 # Cosigners:
 #   @0: (no ms1; watch-only),mk1:a9ca5 (73c5da0a @ m/84'/0'/4')
@@ -16,6 +17,5 @@
 # md1: 03b9
 # wallet tie: 089f1825
 # Recovery: general policy, not k-of-n (the md1 policy decides which key sets can spend); keep all 12 signing keys, any hash preimages it names, and md1 (template card).
-# Language: english
 note: the 12 key cards name wallet 089f1825
 note: stdout is watch-only — public keys only, cannot spend

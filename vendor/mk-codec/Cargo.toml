@@ -99,6 +99,10 @@ name = "keycard_validation"
 path = "tests/keycard_validation.rs"
 
 [[test]]
+name = "one_wire_form"
+path = "tests/one_wire_form.rs"
+
+[[test]]
 name = "proptest_roundtrip"
 path = "tests/proptest_roundtrip.rs"
 
@@ -107,8 +111,16 @@ name = "round_trip"
 path = "tests/round_trip.rs"
 
 [[test]]
+name = "short_path"
+path = "tests/short_path.rs"
+
+[[test]]
 name = "vectors"
 path = "tests/vectors.rs"
+
+[[test]]
+name = "version_1_rules"
+path = "tests/version_1_rules.rs"
 
 [[test]]
 name = "versioning"

@@ -7,7 +7,7 @@
   --descriptor-file       path  -> <empty> [browse:open]
   --import-json           path(stdio)  -> <empty> [browse:open]
   --import-json-index     number  -> <unset>
-  --language              dropdown[english,simplifiedchinese,traditionalchinese,czech,french,italian,japanese,korean,portuguese,spanish]  -> english
+  --language              dropdown[(none),english,simplifiedchinese,traditionalchinese,czech,french,italian,japanese,korean,portuguese,spanish]  -> <empty>
   --passphrase            text  (secret) -> <masked> [reveal] [load]
   --passphrase-stdin      checkbox  (secret) -> [ ] off [disabled]
   --passphrase-exact      checkbox  -> [ ] off

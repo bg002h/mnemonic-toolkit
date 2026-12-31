@@ -143,7 +143,9 @@ After the bytecode header, the bytecode encodes the following fields, in this or
 [tie_count          : 1  B; MUST be ≥ 1]   ← present iff bytecode_header bit 1 set
 [wallet_ties        : 4N B]      ← tie_count × 4-byte tie, strictly ascending
 [origin_fingerprint : 4  B]      ← present iff bytecode_header bit 2 set
-[origin_path        : 1 B std-table indicator OR 0xFE + 1 B count + 1..=10 LEB128 components]
+[origin_path        : 1 B indicator (std-table, or a one-byte short path)
+                      OR 2..=6 B (indicator + LEB128 account number)
+                      OR 0xFE + 1 B count + 1..=10 LEB128 components]
 [xpub_compact       : 73 B]
 ```
 
@@ -192,7 +194,7 @@ The tie is a name and not a cryptographic proof: a chance match is 1 in 2³², a
 
 ### Origin path
 
-mk1's origin path uses a 1-byte standard-table indicator\index{standard-path table (mk1)} with a `0xFE` explicit-path escape hatch (`crates/mk-codec/src/bytecode/path.rs`; BIP draft §"Origin path encoding"). Two cases:
+The first byte of mk1's origin path is an indicator (`crates/mk-codec/src/bytecode/path.rs`; BIP draft §"Origin path encoding"). It selects one of four cases: a path of the standard table\index{standard-path table (mk1)} (Case A), an explicit path after `0xFE` (Case B), a default path in one byte (Case C), or a known path with an account number (Case D). Cases C and D together are the short form.
 
 **Case A — standard-table indicator** (1 byte total). 14 entries as of mk-codec v0.2.0:
 
@@ -206,7 +208,7 @@ mk1's origin path uses a 1-byte standard-table indicator\index{standard-path tab
 | `0x06` | `m/48'/0'/0'/1'` | `0x16` | `m/48'/1'/0'/1'` |
 | `0x07` | `m/87'/0'/0'` | `0x17` | `m/87'/1'/0'` |
 
-Indicators `0x00`, `0x08..=0x10`, `0x18..=0xFD`, and `0xFF` are reserved (`Error::InvalidPathIndicator`\index{Error::InvalidPathIndicator}). The 14-entry table is mk1-internal as of mk-codec v0.2.2; see the history note at the end of this chapter.
+The 14-entry table is mk1-internal as of mk-codec v0.2.2; see the history note at the end of this chapter.
 
 **Case B — explicit-path escape** (`0xFE` indicator):
 
@@ -217,6 +219,37 @@ Indicators `0x00`, `0x08..=0x10`, `0x18..=0xFD`, and `0xFF` are reserved (`Error
 ```
 
 Each component is a LEB128\index{LEB128}-encoded u32 BIP 32 child number with the hardened-marker in the high bit (per BIP 32 convention; bit 31 of the u32). Hardened components require the full 5-byte LEB128 form (any u32 ≥ 2²⁸ uses 5 bytes); a 4-component all-hardened explicit path therefore encodes to `1 + 1 + 4×5 = 22` bytes. Decoders reject `count == 0` or `count > 10` with `Error::PathTooDeep`, and LEB128-overflow or 6th-continuation-byte with `Error::InvalidPathComponent`.
+
+**Case C — one byte for a default path** (1 byte total). The byte names the whole path; every step is hardened, and `c` is the coin type, 0 or 1. There are 70 such bytes:
+
+| Mainnet | Testnet | Path | Who uses it |
+|---|---|---|---|
+| `0x08` | `0x18` | `m/48'/c'/0'/3'` | taproot multisig by custom: BIP 48 names only `1'` and `2'` |
+| `0x0a` | `0x1a` | `m/270028'/c'/0'/0'` | `ms derive`, template `bg002h-tr`, account 0 |
+| `0x0b` | `0x1b` | `m/270028'/c'/0'/1'` | `ms derive`, template `bg002h-wsh`, account 0 |
+| `0x40` + seat | `0x60` + seat | `m/270028'/c'/seat'`, seat 0 to 31 | the Refugium seats of key round 0 |
+
+**Case D — indicator and account number** (2 to 6 bytes). The indicator names the path and the account number `A` follows it. There are 22 such indicators:
+
+| Mainnet | Testnet | Path | Who uses it |
+|---|---|---|---|
+| `0x21` | `0x31` | `m/44'/c'/A'` | BIP 44 |
+| `0x22` | `0x32` | `m/49'/c'/A'` | BIP 49 |
+| `0x23` | `0x33` | `m/84'/c'/A'` | BIP 84 |
+| `0x24` | `0x34` | `m/86'/c'/A'` | BIP 86 |
+| `0x25` | `0x35` | `m/48'/c'/A'/2'` | BIP 48, segwit |
+| `0x26` | `0x36` | `m/48'/c'/A'/1'` | BIP 48, nested segwit |
+| `0x27` | `0x37` | `m/87'/c'/A'` | BIP 87 |
+| `0x28` | `0x38` | `m/48'/c'/A'/3'` | taproot multisig |
+| `0x29` | `0x39` | `m/270028'/c'/A'` | a Refugium seat of round 1 or later; `A` is `32 x round + seat` |
+| `0x2a` | `0x3a` | `m/270028'/c'/A'/0'` | `ms derive`, template `bg002h-tr` |
+| `0x2b` | `0x3b` | `m/270028'/c'/A'/1'` | `ms derive`, template `bg002h-wsh` |
+
+The account number is written as LEB128, without the hardening bit, in as few bytes as it needs: 1 byte for 0 to 127, 2 for 128 to 16,383, 3 to 2,097,151, 4 to 268,435,455, 5 to 2,147,483,647. The indicator says that the step is hardened. A path that has a one-byte form, in the standard table or in Case C, is never written in Case D, and decoders refuse it there (`Error::InvalidPathComponent`): `23 00` is `m/84'/0'/0'`, which is `0x03`, and `28 00` is `m/48'/0'/0'/3'`, which is `0x08`.
+
+Indicators `0x00`, `0x09`, `0x0c..=0x10`, `0x19`, `0x1c..=0x20`, `0x2c..=0x30`, `0x3c..=0x3f`, `0x80..=0xFD`, and `0xFF` are reserved (`Error::InvalidPathIndicator`\index{Error::InvalidPathIndicator}).
+
+A path of the standard table has one form on the wire. A path that has a short form (Case C, else Case D) has two, the explicit form and the short form; decoders accept both, and a program that writes the content of a card again keeps its form, because the chunk set id is a hash of the content. Every other path has one form.
 
 The component cap is 10 (closure Q-3). Real BIP-style derivations top out at 6 (BIP 48 multisig is 4); the cap bounds chunk-size attacks without locking out any plausibly real path.
 
@@ -268,9 +301,9 @@ A decoder MUST reject mk1 bytecode whose state matches any of the following (BIP
 | 1 | Bytecode-header version ≠ 1 | `UnsupportedVersion` |
 | 2 | The reserved bit set (bit 0) | `ReservedBitsSet` |
 | 3 | `tie_count == 0`; ties not strictly ascending | `WalletTieCountZero`; `WalletTiesNotAscending` |
-| 4 | Origin-path indicator outside the standard table | `InvalidPathIndicator` |
+| 4 | Origin-path indicator outside the defined tables | `InvalidPathIndicator` |
 | 5 | Explicit path with `count == 0` or `count > 10` | `PathTooDeep` |
-| 6 | LEB128 overflow / 6th continuation byte | `InvalidPathComponent` |
+| 6 | LEB128 overflow / 6th continuation byte, or a number that is not in minimal LEB128; an explicit (`0xFE`) path that the standard table names; a path with an account number that has a one-byte indicator, or an account number of 2^31 or more | `InvalidPathComponent` |
 | 7 | xpub version bytes ≠ known network prefix | `InvalidXpubVersion` |
 | 8 | xpub public_key not a valid compressed secp256k1\index{secp256k1} point | `InvalidXpubPublicKey` |
 | 9 | Decoder hit end-of-stream mid-field | `UnexpectedEnd` |

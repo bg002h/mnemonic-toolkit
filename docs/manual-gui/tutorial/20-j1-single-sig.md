@@ -59,6 +59,8 @@ was used.
 
 ![GUI form (screenshot)](../figures/tutorial/tut-j1-01-bundle-single-sig-form.png)
 
+![The same form, scrolled down (screenshot)](../figures/tutorial/tut-j1-01-bundle-single-sig-form2.png)
+
 ![Run-confirm modal (screenshot)](../figures/tutorial/tut-j1-01-bundle-single-sig-modal.png)
 
 ![Output pane after Run (screenshot)](../figures/tutorial/tut-j1-01-bundle-single-sig-run.png)

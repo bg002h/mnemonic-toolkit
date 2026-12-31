@@ -368,6 +368,7 @@ flag with a `?` help-icon.
 - [`korean`](#mnemonic-restore-language-korean)
 - [`portuguese`](#mnemonic-restore-language-portuguese)
 - [`spanish`](#mnemonic-restore-language-spanish)
+- [`(none)`](#mnemonic-restore-language-)
 
 ### `english` {#mnemonic-restore-language-english}
 
@@ -408,6 +409,13 @@ See [`bundle --language portuguese`](#mnemonic-bundle-language-portuguese).
 ### `spanish` {#mnemonic-restore-language-spanish}
 
 See [`bundle --language spanish`](#mnemonic-bundle-language-spanish).
+
+### `(none)` {#mnemonic-restore-language-}
+
+The preset of a new form: no `--language` is sent, and the program uses
+its default, `english`, unless the input names a language itself. A form
+that an earlier version saved still holds `english`: set it to `(none)`
+once.
 
 ## `--account` {#mnemonic-restore-account}
 

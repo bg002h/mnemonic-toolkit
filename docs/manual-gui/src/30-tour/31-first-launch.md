@@ -36,13 +36,13 @@ those chrome elements are out of the generated form render and are
 described in prose below.
 
 The `Pinned: <cli> <version>` banner the GUI shows above each form
-(e.g. `Pinned: mnemonic 0.116.0`) is the CLI release the GUI was
+(e.g. `Pinned: mnemonic 0.117.0`) is the CLI release the GUI was
 **built against**, written in the same format as that CLI's
 `--version` output. The banner does not show the installed version.
 The GUI asks a binary for it only before a **Run** that carries a
 secret, and refuses an older one; before any other Run, compare it
 yourself (`mnemonic --version`). The banner is
-distinct from the git-tag form `mnemonic-toolkit-v0.116.0` that lives
+distinct from the git-tag form `mnemonic-toolkit-v0.117.0` that lives
 in `docs/manual-gui/pinned-upstream.toml` and drives CI install. The
 two artifacts pin the same release; only their string formats
 differ.

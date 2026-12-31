@@ -5,7 +5,7 @@
   --hex         text  (required, secret) -> <shown> [load]
   --threshold   number  (required) -> <unset>
   --shares      number  (required) -> <unset>
-  --language    dropdown[english,japanese,korean,spanish,chinese-simplified,chinese-traditional,french,italian,czech,portuguese]  -> english
+  --language    dropdown[(none),english,japanese,korean,spanish,chinese-simplified,chinese-traditional,french,italian,czech,portuguese]  -> english
   --json        checkbox  -> [ ] off
   --in          path  (required) -> <empty> [browse:open]
   --out         path  -> <empty> [browse:save]
