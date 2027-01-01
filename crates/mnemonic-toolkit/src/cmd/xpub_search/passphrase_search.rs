@@ -122,6 +122,14 @@ pub(super) fn run_candidate_scan<R: std::io::Read, W: Write, E: Write>(
             .map_err(|e| ToolkitError::Bitcoin(BitcoinErrorKind::Bip32(e)))?;
         if let Some(m) = match_xpub_against_paths(&master_xprv, &candidates, &target_xpub_65) {
             warn_unseen_lines(&unseen, stderr);
+            if crate::passphrase_input::has_edge(&candidate) {
+                let _ = writeln!(
+                    stderr,
+                    "note: the line that matched begins or ends with spaces, tabs or a byte-order \
+                     mark, and they are part of the passphrase: every other command needs \
+                     --passphrase-exact with it."
+                );
+            }
             return emit_match(
                 args,
                 stdout,

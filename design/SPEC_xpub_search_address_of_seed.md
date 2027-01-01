@@ -426,7 +426,8 @@ targets are tested in one pass.
   addresses but a different wallet-policy id.
 - **Exit 0** means: exactly one wallet among the scripts searched, every target
   is in it, no twin fits, and the wallet can be minted by the printed command
-  as printed. A wallet that is certain and of which no card can be made
+  as printed (when the note of §6 says so, with the passphrase given without the
+  spaces at its ends). A wallet that is certain and of which no card can be made
   (`passphrase_limit`, `sortedmulti_nested`, §6) is exit 0 too: the report says
   so in the place of the command.
 - **Exit 4, a wallet was found but verify** (`XpubSearchUnverified`; JSON
@@ -477,7 +478,7 @@ alphabetical order after `XpubSearchPassphraseCandidatesExhausted`.
 
 | outcome | before the exit-code scheme | current exit-code scheme |
 | --- | --- | --- |
-| one wallet, all targets, no twin, mintable as printed | 0 | 0 |
+| one wallet, all targets, no twin, mintable as printed (or as the note of §6 says) | 0 | 0 |
 | found, but `twin`, `split`, `unmatched`, `path_unrecordable`, `origin_unknown` or `cap` | 4 | 4 UNVERIFIED |
 | no match | 4 | 1 NO |
 | refusals above | 2 | 2 INVALID |
@@ -496,7 +497,12 @@ and a match requiring verification exits 4.
 document under `--json`). stderr carries the estimate line, progress, and in
 text mode the redaction note, as `bundle`'s does; under `--json` the estimate
 and progress still go to stderr (stdout stays one JSON document) and the
-redaction note is the `redaction_note` field instead.
+redaction note is the `redaction_note` field instead. When spaces, tabs or a
+byte-order mark were removed from the passphrase (uniformity spec §6j J4), the
+note also says to give the printed command the passphrase without them and not
+to add `--passphrase-exact`; until then `bundle` refuses it (exit 8). In text
+mode it follows the command with a placeholder too; in JSON the words are in
+`redaction_note` only when `bundle_command` is not null.
 
 Text, one block per wallet. Single-sig:
 

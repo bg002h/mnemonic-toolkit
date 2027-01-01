@@ -9,6 +9,9 @@
 //! | `@env:VAR`               | `$VAR` minus ONE trailing `\n` / `\r\n`; unset → error naming `VAR`; set-but-empty → the empty passphrase | none |
 //! | anything else            | that literal string, verbatim              | one line    |
 //!
+//! Then a verb that reads goes through [`as_read`], one that makes through
+//! [`refuse_unfit`].
+//!
 //! **One byte rule for the three private forms** ([`strip_one_newline`]).
 //! Before F-687, `@env:VAR` was verbatim while stdin stripped a newline, so
 //! `PP=$'TREZOR\n'` derived `48efb44f` where the same passphrase on stdin
@@ -244,8 +247,8 @@ pub(crate) fn emit_argv_note_for<E: Write>(
 ) {
     if source(value, stdin_flag) == PassphraseSource::Argv {
         let _ = writeln!(stderr, "{}", argv_note(f));
-        let judged = *f == PASSPHRASE && MAKING.with(|m| m.get());
-        let warning = value.and_then(|v| unseen_warning(f, "the command line", "", v));
+        let judged = *f == PASSPHRASE && JUDGED.with(|m| m.get());
+        let warning = value.and_then(|v| unseen_warning(f, "the command line", "", v, false));
         if let Some(w) = warning.filter(|_| !judged) {
             let _ = writeln!(stderr, "{w}");
         }
@@ -281,19 +284,31 @@ fn warn_if_empty(f: &SecretFlag, origin: &str, value: &str) {
 /// line, or with two lines. It is the passphrase (uniformity spec §6j J4, step
 /// 1), and it opens another wallet than the text without it. As `ms derive` says
 /// it; the value is not shown.
-fn control_warning(f: &SecretFlag, origin: &str, after: &str) -> String {
+fn control_warning(f: &SecretFlag, origin: &str, after: &str, removed: bool) -> String {
     format!(
-        "warning: {} from {origin} contains a line break or another control character{after}; it is \
+        "warning: {} from {origin} contains a line break or another control character{after}; {} is \
          used exactly as it is, and it opens another wallet than without it. Most wallets cannot \
          type it: check for an extra blank line or a second line",
-        f.flag
+        f.flag,
+        subject(removed)
     )
 }
 
+/// What a warning calls the value it says is used: after [`as_read`] removed
+/// something, only the rest of it is.
+fn subject(removed: bool) -> &'static str {
+    if removed {
+        "what is left"
+    } else {
+        "it"
+    }
+}
+
 thread_local! {
-    /// Set by a verb that makes something: [`refuse_unfit`] speaks for its
-    /// `--passphrase`, so no line says before it that the value is used as it is.
-    static MAKING: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    /// Set by a verb whose `--passphrase` is judged after it is read
+    /// ([`refuse_unfit`], [`as_read`]), so no line says before it that the value
+    /// is used as it is.
+    static JUDGED: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
     /// Set when this run read its `--passphrase` at a terminal prompt.
     static TYPED: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
@@ -303,37 +318,49 @@ pub(crate) fn typed_at_a_prompt() -> bool {
     TYPED.with(std::cell::Cell::get)
 }
 
-/// Say that the running verb makes something with its `--passphrase` ([`MAKING`]).
+/// Say that the running verb makes something with its `--passphrase` ([`JUDGED`]).
 pub(crate) fn making_verb() {
-    MAKING.with(|m| m.set(true));
+    JUDGED.with(|m| m.set(true));
+}
+
+/// Say that the running verb reads its `--passphrase` through [`as_read`].
+pub(crate) fn reading_verb() {
+    JUDGED.with(|m| m.set(true));
 }
 
 /// The warning for a value that holds what cannot be seen: [`control_warning`]
 /// for a control character, else the character by name and place. Passphrases
 /// only: a wrong decryption password opens nothing.
-fn unseen_warning(f: &SecretFlag, origin: &str, after: &str, value: &str) -> Option<String> {
+fn unseen_warning(
+    f: &SecretFlag,
+    origin: &str,
+    after: &str,
+    value: &str,
+    removed: bool,
+) -> Option<String> {
     if *f == DECRYPT_PASSWORD {
         return None;
     }
     if value.chars().any(char::is_control) {
-        return Some(control_warning(f, origin, after));
+        return Some(control_warning(f, origin, after, removed));
     }
     let what = first_unseen(value)?;
     Some(format!(
-        "warning: {} from {origin} contains {what}; it is used exactly as it is, and it opens \
+        "warning: {} from {origin} contains {what}; {} is used exactly as it is, and it opens \
          another wallet than without that character",
-        f.flag
+        f.flag,
+        subject(removed)
     ))
 }
 
 /// Print [`unseen_warning`] if it applies. To the PROCESS stderr, like
 /// [`warn_if_empty`].
 fn warn_if_unseen(f: &SecretFlag, origin: &str, value: &str) {
-    if *f == PASSPHRASE && MAKING.with(|m| m.get()) {
+    if *f == PASSPHRASE && JUDGED.with(|m| m.get()) {
         return;
     }
     let after = " (after removing one trailing line end)";
-    if let Some(w) = unseen_warning(f, origin, after, value) {
+    if let Some(w) = unseen_warning(f, origin, after, value, false) {
         let _ = writeln!(std::io::stderr(), "{w}");
     }
 }
@@ -345,7 +372,7 @@ pub(crate) fn warn_unseen<E: Write>(
     value: &str,
     stderr: &mut E,
 ) {
-    if let Some(w) = origin.and_then(|o| unseen_warning(&PASSPHRASE, &o.from, "", value)) {
+    if let Some(w) = origin.and_then(|o| unseen_warning(&PASSPHRASE, &o.from, "", value, false)) {
         let _ = writeln!(stderr, "{w}");
     }
 }
@@ -461,6 +488,140 @@ pub(crate) fn over_limit(pass: &str) -> Option<String> {
     }
 }
 
+/// `pass` without the line ends at its end, and that without the spaces, tabs
+/// and byte-order marks at both ends (uniformity spec §6j J4). A space is U+0009
+/// or a character whose NFKD form is exactly U+0020, judged before NFKD, so a
+/// leading U+00B4 is not one.
+fn ends(pass: &str) -> (&str, &str) {
+    // Judged without any line end at the end: the channel took one off, and a
+    // second one (or one in an argument) must not hide the space before it.
+    let mut line = pass;
+    while let Some(s) = line.strip_suffix('\n') {
+        line = s.strip_suffix('\r').unwrap_or(s);
+    }
+    let kept = line.trim_matches(|c| {
+        matches!(
+            c,
+            '\t' | ' ' | '\u{a0}' | '\u{2000}'
+                ..='\u{200a}' | '\u{202f}' | '\u{205f}' | '\u{3000}' | '\u{feff}'
+        )
+    });
+    (line, kept)
+}
+
+/// Whether `pass` begins or ends with a character that [`as_read`] removes.
+pub(crate) fn has_edge(pass: &str) -> bool {
+    let (line, kept) = ends(pass);
+    kept.len() != line.len()
+}
+
+/// The refusal of a passphrase that holds only spaces, tabs or a byte-order mark.
+fn only_text(o: &PassphraseOrigin) -> String {
+    format!(
+        "the passphrase from {} held only spaces, tabs or a byte-order mark. To use them as the \
+         passphrase, give --passphrase-exact; for no passphrase, {}.",
+        o.from, o.none
+    )
+}
+
+/// A verb that READS a passphrase (uniformity spec §6j J4): the spaces, tabs
+/// and byte-order marks at its ends are removed, with a note, unless `exact`;
+/// one that holds nothing else is refused. The line ends left at its end stay.
+/// Then the warning for what cannot be seen, on what is left. Returns the
+/// passphrase to use and whether something was removed.
+pub(crate) fn as_read<E: Write>(
+    origin: Option<&PassphraseOrigin>,
+    exact: bool,
+    pass: Zeroizing<String>,
+    stderr: &mut E,
+) -> Result<(Zeroizing<String>, bool), ToolkitError> {
+    let Some(o) = origin else {
+        return Ok((pass, false));
+    };
+    let removed = !exact && has_edge(&pass);
+    let pass = if removed {
+        let (line, kept) = ends(&pass);
+        if kept.is_empty() {
+            return Err(ToolkitError::Refused(only_text(o)));
+        }
+        // One allocation of the final size: no copy is left behind unwiped.
+        let mut left = Zeroizing::new(String::with_capacity(pass.len()));
+        left.push_str(kept);
+        left.push_str(&pass[line.len()..]);
+        let _ = writeln!(
+            stderr,
+            "mnemonic: the passphrase from {} began or ended with spaces, tabs or a byte-order \
+             mark; they were removed. If they are part of the passphrase, give --passphrase-exact; \
+             it then keeps them on every passphrase of this command.",
+            o.from
+        );
+        left
+    } else {
+        pass
+    };
+    let from = if o.from == "the prompt" {
+        "stdin"
+    } else {
+        &o.from
+    };
+    let after = if o.from == "the command line" {
+        ""
+    } else {
+        " (after removing one trailing line end)"
+    };
+    if let Some(w) = unseen_warning(&PASSPHRASE, from, after, &pass, removed) {
+        let _ = writeln!(stderr, "{w}");
+    }
+    Ok((pass, removed))
+}
+
+/// [`resolve_or_empty`] for a verb that reads: [`as_read`] on the result, with
+/// the origin taken from the flags as written.
+pub(crate) fn resolve_for_reading<R: Read + ?Sized, E: Write>(
+    value: Option<&str>,
+    stdin_flag: bool,
+    exact: bool,
+    stdin: &mut R,
+    stderr: &mut E,
+) -> Result<(Zeroizing<String>, bool), ToolkitError> {
+    let from = origin(value, stdin_flag);
+    let pass = resolve_or_empty(value, stdin_flag, stdin)?;
+    as_read(from.as_ref(), exact, pass, stderr)
+}
+
+/// [`origin`] for a verb where one passphrase source is mandatory, so "leave the
+/// flag out" is no remedy.
+pub(crate) fn origin_of_mandatory(
+    value: Option<&str>,
+    stdin_flag: bool,
+) -> Option<PassphraseOrigin> {
+    let mut o = origin(value, stdin_flag)?;
+    o.none = match o.from.as_str() {
+        "the prompt" => o.none,
+        // Stdin and `@env:VAR` can hold an empty value. A descriptor that
+        // holds one is refused as holding nothing, so it gets the command
+        // line's remedy.
+        from if from == "the command line" || from.starts_with("descriptor ") => {
+            "give --passphrase \"\""
+        }
+        _ => "give an empty value",
+    };
+    Some(o)
+}
+
+/// The note of a verb that made something a later reading command needs
+/// `--passphrase-exact` for.
+pub(crate) fn say_edge_made<E: Write>(pass: &str, stderr: &mut E) {
+    if has_edge(pass) {
+        let _ = writeln!(
+            stderr,
+            "note: this passphrase begins or ends with spaces, tabs or a byte-order mark. Write \
+             that down with it. Every command that reads it needs --passphrase-exact; without that \
+             flag those characters are removed, and another wallet opens."
+        );
+    }
+}
+
 /// A verb that MAKES something with a passphrase refuses (exit 8, constellation
 /// uniformity spec §6j J4):
 /// - one outside 1 to 100 printable ASCII characters (ruling of 2026-11-23): it
@@ -469,8 +630,8 @@ pub(crate) fn over_limit(pass: &str) -> Option<String> {
 /// - one that begins or ends with a space, or holds nothing else, unless `exact`
 ///   (`--passphrase-exact`): nobody can see that space.
 ///
-/// The verbs that READ a passphrase use it as given and do not call this. No
-/// text shows the passphrase.
+/// The verbs that READ a passphrase read it through [`as_read`] and do not call
+/// this. No text shows the passphrase.
 pub(crate) fn refuse_unfit(
     origin: Option<&PassphraseOrigin>,
     exact: bool,
@@ -495,8 +656,7 @@ pub(crate) fn refuse_unfit(
 
 /// The second half of [`refuse_unfit`], alone for the one source whose wallet no
 /// reading verb opens (an Electrum seed, `addresses`): only edge spaces, tabs and
-/// byte-order marks are refused there. A space is U+0009 or a character whose
-/// NFKD form is exactly U+0020, judged before NFKD, so a leading U+00B4 is not one.
+/// byte-order marks are refused there ([`ends`]).
 pub(crate) fn refuse_edge_space(
     origin: Option<&PassphraseOrigin>,
     exact: bool,
@@ -505,33 +665,17 @@ pub(crate) fn refuse_edge_space(
     let Some(o) = origin.filter(|_| !exact) else {
         return Ok(());
     };
-    // Judged without any line end at the end: the channel took one off, and a
-    // second one (or one in an argument) must not hide the space before it.
-    let mut line = pass;
-    while let Some(s) = line.strip_suffix('\n') {
-        line = s.strip_suffix('\r').unwrap_or(s);
-    }
-    let kept = line.trim_matches(|c| {
-        matches!(
-            c,
-            '\t' | ' ' | '\u{a0}' | '\u{2000}'
-                ..='\u{200a}' | '\u{202f}' | '\u{205f}' | '\u{3000}' | '\u{feff}'
-        )
-    });
+    let (line, kept) = ends(pass);
     if kept.len() == line.len() {
         return Ok(());
     }
     Err(ToolkitError::Refused(if kept.is_empty() {
-        format!(
-            "the passphrase from {} held only spaces, tabs or a byte-order mark. To use them as \
-             the passphrase, give --passphrase-exact; for no passphrase, {}.",
-            o.from, o.none
-        )
+        only_text(o)
     } else {
         format!(
             "the passphrase from {} begins or ends with spaces, tabs or a byte-order mark, so it \
              was not used. Remove them; or, if they are part of the passphrase, give \
-             --passphrase-exact.",
+             --passphrase-exact, here and every time this passphrase is read.",
             o.from
         )
     }))
@@ -1097,6 +1241,8 @@ pub(crate) enum PassphraseArg<'a> {
     AsWritten {
         value: Option<&'a str>,
         stdin_flag: bool,
+        /// `--passphrase-exact`.
+        exact: bool,
     },
     Resolved {
         value: Option<&'a str>,
@@ -1109,7 +1255,9 @@ impl PassphraseArg<'_> {
     /// Does (or did) this passphrase consume stdin?
     pub(crate) fn reads_stdin(&self) -> bool {
         match *self {
-            PassphraseArg::AsWritten { value, stdin_flag } => reads_stdin(value, stdin_flag),
+            PassphraseArg::AsWritten {
+                value, stdin_flag, ..
+            } => reads_stdin(value, stdin_flag),
             PassphraseArg::Resolved { consumed_stdin, .. } => consumed_stdin,
         }
     }
@@ -1124,20 +1272,27 @@ impl PassphraseArg<'_> {
 
     /// Emit the argv note — only for an AS-WRITTEN literal.
     pub(crate) fn emit_argv_note<E: Write>(&self, stderr: &mut E) {
-        if let PassphraseArg::AsWritten { value, stdin_flag } = *self {
+        if let PassphraseArg::AsWritten {
+            value, stdin_flag, ..
+        } = *self
+        {
             emit_argv_note(value, stdin_flag, stderr);
         }
     }
 
-    /// The passphrase (absent = empty).
-    pub(crate) fn resolve_or_empty<R: Read + ?Sized>(
+    /// The passphrase (absent = empty). As written, it is read by a verb that
+    /// reads ([`as_read`]); resolved, it is judged already.
+    pub(crate) fn resolve_or_empty<R: Read + ?Sized, E: Write>(
         &self,
         stdin: &mut R,
+        stderr: &mut E,
     ) -> Result<Zeroizing<String>, ToolkitError> {
         match *self {
-            PassphraseArg::AsWritten { value, stdin_flag } => {
-                resolve_or_empty(value, stdin_flag, stdin)
-            }
+            PassphraseArg::AsWritten {
+                value,
+                stdin_flag,
+                exact,
+            } => Ok(resolve_for_reading(value, stdin_flag, exact, stdin, stderr)?.0),
             PassphraseArg::Resolved { value, .. } => {
                 Ok(Zeroizing::new(value.unwrap_or("").to_string()))
             }
@@ -1223,6 +1378,58 @@ mod tests {
         let bytes = unsafe { std::slice::from_raw_parts(ptr, 15) };
         assert!(bytes.iter().all(|&b| b == 0), "buffer not wiped: {bytes:?}");
         scrub_passphrase(&mut None);
+    }
+
+    /// Every row of the vectors for a passphrase that is read: the result, or
+    /// `None` for the refusal, and whether something was removed.
+    #[test]
+    fn ends_vectors() {
+        let rows: &[(&str, Option<(&str, bool)>)] = &[
+            ("TREZOR", Some(("TREZOR", false))),
+            ("TREZOR ", Some(("TREZOR", true))),
+            (" TREZOR", Some(("TREZOR", true))),
+            ("\tTREZOR\t", Some(("TREZOR", true))),
+            ("\u{feff} TREZOR", Some(("TREZOR", true))),
+            ("TREZOR \u{feff}", Some(("TREZOR", true))),
+            (" \u{3000}\u{a0}TREZOR\u{2009} ", Some(("TREZOR", true))),
+            ("a b", Some(("a b", false))),
+            (" a  b ", Some(("a  b", true))),
+            ("\u{b4}TREZOR", Some(("\u{b4}TREZOR", false))),
+            ("\u{200b}TREZOR", Some(("\u{200b}TREZOR", false))),
+            ("TREZOR\n", Some(("TREZOR\n", false))),
+            ("TREZOR \n", Some(("TREZOR\n", true))),
+            ("TREZOR \r\n", Some(("TREZOR\r\n", true))),
+            ("TREZOR \r", Some(("TREZOR \r", false))),
+            ("", Some(("", false))),
+            ("\n", Some(("\n", false))),
+            ("   ", None),
+            (" \n", None),
+            ("\u{feff}", None),
+        ];
+        let from = PassphraseOrigin {
+            from: "stdin".to_owned(),
+            none: "leave out --passphrase-stdin",
+        };
+        for &(pass, want) in rows {
+            let mut err = Vec::new();
+            let given = Zeroizing::new(pass.to_owned());
+            match as_read(Some(&from), false, given, &mut err) {
+                Ok((got, removed)) => {
+                    assert_eq!(Some((got.as_str(), removed)), want, "{pass:?}");
+                    let said = String::from_utf8(err).unwrap();
+                    assert_eq!(said.contains("they were removed"), removed, "{pass:?}");
+                }
+                Err(e) => {
+                    assert!(want.is_none(), "{pass:?}: {e:?}");
+                    assert!(format!("{e:?}").contains("held only spaces"), "{e:?}");
+                }
+            }
+            assert_eq!(has_edge(pass), want.is_none_or(|(_, r)| r), "{pass:?}");
+            // With the flag the value is used as it is.
+            let given = Zeroizing::new(pass.to_owned());
+            let (got, removed) = as_read(Some(&from), true, given, &mut Vec::new()).unwrap();
+            assert_eq!((got.as_str(), removed), (pass, false), "{pass:?}");
+        }
     }
 
     fn r(value: Option<&str>, stdin_flag: bool, input: &[u8]) -> Result<Option<String>, String> {

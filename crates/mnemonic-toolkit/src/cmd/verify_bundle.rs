@@ -68,6 +68,12 @@ pub struct VerifyBundleArgs {
     #[arg(long = "passphrase-stdin", conflicts_with = "passphrase")]
     pub passphrase_stdin: bool,
 
+    /// Use the passphrase exactly as given, also when it begins or ends with a
+    /// space. Without this flag spaces, tabs and a byte-order mark at its ends
+    /// are removed, and a note says so.
+    #[arg(long = "passphrase-exact")]
+    pub passphrase_exact: bool,
+
     /// BIP-32 account index (default 0). Non-zero values produce md1 with
     /// PathDeclPaths::Divergent per SPEC §4.2.
     #[arg(long, default_value = "0", value_parser = crate::parse::parse_account_arg)]
@@ -597,6 +603,7 @@ pub fn run<W: Write, E: Write>(
     stderr: &mut E,
     no_auto_repair: bool,
 ) -> Result<u8, ToolkitError> {
+    crate::passphrase_input::reading_verb();
     use crate::cmd::bundle::mode_text;
 
     // v0.22.1 D18 — TTY-conditional auto-fire. See
@@ -616,6 +623,8 @@ pub fn run<W: Write, E: Write>(
     // from the value as written, before `@env:` resolution below.
     let pp_reads_stdin =
         crate::passphrase_input::reads_stdin(args.passphrase.as_deref(), args.passphrase_stdin);
+    let pp_origin =
+        crate::passphrase_input::origin(args.passphrase.as_deref(), args.passphrase_stdin);
     // F-687 fold 1 (M1): a `--bundle-json` / `--descriptor-file` path that IS
     // stdin reads the same stream as a stdin passphrase.
     crate::passphrase_input::refuse_second_stdin(&[
@@ -815,6 +824,24 @@ pub fn run<W: Write, E: Write>(
     } else {
         args
     };
+    // §6j J4: `verify-bundle` reads. Here the passphrase is in, from every
+    // source, and nothing has used it yet.
+    let mut read_owned = None;
+    if let Some(given) = args.passphrase.as_deref() {
+        let (mut left, removed) = crate::passphrase_input::as_read(
+            pp_origin.as_ref(),
+            args.passphrase_exact,
+            zeroize::Zeroizing::new(given.to_owned()),
+            stderr,
+        )?;
+        if removed {
+            let mut a = args.clone();
+            crate::passphrase_input::scrub_passphrase(&mut a.passphrase);
+            a.passphrase = Some(std::mem::take(&mut *left));
+            read_owned = Some(a);
+        }
+    }
+    let args: &VerifyBundleArgs = read_owned.as_ref().unwrap_or(args);
 
     // v0.24.0 §2.C.1 — positional `<STRING>...` intake. Route each
     // positional value to the matching typed-flag bucket (ms1/mk1/md1)

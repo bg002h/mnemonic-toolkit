@@ -8,6 +8,8 @@ Releases under the `tech-manual-vX.Y.Z` tag namespace are documented inline belo
 
 ## [Unreleased]
 
+- **Changed (funds): `restore`, `verify-bundle`, `verify-nonce`, `slip39 combine` and `xpub-search` remove spaces, tabs and a byte-order mark at the ends of a passphrase, and say so.** Before, one space typed by accident opened another wallet without a word. If the space is part of your passphrase, give `--passphrase-exact`, new on these commands. A passphrase of spaces only is refused (exit 8). `--passphrase-candidates-file` still tries every line exactly as it is. `bundle` and `slip39 split` say so when they take such a passphrase, and the refusal of the commands that make something says that the flag is needed every time.
+
 **The manual and the installer move to `mnemonic-gui-v0.77.0`.** The GUI pins the releases that the installer installs (`mr`, which it does not install, at 0.1.0-alpha.9), so `[installer-ahead]` and §82's *When the installer is ahead of the GUI* section are gone.
 
 ## mnemonic-toolkit [0.118.0] — 2026-12-31

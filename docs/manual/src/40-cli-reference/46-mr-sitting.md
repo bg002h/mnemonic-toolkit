@@ -207,8 +207,10 @@ An answer made of nothing else reads "the passphrase held only spaces,
 tabs or a byte-order mark, so it was not used.", and in place of "If they
 are only a slip, type it again without them." it reads "Type your
 passphrase here, or press Enter alone for none." (where none is allowed)
-or "Type your passphrase here." (where it is not). `mr-sitting root` and
-`child` refuse such a passphrase instead.
+or "Type your passphrase here." (where it is not). `mr-sitting root`, and
+`child` without `--check`, refuse such a passphrase instead; `child --check`,
+`verify`, `kit-seed` and `restore-sheet` remove those characters, with a
+note.
 
 #### Full-screen input at every prompt
 
@@ -611,7 +613,7 @@ A failed wallet check (SI-6) ends with SI-STOP-B, exit 2.
 ### Synopsis
 
 ```sh
-mr-sitting verify --plan <I1> --hand-back <I2> [--key <L> | --root <n> | --hot]
+mr-sitting verify --plan <I1> --hand-back <I2> [--key <L> | --root <n> | --hot] [--passphrase-exact]
 ```
 
 ### Flags
@@ -623,6 +625,7 @@ mr-sitting verify --plan <I1> --hand-back <I2> [--key <L> | --root <n> | --hot]
 | `--key <L>` | Check seed `<L>` [possible values: A, B, C, D, E, F, G, H, I, J, K, L, M, N, O, P] |
 | `--root <n>` | Check root `<n>` |
 | `--hot` | Check the phone wallet seed |
+| `--passphrase-exact` | Take every passphrase of this command exactly as given, a space or tab at its start or end included (without this, those characters are removed, with a note) |
 | `--best-effort-memory` | Go on even if mr-sitting's memory cannot be locked in RAM: this computer can then write the seeds in its memory to its disk (swap). Without it, a failed lock asks ST-HARD-05 (on `main`, ST-HARD-12), or stops with ST-HARD-09 when the input is not a terminal |
 | `-h, --help` | Print help |
 
@@ -649,6 +652,19 @@ The full-screen form adds "CompactSeedQR, if present: use hex scanner output, or
 **ST-PL-16:**
 
 > \<ST-NAME-04\>: its own passphrase, if it was given one (empty for none; not shown):
+
+**Spaces at a passphrase's ends.** Without `--passphrase-exact`, an answer that begins or ends with a space, a tab or a
+byte-order mark loses them, and this line says so, once for each question. The full-screen view then waits for Enter
+before a result that would clear the line off the screen:
+
+> mr-sitting: the passphrase from the prompt began or ended with spaces, tabs or a byte-order mark; they were removed. If they are part of the passphrase, give --passphrase-exact; it then keeps them on every passphrase of this command.
+
+An answer that holds nothing else ends the run with exit 8, and no result is printed:
+
+> mr-sitting: the passphrase from the prompt held only spaces, tabs or a byte-order mark. To use them as the passphrase, give --passphrase-exact; for no passphrase, answer with an empty line.
+
+An empty answer means an empty passphrase, as before. With `--passphrase-exact` every answer is taken as typed; give it
+when the spaces are part of a passphrase.
 
 ### What it refuses
 
@@ -712,7 +728,7 @@ mr-sitting child [--check] --network <net> [--letters <L,…>] [MR1_CARD]... [--
 | `--check` | Check the root's children against the card's seats and print no words (needs a card) |
 | `--letters <L,…>` | The letters to print or check, B to P, comma-separated (default: with a card, every letter of its seats but A and the hot seat's; without a card, the letters the plate names) [possible values: B, C, D, E, F, G, H, I, J, K, L, M, N, O, P] |
 | `--card <mr1>` | With --check and a card: another card of this set's chain, one card per value (a chunked card's strings in one value, separated by spaces); repeat for each card |
-| `--passphrase-exact` | Take the passphrase exactly as typed, a space or tab at its start or end included (without this, such a passphrase is refused); `--check` always takes it as typed |
+| `--passphrase-exact` | Take the passphrase exactly as typed, a space or tab at its start or end included (without this, such a root passphrase is refused; with `--check`, and at the question for a grown seed's own passphrase, those characters are removed, with a note) |
 | `--best-effort-memory` | Go on even if mr-sitting's memory cannot be locked in RAM: this computer can then write the seeds in its memory to its disk (swap). Without it, a failed lock asks ST-HARD-05 (on `main`, ST-HARD-12), or stops with ST-HARD-09 when the input is not a terminal |
 | `-h, --help` | Print help |
 
@@ -738,6 +754,7 @@ mr-sitting restore-sheet [OPTIONS] --network <NETWORK>
 | `--network <NETWORK>` | Wallet network: main, signet, testnet or regtest. Use the wallet's original network |
 | `--public-out <NEW_FILE>` | Create a public kit for the desktop wallet after all checks pass |
 | `--show-seeds` | Display recovered seed records locally, after verification |
+| `--passphrase-exact` | Take every passphrase of this command exactly as given, a space or tab at its start or end included (without this, those characters are removed, with a note) |
 | `--best-effort-memory` | Go on even if mr-sitting's memory cannot be locked in RAM: this computer can then write the seeds in its memory to its disk (swap). Without it, a failed lock asks ST-HARD-05 (on `main`, ST-HARD-12), or stops with ST-HARD-09 when the input is not a terminal |
 | `-h, --help` | Print help |
 
@@ -751,6 +768,17 @@ in another word list needs the recovery route shown for `mr export`.
 For an unreadable plate, scan again or compare it with the original.
 The reader can fill in `?` marks only with the matching sheet metadata.
 Without it, follow the plate repair prompt and compare the result.
+
+**Spaces at a passphrase's ends.** Without `--passphrase-exact`, an answer that begins or ends with a space, a tab or a
+byte-order mark loses them, and this line says so:
+
+> mr-sitting: the passphrase from the prompt began or ended with spaces, tabs or a byte-order mark; they were removed. If they are part of the passphrase, give --passphrase-exact; it then keeps them on every passphrase of this command.
+
+An answer of nothing else ends the run, exit 8:
+
+> mr-sitting: the passphrase from the prompt held only spaces, tabs or a byte-order mark. To use them as the passphrase, give --passphrase-exact; for no passphrase, answer with an empty line.
+
+An empty answer means no passphrase. A seat check is read as typed.
 
 When the independent seat check appears, use the value the holder or kit
 notes confirmed earlier. A kit for a card without fingerprints can lack
@@ -1135,7 +1163,7 @@ mr-sitting erase-sealed
 ### Synopsis
 
 ```sh
-mr-sitting kit-seed --request <FILE> --check <NEW_FILE> [--best-effort-memory]
+mr-sitting kit-seed --request <FILE> --check <NEW_FILE> [--passphrase-exact] [--best-effort-memory]
 ```
 
 ### Flags
@@ -1144,6 +1172,7 @@ mr-sitting kit-seed --request <FILE> --check <NEW_FILE> [--best-effort-memory]
 |---|---|
 | `--request <FILE>` | The kit request file Refugium Wallet saved |
 | `--check <NEW_FILE>` | The check file to write; it must not exist |
+| `--passphrase-exact` | Take every passphrase of this command exactly as given, a space or tab at its start or end included (without this, those characters are removed, with a note) |
 | `--best-effort-memory` | Go on even if mr-sitting's memory cannot be locked in RAM: this computer can then write the seeds in its memory to its disk (swap). Without it, a failed lock asks ST-HARD-05 (on `main`, ST-HARD-12). Non-terminal input is refused first (KS-46) |
 | `-h, --help` | Print help |
 
@@ -1233,11 +1262,22 @@ At the start, in this order: the session lock of `sit` (a sitting and a `kit-see
 >
 > This looks like your root plate. If the root has a passphrase, type it now (not shown). If it has none, press Enter:
 >
-> SEED \<L\> does not match without a passphrase. Type the passphrase \<name\> uses with this seed (not shown). It is not cut and not stored. If there is none, press Enter:
+> SEED \<L\> does not match without a passphrase. Type the passphrase \<name\> uses with this seed (not shown). It is not engraved and not stored. If there is none, press Enter:
 >
-> That passphrase does not match. Capitals and spaces matter. Type it again, or press Enter to give up:
+> That passphrase does not match. Capitals matter, and so do spaces inside it. Type it again, or press Enter to give up:
 >
 > No match. Retry the root passphrase (hidden), or press Enter to read the plate again:
+
+At each of these four questions, without `--passphrase-exact`, an answer that begins or ends with a space, a tab or a
+byte-order mark loses them, and this line says so:
+
+> mr-sitting: the passphrase from the prompt began or ended with spaces, tabs or a byte-order mark; they were removed. If they are part of the passphrase, give --passphrase-exact; it then keeps them on every passphrase of this command.
+
+An answer that holds nothing else ends the run with exit 8: this line, then the endings of a stop ("Stops" below).
+
+> mr-sitting: the passphrase from the prompt held only spaces, tabs or a byte-order mark. To use them as the passphrase, give --passphrase-exact; for no passphrase, answer with an empty line.
+
+An empty answer means what the question says. With `--passphrase-exact` every answer is taken as typed.
 >
 > This is not shown to be SEED \<L\>, \<name\>. If the seed has a passphrase, check that first: without it this plate cannot be checked against your wallets, and no second plate is made. It may be another person's seed, a root plate or your phone wallet's seed. Do not throw the plate away.
 
@@ -1359,7 +1399,7 @@ In the second of these, `<n>` is the line number and `<reason>` one of: `more th
 |---|---|
 | 0 | The check file was written and its code typed back |
 | 2 | The request's contents (its lines or its version); the end of the input before that, or at a prompt |
-| 8 | The check file's path is taken; standard input or standard error is not a terminal |
+| 8 | The check file's path is taken; standard input or standard error is not a terminal; a passphrase that holds only spaces, tabs or a byte-order mark |
 | 32 | The request cannot be read, the check file's folder does not exist, a RAM file could not be wiped, the session lock is held or cannot be taken, or the memory valve ended the run (ST-HARD-11) |
 | 64 | Usage |
 | 128+N, 130 | A signal N; a typed stop |
@@ -1727,7 +1767,7 @@ text above.
 | 0 | `sit`: the session ended at SI-10. `verify`: exactly one block matched in full. `root`, `child`: as `mr root`, `mr child`. `kit-write`, `kit-wipe`, `erase-sealed`: the SeedHammer was written or erased and read back as the command says (ST-KIT-06, ST-KIT-08, ST-KIT-10). `kit-view`: the viewer was closed. `kit-seed`: the check file was written and its code typed back. `--sitting-format`: its line was printed. |
 | 1 | A check said no: `verify` mismatch (ST-V-04, ST-V-05, ST-V-06); `verify` given a hand-back that does not cover its plan (ST-V-10); `verify` given a hand-back whose phone wallet block disagrees with a matching plate or the plan (ST-V-11); a well-formed hand-back that belongs to another plan. |
 | 2 | An input is invalid: a brought seed's letter that is taken (RF-M5), a malformed plan, hand-back or kit file (ST-PLAN-…, ST-FILE-…, ST-KIT-02 to ST-KIT-04, ST-KIT-13, ST-KIT-16, ST-QV-07 to ST-QV-10), a refused input value. Also the end of input at a prompt, which can come mid-session, after secrets were read (they are wiped first), and the end of input at the mainnet questions (ST-NET-06) or the memory-risk questions (ST-HARD-12, ST-HARD-13), or at the memory-lock question (ST-HARD-05 with ST-HARD-09). `kit-seed`: a kit request whose lines or version are refused, and the end of the input. |
-| 8 | Refused under a rule an override or a different destination would waive: a refused approval (RF-M1, RF-M2, RF-M3), an approval that `sit` tried and could not make into a wallet, a brought-seed refusal that ends the session (RF-M6), an output file that exists (RF-M12; `practice --dir` included); `kit-seed` with a check file path that is taken, or without a terminal. |
+| 8 | Refused under a rule an override or a different destination would waive: a refused approval (RF-M1, RF-M2, RF-M3), an approval that `sit` tried and could not make into a wallet, a brought-seed refusal that ends the session (RF-M6), an output file that exists (RF-M12; `practice --dir` included); `kit-seed` with a check file path that is taken, or without a terminal; a passphrase that holds only spaces, tabs or a byte-order mark, read by `verify`, `kit-seed` or `restore-sheet`. |
 | 32 | Something needed from the system failed: another session holds the lock (ST-START-02), an unreadable plan, hand-back or kit-view file (ST-KIT-01 for the kit), a missing `--dir`, no RAM-only folder (ST-KIT-05), `kit-view` without a terminal (ST-KIT-15), picotool not usable (ST-KIT-09), a failed picotool `load` or erase (ST-KIT-07, ST-KIT-11, ST-KIT-12); memory that cannot be locked: input not from a terminal without --best-effort-memory (ST-HARD-09), the mr-sitting-stick's lock (ST-HARD-08), or a run that needs more locked memory than the limit (ST-HARD-07 in `sit` and `practice`, ST-HARD-11 in `verify`, `root`, `child`, `restore-sheet` and `kit-seed`), or memory that runs out past the reserve or after the unlock in a best-effort session (the emergency stop). A wipe that fails during a stop adds 32 to the code (a code of 64 or more becomes 32); one that fails in a sitting that delivered its wallet gives 32. A write to stdout that fails (a full disk, a closed stdout) prints `mr-sitting: cannot write the output: <error>` and adds 32. For `kit-seed` also: a kit request that cannot be read, and a check file folder that does not exist. |
 | 64 | The command line alone is wrong (clap errors, `--sitting-format` given with any other argument and no `-h`, `--help`, `-V` or `--version` before it, a bad setting, an unknown practice case or glossary term); nothing ran. |
 | 130 | The operator stopped it by typing: Ctrl-C, or Ctrl-Q then `y`, in the full-screen view, or `stop` in `sit` (SI-STOP-A, SI-STOP-B, SI-STOP-C; RF-M9) and `quit` in `verify` (ST-V-09); any answer but `yes` to the mainnet questions (ST-NET-06); and any answer but the phrase to the memory-risk questions (ST-HARD-12 with ST-HARD-14, ST-HARD-13, with ST-HARD-15 in `root` and `child`), or `quit` at the memory-lock question (ST-HARD-05 with ST-HARD-09); `stop` at a `kit-seed` prompt that is not a passphrase prompt. |
