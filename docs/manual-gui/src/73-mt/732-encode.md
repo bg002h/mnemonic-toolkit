@@ -18,6 +18,7 @@ In the subcommand selector the form is titled **Encode (signed transaction -> mt
 - [`--input-value`](#mt-encode-input-value) — An input's value, as `<index>:<amount>`
 - [`--offline`](#mt-encode-offline) — Never ask a node: no `bitcoin-cli` is run, not even one on `PATH`
 - [`--out`](#mt-encode-out) — Write the artifact to a FILE, **created owner-only (0600)**, instead of stdout
+- [`--parent`](#mt-encode-parent) — The transaction that made a coin this payment spends: a file with its raw hex, signed or not
 - [`--qr`](#mt-encode-qr) — Emit the `tx:` RECORD for `me sysw pack` — the SeedHammer II path — instead of `mt1` strings to engrave by hand
 - [`--quiet`](#mt-encode-quiet) — Suppress the inspection report
 - [`--separator`](#mt-encode-separator) — Separator to use with `--group-size`
@@ -34,7 +35,7 @@ Checkbox. Proceed even though stdout is a world-readable file (§8.2h).
 
 ## `--bitcoin-cli` {#mt-encode-bitcoin-cli}
 
-Path field with a **Browse…** button (an open-file dialog). Path to `bitcoin-cli`, for a binary not on `PATH`. Leave it empty for the CLI's default (`bitcoin-cli`: used if it answers, a warning if not). Naming it, even as `bitcoin-cli`, makes the node required: a path that is missing, fails or does not answer adds 32 to the exit status. To run offline use --offline. Naming it disables `--offline` (the CLI refuses both). This field is a named exception to "the form's default equals the CLI's": it starts empty, and any text, even `bitcoin-cli`, is sent, because naming the flag makes the node required while leaving it out only warns. The window waits while a node is asked.
+Path field with a **Browse…** button (an open-file dialog). Path to `bitcoin-cli`, for a binary not on `PATH`. Leave it empty for the CLI's default (`bitcoin-cli`: used if it answers; if not, no strings are made and the exit status is 8). Naming it, even as `bitcoin-cli`, makes the node required: a path that is missing, fails or does not answer adds 32 to the exit status. To run offline use --offline. Naming it disables `--offline` (the CLI refuses both). This field is a named exception to "the form's default equals the CLI's": it starts empty, and any text, even `bitcoin-cli`, is sent, because naming the flag makes the node required and a failure then adds 32. The window waits while a node is asked.
 
 ## `--elide-prefix` {#mt-encode-elide-prefix}
 
@@ -58,11 +59,17 @@ Text field, repeating. An input's value, as `<index>:<amount>`. Repeatable, one 
 
 ## `--offline` {#mt-encode-offline}
 
-Checkbox. Never ask a node: no `bitcoin-cli` is run, not even one on `PATH`. Ticking it disables `--bitcoin-cli` (the CLI refuses both).
+Checkbox. Never ask a node: no `bitcoin-cli` is run, not even one on `PATH`. Without it, the node is given the whole signed transaction to check the signatures; it does not broadcast it. Makes the strings though nobody checks the signatures. Ticking it disables `--bitcoin-cli` (the CLI refuses both).
+
+The tick is never saved in this form. While the box is not ticked, a line at it says: "Not ticked: Run gives the whole signed transaction to your Bitcoin node to check it. The node does not send it on. This tick is never saved, so set it again each time you open the window."
 
 ## `--out` {#mt-encode-out}
 
 Path field with a **Browse…** button (a save-file dialog). Write the artifact to a FILE, **created owner-only (0600)**, instead of stdout.
+
+## `--parent` {#mt-encode-parent}
+
+Path field with a **Browse…** button (an open-file dialog), repeating. The transaction that made a coin this payment spends: a file with its raw hex, signed or not. Repeatable. Needed for a payment that spends a pay-to-anchor output, when neither a node nor a PSBT shows that output.
 
 ## `--qr` {#mt-encode-qr}
 

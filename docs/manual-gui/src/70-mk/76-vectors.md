@@ -55,7 +55,7 @@ mode.
 The output panel renders the indented JSON corpus on stdout. The
 top-level object has fields `family_token`, `schema`, and
 `vectors`; the `vectors` array carries one entry per fixture
-(65 fixtures at the pinned `mk-cli v0.25.0`, whose `family_token`
+(65 fixtures at the pinned `mk-cli v0.26.0`, whose `family_token`
 reads `mk-codec 0.10`).
 
 ## Worked example — per-fixture files
@@ -67,7 +67,7 @@ reads `mk-codec 0.10`).
    per-fixture files DO get indented when `--pretty` is set.
 4. **Run**.
 
-Stderr emits the one-line summary (`wrote 40 vector file(s) to
+Stderr emits the one-line summary (`wrote 65 vector file(s) to
 …`); stdout is empty. The output directory contains one
 `<name>.json` file per fixture.
 

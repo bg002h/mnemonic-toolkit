@@ -1,6 +1,6 @@
 # `mt verify` {#mt-verify}
 
-Check a set of `mt1` strings structurally. It never asks a node.
+Check a set of `mt1` strings structurally. It asks a local node by itself whether the signatures are right, if one is reachable.
 
 In the subcommand selector the form is titled **Verify (mt1 against a transaction)**.
 
@@ -9,16 +9,26 @@ In the subcommand selector the form is titled **Verify (mt1 against a transactio
 ## Outline {#mt-verify-outline}
 
 - [`--allow-argv-secret`](#mt-verify-allow-argv-secret) — Accepted for compatibility; it changes nothing
+- [`--bitcoin-cli`](#mt-verify-bitcoin-cli) — Path to `bitcoin-cli`, for a binary not on `PATH`
 - [`--in`](#mt-verify-in) — Read the strings from a file
+- [`--offline`](#mt-verify-offline) — Never ask a node: no `bitcoin-cli` is run, not even one on `PATH`
 - [`--transaction`](#mt-verify-transaction) — Compare against a transaction, by FULL txid
 
 ## `--allow-argv-secret` {#mt-verify-allow-argv-secret}
 
 Checkbox. Accepted for compatibility; it changes nothing. A transaction, PSBT or mt1 string given as an argument is used as given, with a warning (§8.2f). **Not shown in the form.** The form never shows this flag. It would put a secret on the command line, which the GUI never does: the input goes on the child's stdin instead.
 
+## `--bitcoin-cli` {#mt-verify-bitcoin-cli}
+
+Path field with a **Browse…** button (an open-file dialog). Path to `bitcoin-cli`, for a binary not on `PATH`. Leave it empty for the CLI's default (`bitcoin-cli`: used if it answers, a warning if not). Naming it, even as `bitcoin-cli`, makes the node required: a path that is missing, fails or does not answer adds 32 to the exit status. To run offline use --offline. Naming it disables `--offline` (the CLI refuses both). This field is a named exception to "the form's default equals the CLI's": it starts empty, and any text, even `bitcoin-cli`, is sent, because naming the flag makes the node required while leaving it out only warns. The window waits while a node is asked.
+
 ## `--in` {#mt-verify-in}
 
 Path field with a **Browse…** button (an open-file dialog). Read the strings from a file. Defaults to stdin.
+
+## `--offline` {#mt-verify-offline}
+
+Checkbox. Never ask a node: no `bitcoin-cli` is run, not even one on `PATH`. Without it, the node is given the whole signed transaction to check the signatures; it does not broadcast it. Ticking it disables `--bitcoin-cli` (the CLI refuses both).
 
 ## `--transaction` {#mt-verify-transaction}
 

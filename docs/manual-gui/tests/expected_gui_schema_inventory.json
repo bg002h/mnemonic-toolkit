@@ -763,12 +763,6 @@
             },
             {
               "kind": "Boolean",
-              "name": "--allow-unsigned-inputs",
-              "repeating": false,
-              "variants": []
-            },
-            {
-              "kind": "Boolean",
               "name": "--allow-weak",
               "repeating": false,
               "variants": []
@@ -837,6 +831,12 @@
               "variants": []
             },
             {
+              "kind": "Path",
+              "name": "--parent",
+              "repeating": true,
+              "variants": []
+            },
+            {
               "kind": "Number",
               "name": "--passphrase-words",
               "repeating": false,
@@ -862,7 +862,9 @@
             }
           ],
           "has_dropdown_or_composite": true,
-          "repeating_flags": []
+          "repeating_flags": [
+            "--parent"
+          ]
         },
         "sysw-show": {
           "flags": [
@@ -1049,6 +1051,12 @@
             {
               "kind": "Boolean",
               "name": "--path-exact",
+              "repeating": false,
+              "variants": []
+            },
+            {
+              "kind": "Boolean",
+              "name": "--short-path",
               "repeating": false,
               "variants": []
             },
@@ -1306,6 +1314,7 @@
               "name": "--language",
               "repeating": false,
               "variants": [
+                "",
                 "english",
                 "simplifiedchinese",
                 "traditionalchinese",
@@ -1534,6 +1543,7 @@
               "name": "--language",
               "repeating": false,
               "variants": [
+                "",
                 "english",
                 "simplifiedchinese",
                 "traditionalchinese",
@@ -1782,6 +1792,7 @@
               "name": "--language",
               "repeating": false,
               "variants": [
+                "",
                 "english",
                 "simplifiedchinese",
                 "traditionalchinese",
@@ -1960,6 +1971,7 @@
               "name": "--language",
               "repeating": false,
               "variants": [
+                "",
                 "english",
                 "simplifiedchinese",
                 "traditionalchinese",
@@ -2195,6 +2207,12 @@
             {
               "kind": "Number",
               "name": "--from-import-json-index",
+              "repeating": false,
+              "variants": []
+            },
+            {
+              "kind": "Boolean",
+              "name": "--path-exact",
               "repeating": false,
               "variants": []
             }
@@ -2745,6 +2763,7 @@
               "name": "--language",
               "repeating": false,
               "variants": [
+                "",
                 "english",
                 "simplifiedchinese",
                 "traditionalchinese",
@@ -3319,6 +3338,7 @@
               "name": "--language",
               "repeating": false,
               "variants": [
+                "",
                 "english",
                 "simplifiedchinese",
                 "traditionalchinese",
@@ -3564,6 +3584,7 @@
               "name": "--language",
               "repeating": false,
               "variants": [
+                "",
                 "english",
                 "simplifiedchinese",
                 "traditionalchinese",
@@ -5201,6 +5222,7 @@
               "name": "--language",
               "repeating": false,
               "variants": [
+                "",
                 "english",
                 "japanese",
                 "korean",
@@ -5304,6 +5326,7 @@
               "name": "--language",
               "repeating": false,
               "variants": [
+                "",
                 "english",
                 "japanese",
                 "korean",
@@ -5365,6 +5388,7 @@
               "name": "--language",
               "repeating": false,
               "variants": [
+                "",
                 "english",
                 "japanese",
                 "korean",
@@ -5624,6 +5648,7 @@
               "name": "--language",
               "repeating": false,
               "variants": [
+                "",
                 "english",
                 "japanese",
                 "korean",
@@ -5683,6 +5708,7 @@
               "name": "--language",
               "repeating": false,
               "variants": [
+                "",
                 "english",
                 "japanese",
                 "korean",
@@ -5820,6 +5846,12 @@
               "variants": []
             },
             {
+              "kind": "Path",
+              "name": "--parent",
+              "repeating": true,
+              "variants": []
+            },
+            {
               "kind": "Boolean",
               "name": "--qr",
               "repeating": false,
@@ -5852,7 +5884,8 @@
           ],
           "has_dropdown_or_composite": false,
           "repeating_flags": [
-            "--input-value"
+            "--input-value",
+            "--parent"
           ]
         },
         "inspect": {
@@ -5908,6 +5941,18 @@
             {
               "kind": "Path",
               "name": "--transaction",
+              "repeating": false,
+              "variants": []
+            },
+            {
+              "kind": "Path",
+              "name": "--bitcoin-cli",
+              "repeating": false,
+              "variants": []
+            },
+            {
+              "kind": "Boolean",
+              "name": "--offline",
               "repeating": false,
               "variants": []
             }

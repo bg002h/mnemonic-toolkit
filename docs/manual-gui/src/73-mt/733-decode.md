@@ -12,7 +12,7 @@ In the subcommand selector the form is titled **Decode (mt1 -> transaction)**.
 - [`--bitcoin-cli`](#mt-decode-bitcoin-cli) — Path to `bitcoin-cli`, for a binary not on `PATH`
 - [`--in`](#mt-decode-in) — Read the strings from a file
 - [`--json`](#mt-decode-json) — Machine-readable report
-- [`--offline`](#mt-decode-offline) — Never ask a node: no `bitcoin-cli` is run, not even one on `PATH` (`decode` and `inspect`; `verify` never asks a node and refuses it, 64)
+- [`--offline`](#mt-decode-offline) — Never ask a node: no `bitcoin-cli` is run, not even one on `PATH`
 - [`--quiet`](#mt-decode-quiet) — Suppress the report
 
 ## `--allow-argv-secret` {#mt-decode-allow-argv-secret}
@@ -33,7 +33,7 @@ Checkbox. Machine-readable report.
 
 ## `--offline` {#mt-decode-offline}
 
-Checkbox. Never ask a node: no `bitcoin-cli` is run, not even one on `PATH` (`decode` and `inspect`; `verify` never asks a node and refuses it, 64). Ticking it disables `--bitcoin-cli` (the CLI refuses both).
+Checkbox. Never ask a node: no `bitcoin-cli` is run, not even one on `PATH`. Ticking it disables `--bitcoin-cli` (the CLI refuses both).
 
 ## `--quiet` {#mt-decode-quiet}
 

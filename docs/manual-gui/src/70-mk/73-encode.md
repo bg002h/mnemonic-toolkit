@@ -34,6 +34,7 @@ for a card that names none. Run and Copy wait until one is given.
 - [`--origin-fingerprint`](#mk-encode-origin-fingerprint) — master fingerprint (XOR with `--privacy-preserving`)
 - [`--origin-path`](#mk-encode-origin-path) — BIP-32 derivation path (required)
 - [`--path-exact`](#mk-encode-path-exact) — take a path without its hardening marks
+- [`--short-path`](#mk-encode-short-path) — write the path in its short form where it has one
 - [`--tie`](#mk-encode-tie) — a wallet that the card names, by its tie (repeating)
 - [`--from-md1`](#mk-encode-from-md1) — the policy card whose wallet the card names (repeating)
 - [`--privacy-preserving`](#mk-encode-privacy-preserving) — omit fingerprint from the mk1 (XOR with `--origin-fingerprint`)
@@ -122,6 +123,10 @@ was made on the path exactly as written,
 here in [`--origin-path`](#mk-encode-origin-path). Without the marks it is another
 wallet, one that no other wallet program shows by itself; so never tick it
 only to get past the message. The box is never saved.
+
+## `--short-path` {#mk-encode-short-path}
+
+Checkbox. Writes the origin path in its short form where it has one, so fewer characters to engrave: BIP 44, 48, 49, 84, 86, 87 and Refugium paths at any account number. Nothing is left out of the card. A program that does not know the form refuses the card: read the card with each program you will use before you rely on it. Where a path has no short form, or is one byte already, the card is made as without the box and a note says so. The box is never saved.
 
 ## `--tie` {#mk-encode-tie}
 
@@ -227,7 +232,7 @@ mk1pplkrkpqpcq…    (leading chunk; long BCH variant)
 mk1pplkrkpp…       (trailing chunk; regular BCH variant)
 ```
 
-The same key, path and tie always give the same strings: the
+The same key, path, tie and choice of the short path always give the same strings: the
 `chunk_set_id` in them is worked out from the content. The published
 vector in [§71](#mk-per-tab-reference) was made with a fixed
 `chunk_set_id`, so its strings differ. Decode the pair with

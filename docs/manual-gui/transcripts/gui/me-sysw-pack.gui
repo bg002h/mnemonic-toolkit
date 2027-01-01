@@ -1,5 +1,4 @@
 [ me > sysw-pack ]
-  --allow-unsigned-inputs        checkbox  -> [ ] off
   --allow-weak                   checkbox  -> [ ] off
   --allow-world-readable         checkbox  -> [ ] off
   --as                           dropdown[(none),descriptor,md1]  -> <empty>
@@ -11,6 +10,7 @@
   --now                          checkbox  -> [ ] off
   --out                          path  (required) -> <empty> [browse:save]
   --pack-preimage                checkbox  -> [ ] off
+  --parent                       path  (repeating) -> <empty>
   --passphrase-words             number  -> <unset>
   --passphrase-exact             checkbox  -> [ ] off
   --phrase-looks-like-digest-ok  checkbox  -> [ ] off
