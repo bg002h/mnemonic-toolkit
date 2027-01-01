@@ -7,6 +7,7 @@ warning: argument 8 (50 characters) looks like a secret (an ms1 share); it is no
   To take the command out, close every other terminal (tmux and screen sessions too), and in this one type:
     bash or zsh:  f=$HISTFILE; unset HISTFILE; nano "$f"
                   then delete every line of the command, and save.
+                  If your zsh history file is or ever was a symbolic link: zsh can replace the link with a separate file, and the old file keeps the line. Open the file that the link pointed to as well, and delete the line there. If you cannot find it, assume a copy remains.
     fish:         history merge
                   history delete --contains "mnemonic verify-bundle"
                   then answer with the number of every line that shows the command, each typed twice with two dots, as in 1..1 or 1..1 2..2
