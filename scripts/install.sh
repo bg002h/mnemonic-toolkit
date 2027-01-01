@@ -59,13 +59,13 @@ component_info() {
             echo "ms-cli|https://github.com/bg002h/mnemonic-secret|ms-cli-v0.28.0|ms|"
             ;;
         mk)
-            echo "mk-cli|https://github.com/bg002h/mnemonic-key|mk-cli-v0.25.0|mk|"
+            echo "mk-cli|https://github.com/bg002h/mnemonic-key|mk-cli-v0.26.0|mk|"
             ;;
         mt)
-            echo "mt-cli|https://github.com/bg002h/mnemonic-transaction|mt-cli-v0.6.0|mt|"
+            echo "mt-cli|https://github.com/bg002h/mnemonic-transaction|mt-cli-v0.7.0|mt|"
             ;;
         me)
-            echo "mnemonic-engrave|https://github.com/bg002h/mnemonic-engrave|v0.18.0|me|"
+            echo "mnemonic-engrave|https://github.com/bg002h/mnemonic-engrave|v0.19.0|me|"
             ;;
         mnemonic-gui)
             echo "mnemonic-gui|https://github.com/bg002h/mnemonic-gui|mnemonic-gui-v0.77.0|mnemonic-gui|"
@@ -207,7 +207,7 @@ trusted_keys() {
 # release that publishes a .minisig while its entry is empty or above the pin
 # (otherwise a stripped signature on it would pass as "unsigned"). ms 0.20.2
 # (2026-11-01) is the first pinned release that is signed; mk 0.14.0 is the
-# first signed mk release, and the pinned mk 0.23.0 is signed too.
+# first signed mk release, and the pinned mk 0.26.0 is signed too.
 # mnemonic-gui 0.63.1 is the first signed GUI release (SHA256SUMS.minisig on
 # the release; 0.63.0 and earlier carry none), and the pinned 0.77.0 is signed.
 # mt 0.1.1 is the first signed mt release (0.1.0 has no .minisig); every me
@@ -1062,21 +1062,14 @@ else
 fi
 echo
 
-# Said before anything is replaced: which cards the programs of today do not
-# read. Each note goes to whoever installs a program that makes or reads them.
-if selected mnemonic || selected md || selected me; then
-    echo "NOTE: me 0.18.0 does not read the md1 cards with keys that mnemonic 0.118.0"
-    echo "      and md 0.29.0 make."
-fi
-if selected mnemonic || selected mt; then
-    echo "NOTE: 'mnemonic repair --mt1' refuses the strings that mt 0.6.0 makes of a"
-    echo "      transaction with witness data; 'mt decode' reads them."
-fi
+# Said before anything is replaced: what the SeedHammer II firmware does not yet
+# take of the cards and strings that today's programs make.
 if selected me; then
     echo "NOTE: SeedHammer II firmware fork-v0.0.0-bgcfe57cd and earlier releases do not"
     echo "      support the new cards. It cannot read the md1 cards or mk1 key cards made"
-    echo "      now, and it does not refuse new mr1 cards but counts each chunk of a split"
-    echo "      card as a separate card. Do not load new cards on it. Newer firmware, once"
+    echo "      now, it takes the mt1 strings of mt 0.7.0 as a set that does not confirm,"
+    echo "      and it does not refuse new mr1 cards but counts each chunk of a split card"
+    echo "      as a separate card. Do not load new cards on it. Newer firmware, once"
     echo "      released, is at https://github.com/bg002h/seedhammer/releases."
 fi
 
