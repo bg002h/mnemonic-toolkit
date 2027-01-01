@@ -1,4 +1,4 @@
-//! mk-codec v0.2.2 encoder/decoder round-trip: BIP-84 mainnet, 1-stub w/ fp.
+//! mk-codec v0.10.0 encoder/decoder round-trip: BIP-84 mainnet, 1 wallet tie w/ fp.
 use bitcoin::bip32::{DerivationPath, Fingerprint, Xpub};
 use mk_codec::{KeyCard, decode, encode_with_chunk_set_id};
 use std::error::Error;
@@ -24,8 +24,8 @@ fn main() -> Result<(), Box<dyn Error>> {
     let refs: Vec<&str> = strings.iter().map(String::as_str).collect();
     let back = decode(&refs)?;
     println!(
-        "decode ok: stubs={} path={}",
-        back.policy_id_stubs.len(),
+        "decode ok: ties={} path={}",
+        back.wallet_ties.len(),
         back.origin_path
     );
     Ok(())

@@ -1,20 +1,10 @@
 # mk-codec Rust API
 
-> **Version note.** This chapter documents `mk-codec` **v0.2.2**. The current
-> release is newer: the toolkit resolves mk-codec 0.10.0 (its `Cargo.lock`),
-> the `mnemonic-key` release `mk-codec-v0.10.0`. The API has changed since
-> v0.2.2; check the crate's own docs (`cargo doc -p mk-codec`) for the current
-> surface, and pin the version you use rather than the `"0.2"` shown below.
-> Since mk-codec 0.9.0 it writes and reads mk1 version 1 only (§II.2):
-> `KeyCard.policy_id_stubs` is `wallet_ties`, which may be empty,
-> `InvalidPolicyIdStubCount` is `WalletTieCountZero`, and
-> `encode` makes the `chunk_set_id` from the card's content.
-
-This chapter is the reference for the `mk-codec`\index{mk-codec} crate's public surface at v0.2.2\index{mk-codec v0.2.2} (HEAD `e8782fd` in `bg002h/mnemonic-key`). It enumerates every public module, function, type, constant, and error variant. The wire format these APIs encode/decode is §II.2; this chapter is the library API only — the `mk-cli` binary lives in a sibling crate and its surface is covered in the end-user manual, not Part V. For the normative wire spec, see `mnemonic-key/design/SPEC_mk_v0_1.md` and the in-tree BIP draft at `mnemonic-key/bip/bip-mnemonic-key.mediawiki`.
+This chapter is the reference for the `mk-codec`\index{mk-codec} crate's public surface at v0.10.0\index{mk-codec v0.10.0} (tag `mk-codec-v0.10.0`, commit `9c0b5a5` in `bg002h/mnemonic-key`). It enumerates every public module, function, type, constant, and error variant. The wire format these APIs encode/decode is §II.2; this chapter is the library API only — the `mk-cli` binary lives in a sibling crate and its surface is covered in the end-user manual, not Part V. For the normative wire spec, see `mnemonic-key/design/SPEC_mk_v0_1.md` and the in-tree BIP draft at `mnemonic-key/bip/bip-mnemonic-key.mediawiki`.
 
 ## V.2.1 Crate purpose
 
-`mk-codec`\index{mk\_codec (crate)} is the reference encoder/decoder for the mk1 xpub-card format (HRP `mk`). The crate ingests a BIP-32 `Xpub`\index{Xpub (BIP-32)} plus an origin path and one or more 4-byte policy-ID stubs, bit-packs them as canonical bytecode, then wraps the result as one or more codex32-style strings protected by HRP-mixed BCH checksums. Decode is the inverse: BCH error-correction up to `t=4` substitutions per chunk, chunk reassembly with cross-chunk SHA-256 integrity, and reconstruction of a full `bitcoin::bip32::Xpub` from the 73-byte compact form. The crate is library-only; `mk-cli` is a sibling binary crate out of Part V scope. Pre-1.0 reference status; the v0.1 wire format is locked, but the Rust API may shift on any 0.X bump.
+`mk-codec`\index{mk\_codec (crate)} is the reference encoder/decoder for the mk1 xpub-card format (HRP `mk`). The crate ingests a BIP-32 `Xpub`\index{Xpub (BIP-32)} plus an origin path and zero or more 4-byte wallet ties, bit-packs them as canonical bytecode, then wraps the result as one or more codex32-style strings protected by HRP-mixed BCH checksums. Decode is the inverse: BCH error-correction up to `t=4` substitutions per chunk, chunk reassembly with cross-chunk SHA-256 integrity, and reconstruction of a full `bitcoin::bip32::Xpub` from the 73-byte compact form. The crate is library-only; `mk-cli` is a sibling binary crate out of Part V scope. It writes and reads mk1 version 1 only. Pre-1.0 reference status; the Rust API may shift on any 0.X bump.
 
 ## V.2.2 Feature flags
 
@@ -27,24 +17,23 @@ This chapter is the reference for the `mk-codec`\index{mk-codec} crate's public 
 The library API is unconditional: there are no `#[cfg(feature = ...)]` attributes anywhere under `src/` (verified by grep). `gen-vectors` is a binary-target-only gate that pulls in `serde_json` for emitting the canonical vector corpus. Library consumers can leave it off and never miss anything.
 
 ```toml
-mk-codec = "0.2"
+mk-codec = { git = "https://github.com/bg002h/mnemonic-key", tag = "mk-codec-v0.10.0" }
 ```
 
 ## V.2.3 Public API by module
 
-Thirteen public modules: five top-level (`bytecode`, `consts`, `error`, `key_card`, `string_layer`; `src/lib.rs`) plus eight sub-modules under `bytecode` and `string_layer`. Re-exports at the crate root pull the most commonly-used items into `mk_codec::`:
+Sixteen public modules: six top-level (`bytecode`, `consts`, `error`, `key_card`, `string_layer`, `test_vectors`; `src/lib.rs`) plus ten sub-modules under `bytecode`, `string_layer` and `test_vectors`. Re-exports at the crate root pull the most commonly-used items into `mk_codec::`:
 
 ```rust
 pub use consts::{
-    CHUNKED_FRAGMENT_LONG_BYTES, CHUNKED_FRAGMENT_REGULAR_BYTES,
-    CROSS_CHUNK_HASH_BYTES, GENERATOR_FAMILY, HRP, MAX_CHUNKS,
-    MAX_PATH_COMPONENTS, MK_LONG_CONST, MK_REGULAR_CONST, NUMS_DOMAIN,
-    ORIGIN_FINGERPRINT_BYTES, POLICY_ID_STUB_BYTES,
-    SINGLE_STRING_LONG_BYTES, SINGLE_STRING_REGULAR_BYTES,
-    XPUB_COMPACT_BYTES,
+    CHUNKED_FRAGMENT_LONG_BYTES, CHUNKED_FRAGMENT_REGULAR_BYTES, CROSS_CHUNK_HASH_BYTES,
+    GENERATOR_FAMILY, HRP, MAX_CHUNKS, MAX_PATH_COMPONENTS, MK_LONG_CONST, MK_REGULAR_CONST,
+    NUMS_DOMAIN, ORIGIN_FINGERPRINT_BYTES, SINGLE_STRING_LONG_BYTES, SINGLE_STRING_REGULAR_BYTES,
+    WALLET_TIE_BYTES, WIRE_VERSION, XPUB_COMPACT_BYTES,
 };
 pub use error::{Error, Result};
 pub use key_card::{KeyCard, decode, encode, encode_with_chunk_set_id};
+pub use string_layer::derive_chunk_set_id;
 ```
 
 (`crates/mk-codec/src/lib.rs`.) No foreign types are re-exported; consumers needing `bitcoin::bip32::Xpub` or `bitcoin::bip32::DerivationPath` add `bitcoin = "0.32"` separately.
@@ -66,18 +55,20 @@ Crate-wide constants (SPEC v0.1 closure questions Q-1, Q-2, Q-3, Q-7, Q-10; `con
 | `CHUNKED_FRAGMENT_LONG_BYTES`\index{CHUNKED\_FRAGMENT\_LONG\_BYTES} | `pub const CHUNKED_FRAGMENT_LONG_BYTES: usize = 53` | chunked-fragment long-code payload bytes per chunk | `consts.rs::CHUNKED_FRAGMENT_LONG_BYTES` |
 | `MAX_CHUNKS`\index{MAX\_CHUNKS} | `pub const MAX_CHUNKS: u8 = 32` | maximum chunks per card | `consts.rs::MAX_CHUNKS` |
 | `CROSS_CHUNK_HASH_BYTES`\index{CROSS\_CHUNK\_HASH\_BYTES} | `pub const CROSS_CHUNK_HASH_BYTES: usize = 4` | cross-chunk integrity hash size in bytes | `consts.rs::CROSS_CHUNK_HASH_BYTES` |
-| `GENERATOR_FAMILY`\index{GENERATOR\_FAMILY} | `pub const GENERATOR_FAMILY: &str = "mk-codec 0.2"` | family-stable BCH HRP-mixing token; rolls only on minor/major bumps | `consts.rs::GENERATOR_FAMILY` |
+| `GENERATOR_FAMILY`\index{GENERATOR\_FAMILY} | `pub const GENERATOR_FAMILY: &str = "mk-codec 0.10"` | family-stable BCH HRP-mixing token; rolls only on minor/major bumps | `consts.rs::GENERATOR_FAMILY` |
 | `XPUB_COMPACT_BYTES`\index{XPUB\_COMPACT\_BYTES} | `pub const XPUB_COMPACT_BYTES: usize = 73` | compact-73 xpub byte size | `consts.rs::XPUB_COMPACT_BYTES` |
-| `POLICY_ID_STUB_BYTES`\index{POLICY\_ID\_STUB\_BYTES} | `pub const POLICY_ID_STUB_BYTES: usize = 4` | policy-ID stub size in bytes | `consts.rs::ORIGIN_FINGERPRINT_BYTES` |
+| `WALLET_TIE_BYTES`\index{WALLET\_TIE\_BYTES} | `pub const WALLET_TIE_BYTES: usize = 4` | wallet-tie size in bytes | `consts.rs::WALLET_TIE_BYTES` |
+| `WIRE_VERSION`\index{WIRE\_VERSION (mk1)} | `pub const WIRE_VERSION: u8 = 1` | the one mk1 version this release writes and reads | `consts.rs::WIRE_VERSION` |
 | `ORIGIN_FINGERPRINT_BYTES`\index{ORIGIN\_FINGERPRINT\_BYTES} | `pub const ORIGIN_FINGERPRINT_BYTES: usize = 4` | origin fingerprint size in bytes | `consts.rs::ORIGIN_FINGERPRINT_BYTES` |
 
 ### V.2.3.2 `error`\index{mk\_codec::error}
 
-Error taxonomy (22 variants; full table in §V.2.4). Two public types:
+Error taxonomy (31 variants; full table in §V.2.4). Two public types:
 
 | Item | Signature | Semantics | Source |
 |---|---|---|---|
-| `Error`\index{Error (mk-codec)} | `pub enum Error { ... }` (`#[non_exhaustive] #[derive(Debug, Error)]`) | 22 variants | `error.rs::Error` |
+| `Error`\index{Error (mk-codec)} | `pub enum Error { ... }` (`#[non_exhaustive] #[derive(Debug, Error)]`) | 31 variants | `error.rs::Error` |
+| `Error::name` | `fn name(&self) -> &'static str` | The name of the variant, as the BIP's §"Decoder validity rules" and the conformance corpus (`expected_error_name`) write it. | `error.rs::Error::name` |
 | `Result<T>`\index{Result (mk-codec)} | `pub type Result<T> = core::result::Result<T, Error>` | crate alias | `error.rs::Result` |
 
 ### V.2.3.3 `key_card`\index{mk\_codec::key\_card}
@@ -86,10 +77,13 @@ Error taxonomy (22 variants; full table in §V.2.4). Two public types:
 
 | Item | Signature | Semantics | Source |
 |---|---|---|---|
-| `KeyCard`\index{KeyCard} | `pub struct KeyCard { pub policy_id_stubs: Vec<[u8; 4]>, pub origin_fingerprint: Option<Fingerprint>, pub origin_path: DerivationPath, pub xpub: Xpub }` (`#[non_exhaustive] #[derive(Debug, Clone, PartialEq, Eq)]`) | one decoded mk card | `key_card.rs::KeyCard` |
+| `KeyCard`\index{KeyCard} | `pub struct KeyCard { pub wallet_ties: Vec<[u8; 4]>, pub origin_fingerprint: Option<Fingerprint>, pub origin_path: DerivationPath, pub xpub: Xpub, pub short_path: bool }` (`#[non_exhaustive] #[derive(Debug, Clone, PartialEq, Eq)]`) | one decoded mk card | `key_card.rs::KeyCard` |
 | `KeyCard::short_path`\index{KeyCard::short\_path} | `pub short_path: bool` (the last field of `KeyCard`; `KeyCard::new` sets it `false`) | the origin path is in its short form on the card (§II.2, Cases C and D). `decode` sets it; `encode` writes the short form when it is `true`, and refuses with `NoShortPath` a path that has none | `key_card.rs::KeyCard` |
-| `KeyCard::new`\index{KeyCard::new} | `fn new(policy_id_stubs: Vec<[u8; 4]>, origin_fingerprint: Option<Fingerprint>, origin_path: DerivationPath, xpub: Xpub) -> Self` | construct from owned fields. **Intentionally permissive** — field-level invariants enforced at encode time | `key_card.rs::KeyCard::new` |
-| `encode`\index{encode (mk-codec)} | `fn encode(card: &KeyCard) -> Result<Vec<String>>` | encode a `KeyCard` into one or more mk1-prefixed strings; multi-chunk path draws a fresh 20-bit `chunk_set_id` from the OS CSPRNG. Delegates to `string_layer::encode` | `key_card.rs::encode` |
+| `KeyCard::new`\index{KeyCard::new} | `fn new(wallet_ties: Vec<[u8; 4]>, origin_fingerprint: Option<Fingerprint>, origin_path: DerivationPath, xpub: Xpub) -> Self` | construct from owned fields. **Intentionally permissive** — field-level invariants enforced at encode time | `key_card.rs::KeyCard::new` |
+| `KeyCard::validate` | `fn validate(&self) -> Result<()>` | Check this card against every rule `encode` enforces (`design/SPEC_mk_v0_1.md` §4), including the depth-0 and depth-1 key rules. | `key_card.rs::KeyCard::validate` |
+| `KeyCard::canonical_payload_bytes` | `fn canonical_payload_bytes(&self) -> Result<Vec<u8>>` | Serialize this card to its canonical pre-chunking bytecode. | `key_card.rs::KeyCard::canonical_payload_bytes` |
+| `KeyCard::from_canonical_payload_bytes` | `fn from_canonical_payload_bytes(bytes: &[u8]) -> Result<KeyCard>` | Reconstruct a `KeyCard` from its canonical pre-chunking bytecode. | `key_card.rs::KeyCard::from_canonical_payload_bytes` |
+| `encode`\index{encode (mk-codec)} | `fn encode(card: &KeyCard) -> Result<Vec<String>>` | encode a `KeyCard` into one or more mk1-prefixed strings; a chunked card takes its 20-bit `chunk_set_id` from the card's content (`derive_chunk_set_id`). Delegates to `string_layer::encode` | `key_card.rs::encode` |
 | `encode_with_chunk_set_id`\index{encode\_with\_chunk\_set\_id} | `fn encode_with_chunk_set_id(card: &KeyCard, chunk_set_id: u32) -> Result<Vec<String>>` | as `encode` with explicit `chunk_set_id ∈ 0..=0x000F_FFFF`; oversize returns `ChunkedHeaderMalformed`. Delegates to `string_layer::encode_with_chunk_set_id` | `key_card.rs::encode_with_chunk_set_id` |
 | `decode`\index{decode (mk-codec)} | `fn decode(strings: &[&str]) -> Result<KeyCard>` | decode one or more mk1-prefixed strings into a `KeyCard`. Delegates to `string_layer::decode` | `key_card.rs::decode` |
 
@@ -98,7 +92,7 @@ use bitcoin::bip32::{DerivationPath, Fingerprint, Xpub};
 use mk_codec::{KeyCard, encode, decode};
 use std::str::FromStr;
 let card = KeyCard::new(
-    vec![*b"abcd"],
+    vec![*b"abcd"],                 // wallet ties
     Some(Fingerprint::from([0u8; 4])),
     DerivationPath::from_str("m/84'/0'/0'").unwrap(),
     xpub,
@@ -119,7 +113,7 @@ Canonical-bytecode encoder (`bytecode/encode.rs`).
 
 | Item | Signature | Semantics | Source |
 |---|---|---|---|
-| `encode_bytecode`\index{encode\_bytecode} | `fn encode_bytecode(card: &KeyCard) -> Result<Vec<u8>>` | encode a `KeyCard` to canonical bytecode (pre-chunking). Rejects empty / >255 `policy_id_stubs` with `InvalidPolicyIdStubCount` | `bytecode/encode.rs::encode_bytecode` |
+| `encode_bytecode`\index{encode\_bytecode} | `fn encode_bytecode(card: &KeyCard) -> Result<Vec<u8>>` | encode a `KeyCard` to canonical bytecode (pre-chunking), after the checks of `KeyCard::validate` | `bytecode/encode.rs::encode_bytecode` |
 
 ### V.2.3.6 `bytecode::decode`\index{mk\_codec::bytecode::decode}
 
@@ -135,7 +129,7 @@ Single-byte bytecode header parser (`bytecode/header.rs`).
 
 | Item | Signature | Semantics | Source |
 |---|---|---|---|
-| `BytecodeHeader`\index{BytecodeHeader} | `pub struct BytecodeHeader { pub version: u8, pub fingerprint_flag: bool }` (`#[derive(Debug, Clone, Copy, PartialEq, Eq)]`) | parsed mk1 bytecode header | `bytecode/header.rs::BytecodeHeader` |
+| `BytecodeHeader`\index{BytecodeHeader} | `pub struct BytecodeHeader { pub version: u8, pub fingerprint_flag: bool, pub tie_flag: bool }` (`#[derive(Debug, Clone, Copy, PartialEq, Eq)]`) | parsed mk1 bytecode header | `bytecode/header.rs::BytecodeHeader` |
 | `BytecodeHeader::parse` | `fn parse(byte: u8) -> Result<Self>` | parse one byte; rejects unknown version (`UnsupportedVersion`) or reserved bits (`ReservedBitsSet`) | `bytecode/header.rs::BytecodeHeader::parse` |
 | `BytecodeHeader::to_byte` | `fn to_byte(self) -> u8` | serialize to single-byte wire form | `bytecode/header.rs::BytecodeHeader::to_byte` |
 
@@ -166,7 +160,7 @@ Origin-path codec: standard-table dictionary + `0xFE` explicit-path escape hatch
 |---|---|---|---|
 | `XpubCompact`\index{XpubCompact} | `pub struct XpubCompact { pub version: [u8; 4], pub parent_fingerprint: [u8; 4], pub chain_code: [u8; 32], pub public_key: [u8; 33] }` (`#[derive(Debug, Clone, PartialEq, Eq)]`) | 73-byte compact form (closure Q-7) | `bytecode/xpub_compact.rs::XpubCompact` |
 | `XpubCompact::from_xpub`\index{XpubCompact::from\_xpub} | `fn from_xpub(xpub: &Xpub) -> Self` | build compact form from full BIP-32 `Xpub` | `bytecode/xpub_compact.rs::XpubCompact::from_xpub` |
-| `reconstruct_xpub`\index{reconstruct\_xpub} | `fn reconstruct_xpub(compact: &XpubCompact, origin_path: &DerivationPath) -> Result<Xpub>` | reconstruct full `Xpub` (depth ← `len(origin_path)`, child_number ← last component). Emits `InvalidXpubVersion`, `InvalidXpubPublicKey`. **Panics** on empty path — see §V.2.7 | `bytecode/xpub_compact.rs::reconstruct_xpub` |
+| `reconstruct_xpub`\index{reconstruct\_xpub} | `fn reconstruct_xpub(compact: &XpubCompact, origin_path: &DerivationPath) -> Result<Xpub>` | reconstruct full `Xpub` (depth ← `len(origin_path)`, child_number ← last component, or 0 for an empty path). Emits `InvalidXpubVersion`, `InvalidXpubPublicKey` | `bytecode/xpub_compact.rs::reconstruct_xpub` |
 | `encode_xpub_compact`\index{encode\_xpub\_compact} | `fn encode_xpub_compact(compact: &XpubCompact, out: &mut Vec<u8>)` | append 73-byte wire layout to `out` | `bytecode/xpub_compact.rs::encode_xpub_compact` |
 | `decode_xpub_compact`\index{decode\_xpub\_compact} | `fn decode_xpub_compact(cursor: &mut &[u8]) -> Result<XpubCompact>` | decode 73 bytes. Emits `UnexpectedEnd`, `InvalidXpubVersion` | `bytecode/xpub_compact.rs::decode_xpub_compact` |
 
@@ -175,23 +169,21 @@ Origin-path codec: standard-table dictionary + `0xFE` explicit-path escape hatch
 ```rust
 use mk_codec::bytecode::{XpubCompact, reconstruct_xpub};
 let compact = XpubCompact::from_xpub(&xpub);
-// CALLER must validate path is non-empty before calling reconstruct_xpub:
-assert!(!origin_path.as_ref().is_empty());
 let rebuilt = reconstruct_xpub(&compact, &origin_path)?;
 assert_eq!(rebuilt, xpub);
 ```
 
 ### V.2.3.10 `string_layer`\index{mk\_codec::string\_layer}
 
-String-layer parent module (`string_layer/mod.rs`). Re-exports (`string_layer/mod.rs`): from `bch` — `ALPHABET`, `BchCode`, `CaseStatus`, `CorrectionResult`, `DecodedString`, `SEPARATOR`, `bch_correct_long`, `bch_correct_regular`, `bch_create_checksum_long`, `bch_create_checksum_regular`, `bch_verify_long`, `bch_verify_regular`, `bytes_to_5bit`, `case_check`, `decode_string`, `encode_5bit_to_string`, `five_bit_to_bytes`, `hrp_expand`; from `chunk` — `reassemble_from_chunks`, `split_into_chunks`; from `header` — `StringLayerHeader`; from private `pipeline` — `decode`, `encode`, `encode_with_chunk_set_id`. Sub-modules: `bch`, `chunk`, `header` (§V.2.3.11–§V.2.3.13). `bch_decode` is `pub(crate)` and `pipeline` is private — neither is part of the public surface.
+String-layer parent module (`string_layer/mod.rs`). Re-exports (`string_layer/mod.rs`): from `bch` — `ALPHABET`, `BchCode`, `CaseStatus`, `CorrectionResult`, `DecodedString`, `SEPARATOR`, `bch_correct_long`, `bch_correct_regular`, `bch_create_checksum_long`, `bch_create_checksum_regular`, `bch_verify_long`, `bch_verify_regular`, `bytes_to_5bit`, `case_check`, `decode_string`, `encode_5bit_to_string`, `five_bit_to_bytes`, `hrp_expand`; from `chunk` — `derive_chunk_set_id`, `reassemble_from_chunks`, `split_into_chunks`; from `header` — `StringLayerHeader`; from private `pipeline` — `decode`, `encode`, `encode_with_chunk_set_id`. Sub-modules: `bch`, `header`, `chunk` (§V.2.3.11–§V.2.3.13) and `bch_decode` (§V.2.3.14). `pipeline` is private.
 
 Pipeline-level entry points (re-exported here, at `key_card`, and at the crate root):
 
 | Item | Signature | Semantics | Source |
 |---|---|---|---|
-| `string_layer::encode` | `fn encode(card: &KeyCard) -> Result<Vec<String>>` | full encode pipeline; multi-chunk path draws `chunk_set_id` from `getrandom::getrandom`. **Panics** on CSPRNG failure — see §V.2.7 | `string_layer/pipeline.rs::encode` |
+| `string_layer::encode` | `fn encode(card: &KeyCard) -> Result<Vec<String>>` | full encode pipeline; a chunked card takes `chunk_set_id` from `derive_chunk_set_id`, so the same card gives the same strings | `string_layer/pipeline.rs::encode` |
 | `string_layer::encode_with_chunk_set_id` | `fn encode_with_chunk_set_id(card: &KeyCard, chunk_set_id: u32) -> Result<Vec<String>>` | as above with explicit id; rejects oversize with `ChunkedHeaderMalformed` | `string_layer/pipeline.rs::encode_with_chunk_set_id` |
-| `string_layer::decode` | `fn decode(strings: &[&str]) -> Result<KeyCard>` | full decode pipeline; supports single + chunked; rejects mixing with `MixedHeaderTypes`; empty list returns `ChunkedHeaderMalformed` | `string_layer/pipeline.rs::decode` |
+| `string_layer::decode` | `fn decode(strings: &[&str]) -> Result<KeyCard>` | full decode pipeline; checks the version first; supports single + chunked; rejects mixing with `MixedHeaderTypes`; empty list returns `ChunkedHeaderMalformed` | `string_layer/pipeline.rs::decode` |
 
 ### V.2.3.11 `string_layer::bch`\index{mk\_codec::string\_layer::bch}
 
@@ -259,7 +251,6 @@ Per-string header (`string_layer/header.rs`).
 | `SINGLE_HEADER_SYMBOLS`\index{SINGLE\_HEADER\_SYMBOLS} | `pub const SINGLE_HEADER_SYMBOLS: usize = 2` | 5-bit symbols in single-string header | `string_layer/header.rs::SINGLE_HEADER_SYMBOLS` |
 | `CHUNKED_HEADER_SYMBOLS`\index{CHUNKED\_HEADER\_SYMBOLS} | `pub const CHUNKED_HEADER_SYMBOLS: usize = 8` | 5-bit symbols in chunked header | `string_layer/header.rs::CHUNKED_HEADER_SYMBOLS` |
 | `MAX_CHUNK_SET_ID`\index{MAX\_CHUNK\_SET\_ID} | `pub const MAX_CHUNK_SET_ID: u32 = (1 << 20) - 1` | maximum 20-bit `chunk_set_id` | `string_layer/header.rs::MAX_CHUNK_SET_ID` |
-| `VERSION_V0_1`\index{VERSION\_V0\_1} | `pub const VERSION_V0_1: u8 = 0x00` | format-version field emitted in v0.1 | `string_layer/header.rs::VERSION_V0_1` |
 | `StringLayerHeader`\index{StringLayerHeader} | `pub enum StringLayerHeader { SingleString { version: u8 }, Chunked { version: u8, chunk_set_id: u32, total_chunks: u8, chunk_index: u8 } }` (`#[non_exhaustive]`) | per-string header. `total_chunks` is 1-based; wire encoding is `count − 1` | `string_layer/header.rs::StringLayerHeader` |
 | `StringLayerHeader::to_5bit_symbols` | `fn to_5bit_symbols(self) -> Vec<u8>` | emit 2 or 8 symbols | `string_layer/header.rs::StringLayerHeader::to_5bit_symbols` |
 | `StringLayerHeader::from_5bit_symbols` | `fn from_5bit_symbols(symbols: &[u8]) -> Result<(Self, usize)>` | parse leading header; returns `(header, consumed)`. Emits `UnexpectedEnd`, `UnsupportedVersion`, `UnsupportedCardType`, `ChunkedHeaderMalformed` | `string_layer/header.rs::StringLayerHeader::from_5bit_symbols` |
@@ -272,6 +263,7 @@ Chunked-card framing + reassembly (`string_layer/chunk.rs`).
 | Item | Signature | Semantics | Source |
 |---|---|---|---|
 | `MAX_CHUNKABLE_BYTECODE`\index{MAX\_CHUNKABLE\_BYTECODE} | `pub const MAX_CHUNKABLE_BYTECODE: usize = MAX_CHUNKS * CHUNKED_FRAGMENT_LONG_BYTES − CROSS_CHUNK_HASH_BYTES` | `= 32 × 53 − 4 = 1692 bytes` | `string_layer/chunk.rs::MAX_CHUNKABLE_BYTECODE` |
+| `derive_chunk_set_id` | `fn derive_chunk_set_id(canonical_bytecode: &[u8]) -> u32` | Derive the 20-bit `chunk_set_id` deterministically from canonical bytecode. | `string_layer/chunk.rs::derive_chunk_set_id` |
 | `ChunkFragment`\index{ChunkFragment} | `pub struct ChunkFragment { pub header: StringLayerHeader, pub fragment: Vec<u8> }` (`#[non_exhaustive]`) | one chunk's header + payload bytes | `string_layer/chunk.rs::ChunkFragment` |
 | `split_into_chunks`\index{split\_into\_chunks} | `fn split_into_chunks(canonical_bytecode: &[u8], chunk_set_id: u32) -> Result<Vec<ChunkFragment>>` | split + append cross-chunk hash. Byte-deterministic in `(bytecode, chunk_set_id)`. Emits `ChunkedHeaderMalformed`, `CardPayloadTooLarge` | `string_layer/chunk.rs::split_into_chunks` |
 | `reassemble_from_chunks`\index{reassemble\_from\_chunks} | `fn reassemble_from_chunks(chunks: Vec<ChunkFragment>) -> Result<Vec<u8>>` | inverse of `split_into_chunks`; validates SPEC §4 rules 11-13 + cross-chunk hash; accepts any chunk order (sorts internally). Emits `ChunkedHeaderMalformed`, `ChunkSetIdMismatch`, `MixedHeaderTypes`, `CrossChunkHashMismatch`, `UnsupportedVersion` | `string_layer/chunk.rs::reassemble_from_chunks` |
@@ -285,9 +277,34 @@ let restored = reassemble_from_chunks(chunks)?;
 assert_eq!(bytes, restored);
 ```
 
+### V.2.3.14 `string_layer::bch_decode`\index{mk\_codec::string\_layer::bch\_decode}
+
+BCH error location (`string_layer/bch_decode.rs`).
+
+| Item | Signature | Semantics | Source |
+|---|---|---|---|
+| `decode_regular_errors` | `fn decode_regular_errors(residue_xor_const: u128, data_with_checksum_len: usize) -> Option<(Vec<usize>, Vec<u8>)>` | Decode a regular-code BCH error pattern. | `string_layer/bch_decode.rs::decode_regular_errors` |
+| `decode_long_errors` | `fn decode_long_errors(residue_xor_const: u128, data_with_checksum_len: usize) -> Option<(Vec<usize>, Vec<u8>)>` | Long-code analog of `decode_regular_errors`. | `string_layer/bch_decode.rs::decode_long_errors` |
+
+### V.2.3.15 `test_vectors`\index{mk\_codec::test\_vectors}
+
+The vector corpus, built into the crate (`test_vectors/mod.rs`).
+
+| Item | Signature | Semantics | Source |
+|---|---|---|---|
+| `V0_1_JSON` | `pub const V0_1_JSON: &str` | The canonical v0.1 test-vector corpus as a UTF-8 JSON string. | `test_vectors/mod.rs::V0_1_JSON` |
+
+### V.2.3.16 `test_vectors::csid_ext`\index{mk\_codec::test\_vectors::csid\_ext}
+
+The chunk-set-id vector extension (`test_vectors/csid_ext.rs`).
+
+| Item | Signature | Semantics | Source |
+|---|---|---|---|
+| `CSID_EXT_JSON` | `pub const CSID_EXT_JSON: &str` | The canonical chunk_set_id extension corpus as a UTF-8 JSON string. | `test_vectors/csid_ext.rs::CSID_EXT_JSON` |
+
 ## V.2.4 Error taxonomy
 
-`pub enum Error` from `crates/mk-codec/src/error.rs` — 22 variants (lines 20-162), `#[non_exhaustive] #[derive(Debug, Error)]`. Grouped by emit-site cluster; within each group, ordered by source line.
+`pub enum Error` from `crates/mk-codec/src/error.rs` — 31 variants, `#[non_exhaustive] #[derive(Debug, Error)]`. Grouped by emit-site cluster; within each group, ordered by source line.
 
 ### String-layer (codex32 plumbing, HRP, chunk-header)
 
@@ -299,7 +316,7 @@ assert_eq!(bytes, restored);
 | `InvalidStringLength(usize)`\index{Error::InvalidStringLength} | `invalid data-part length: {0}` | `bch::encode_5bit_to_string`, `bch::decode_string` | `bch.rs::encode_5bit_to_string, bch.rs::decode_string` |
 | `InvalidChar { ch, position }`\index{Error::InvalidChar} | `invalid character {ch} at position {position}, counted from 1 after mk1` | `bch::decode_string` | `bch.rs::decode_string` |
 | `BchUncorrectable(String)`\index{Error::BchUncorrectable} | `BCH uncorrectable: {0}` | `bch::bch_correct_regular`, `bch::bch_correct_long` | `bch.rs::bch_correct_regular, bch.rs::bch_correct_long` |
-| `UnsupportedCardType(u8)`\index{Error::UnsupportedCardType} | `unsupported card type: 0x{0:02x}` | `header::StringLayerHeader::from_5bit_symbols` | `string_layer/header.rs::StringLayerHeader::from_5bit_symbols` |
+| `UnsupportedCardType(u8)`\index{Error::UnsupportedCardType} | `mk1 type {0} is not one this release reads (it reads 0, 1)` | `header::StringLayerHeader::from_5bit_symbols` | `string_layer/header.rs::StringLayerHeader::from_5bit_symbols` |
 | `MalformedPayloadPadding`\index{Error::MalformedPayloadPadding} | `malformed payload padding (5-bit symbols don't byte-align)` | `string_layer::pipeline::decode` | `pipeline.rs::decode` |
 | `ChunkSetIdMismatch`\index{Error::ChunkSetIdMismatch (mk-codec)} | `chunk_set_id mismatch across chunks` | `chunk::reassemble_from_chunks` | `string_layer/chunk.rs::reassemble_from_chunks` |
 | `ChunkedHeaderMalformed(String)`\index{Error::ChunkedHeaderMalformed} | `chunked-header malformed: {0}` | `header::from_5bit_symbols`, `chunk::split_into_chunks`, `chunk::reassemble_from_chunks`, `pipeline::encode_bytecode_stream`, `pipeline::decode` | `string_layer/header.rs::StringLayerHeader::from_5bit_symbols`; `chunk.rs::split_into_chunks, chunk.rs::reassemble_from_chunks`; `pipeline.rs::encode_bytecode_stream, pipeline.rs::decode` |
@@ -310,20 +327,27 @@ assert_eq!(bytes, restored);
 
 | Variant | Display | Emitted by | Source |
 |---|---|---|---|
-| `UnsupportedVersion(u8)`\index{Error::UnsupportedVersion (mk-codec)} | `mk1 version {0} is not one this release reads (it reads 0)` | `bytecode::header::BytecodeHeader::parse`, `string_layer::header::from_5bit_symbols`, `string_layer::chunk::reassemble_from_chunks` | `bytecode/header.rs::BytecodeHeader::parse`; `string_layer/header.rs::StringLayerHeader::from_5bit_symbols`; `string_layer/chunk.rs::reassemble_from_chunks` |
+| `UnsupportedVersion(u8)`\index{Error::UnsupportedVersion (mk-codec)} | `mk1 version {0} is not one this release reads (it reads 1)` | `bytecode::header::BytecodeHeader::parse`, `string_layer::header::from_5bit_symbols`, `string_layer::chunk::reassemble_from_chunks`, `pipeline::decode` | `bytecode/header.rs::BytecodeHeader::parse`; `string_layer/header.rs::StringLayerHeader::from_5bit_symbols`; `string_layer/chunk.rs::reassemble_from_chunks`; `pipeline.rs::decode` |
 | `ReservedBitsSet`\index{Error::ReservedBitsSet} | `mk1: reserved bits are not 0` | `bytecode::header::BytecodeHeader::parse` | `bytecode/header.rs::BytecodeHeader::parse` |
-| `InvalidPolicyIdStubCount`\index{Error::InvalidPolicyIdStubCount} | `policy_id_stub_count must be >= 1` | `bytecode::encode::encode_bytecode`, `bytecode::decode::decode_bytecode` | `bytecode/encode.rs::encode_bytecode`; `bytecode/decode.rs::decode_bytecode` |
+| `WalletTieCountZero`\index{Error::WalletTieCountZero} | `mk1: the card says that it names a wallet, and names none` | `bytecode::decode::decode_bytecode` | `bytecode/decode.rs::decode_bytecode` |
+| `WalletTiesNotAscending`\index{Error::WalletTiesNotAscending} | `mk1: the wallets on the card are not in order` | `bytecode::decode::decode_bytecode` | `bytecode/decode.rs::decode_bytecode` |
+| `TooManyWalletTies(usize)`\index{Error::TooManyWalletTies} | `mk1: a card can name at most 255 wallets, not {0}` | `bytecode::encode::encode_bytecode` | `bytecode/encode.rs::check_structure` |
+| `VersionDisagrees { outer, inner }`\index{Error::VersionDisagrees} | `mk1: the strings say version {outer} and their content says version {inner}` | `string_layer::pipeline::decode` | `pipeline.rs::decode_content` |
 | `InvalidPathIndicator(u8)`\index{Error::InvalidPathIndicator} | `invalid path indicator byte: 0x{0:02x}` | `bytecode::path::decode_path` | `bytecode/path.rs::decode_path` |
-| `NoShortPath`\index{Error::NoShortPath} | `mk1: this origin path has no short form` | `bytecode::encode::encode_bytecode` | `bytecode/encode.rs::encode_bytecode` |
-| `PathTooDeep(u8)`\index{Error::PathTooDeep} | `path too deep: {0} components (max 10)` | v0.8.0 also: `encode_path` via `validate_path`. In both versions: `bytecode::path::decode_path` → `decode_explicit_path` | `bytecode/path.rs::decode_explicit_path` |
-| `InvalidPathComponent(String)`\index{Error::InvalidPathComponent} | `invalid path component: {0}` | v0.8.0 also: `encode_path` via `validate_path`. In both versions: `bytecode::path::decode_path` | `bytecode/path.rs::decode_explicit_path, ::leb128_decode_u32` |
+| `NoShortPath`\index{Error::NoShortPath} | `mk1: this origin path has no short form` | `bytecode::encode::encode_bytecode` | `bytecode/encode.rs::check_structure`, `bytecode/encode.rs::serialize` |
+| `PathTooDeep(u8)`\index{Error::PathTooDeep} | `path too deep: {0} components (max 10)` | `bytecode::path::validate_path` (from `encode_path` and the card writer); `bytecode::path::decode_path` → `decode_explicit_path` | `bytecode/path.rs::validate_path`, `bytecode/path.rs::decode_explicit_path` |
+| `InvalidPathComponent(String)`\index{Error::InvalidPathComponent} | `invalid path component: {0}` | `bytecode::path::validate_path` (from `encode_path` and the card writer); `bytecode::path::decode_path` | `bytecode/path.rs::validate_path`, `bytecode/path.rs::decode_explicit_path`, `bytecode/path.rs::leb128_decode_u32` |
 | `InvalidXpubVersion(u32)`\index{Error::InvalidXpubVersion} | `invalid xpub version: 0x{0:08x}` | `bytecode::xpub_compact::version_to_network` | `bytecode/xpub_compact.rs::version_to_network` |
 | `InvalidXpubPublicKey(String)`\index{Error::InvalidXpubPublicKey} | `invalid xpub public key: {0}` | `bytecode::xpub_compact::reconstruct_xpub` | `bytecode/xpub_compact.rs::reconstruct_xpub` |
 | `UnexpectedEnd`\index{Error::UnexpectedEnd (mk-codec)} | `unexpected end of bytecode` | `bytecode::decode::decode_bytecode`, `bytecode::path::decode_path`, `bytecode::xpub_compact::decode_xpub_compact`, `string_layer::header::from_5bit_symbols` | `bytecode/decode.rs::read_u8, ::read_array`; `bytecode/path.rs::read_u8`; `bytecode/xpub_compact.rs::decode_xpub_compact`; `string_layer/header.rs::StringLayerHeader::from_5bit_symbols` |
 | `TrailingBytes`\index{Error::TrailingBytes} | `trailing bytes after xpub` | `bytecode::decode::decode_bytecode` | `bytecode/decode.rs::decode_bytecode` |
 | `CardPayloadTooLarge { bytecode_len, max_supported }`\index{Error::CardPayloadTooLarge} | `card payload too large: bytecode_len = {…} > max_supported = {…}` | `string_layer::chunk::split_into_chunks` | `string_layer/chunk.rs::split_into_chunks` |
+| `XpubOriginPathMismatch { xpub_depth, path_depth, xpub_child, path_child }`\index{Error::XpubOriginPathMismatch} | `xpub origin-path mismatch: the key was not made at this path. …` | `bytecode::encode::check_structure` | `bytecode/encode.rs::check_structure` |
+| `MasterParentFingerprintNonzero { parent_fingerprint }`\index{Error::MasterParentFingerprintNonzero} | `depth-0 key has parent fingerprint {parent_fingerprint}; BIP 32 requires 00000000 for a master key` | `bytecode::encode::check_key_rules` | `bytecode/encode.rs::check_key_rules` |
+| `MasterFingerprintMismatch { origin_fingerprint, key_fingerprint }`\index{Error::MasterFingerprintMismatch} | `origin fingerprint {origin_fingerprint} is not the depth-0 key's own fingerprint {key_fingerprint}` | `bytecode::encode::check_key_rules` | `bytecode/encode.rs::check_key_rules` |
+| `OriginParentFingerprintMismatch { origin_fingerprint, parent_fingerprint }`\index{Error::OriginParentFingerprintMismatch} | `origin fingerprint {origin_fingerprint} is not the depth-1 key's parent fingerprint {parent_fingerprint}; …` | `bytecode::encode::check_key_rules` | `bytecode/encode.rs::check_key_rules` |
 
-(Variant count = 22.)
+(Variant count = 31.)
 
 ## V.2.5 Integration patterns
 
@@ -331,16 +355,16 @@ assert_eq!(bytes, restored);
 
 `KeyCard` → bytecode → BCH-protected mk1 string(s).
 
-- Build a `KeyCard` (typically obtained from `mnemonic-toolkit` or `mk-cli`; the field-level invariants — `policy_id_stubs` non-empty, path depth ≤ `MAX_PATH_COMPONENTS = 10` — are NOT checked by `KeyCard::new`; they fire at encode time).
+- Build a `KeyCard` (typically obtained from `mnemonic-toolkit` or `mk-cli`; the field-level invariants — at most 255 wallet ties, path depth ≤ `MAX_PATH_COMPONENTS = 10`, the key-origin rules — are NOT checked by `KeyCard::new`; they fire at encode time).
 - Call `encode(&card)`. Internally:
-  1. `bytecode::encode::encode_bytecode(&card)` bit-packs to canonical bytecode, rejecting invalid stub counts with `InvalidPolicyIdStubCount`.
+  1. `bytecode::encode::encode_bytecode(&card)` runs the checks of `KeyCard::validate` and bit-packs to canonical bytecode.
   2. If bytecode fits in `SINGLE_STRING_LONG_BYTES = 56` bytes (after header), `string_layer::pipeline` emits one mk1 string via `string_layer::bch::encode_5bit_to_string`.
-  3. Otherwise it chunks: draws a 20-bit `chunk_set_id` from `getrandom::getrandom` (or accepts an explicit one via `encode_with_chunk_set_id`), invokes `chunk::split_into_chunks` (appending a 4-byte `SHA-256(canonical_bytecode)[0..4]` cross-chunk hash), and emits one mk1 string per chunk.
-- For maximum reproducibility (e.g. test vectors), call `encode_with_chunk_set_id(&card, fixed_id)` — same input + same id ⇒ byte-identical chunked output.
+  3. Otherwise it chunks: takes the 20-bit `chunk_set_id` from `derive_chunk_set_id` (or an explicit one given to `encode_with_chunk_set_id`), invokes `chunk::split_into_chunks` (appending a 4-byte `SHA-256(canonical_bytecode)[0..4]` cross-chunk hash), and emits one mk1 string per chunk.
+- `encode` gives the same strings for the same card. `encode_with_chunk_set_id(&card, id)` is for a caller that needs a certain id; `mk decode` reports an id that does not come from the content.
 
 ```rust
 use mk_codec::{encode, encode_with_chunk_set_id, KeyCard};
-let strings: Vec<String> = encode(&card)?;        // OS CSPRNG for chunk_set_id
+let strings: Vec<String> = encode(&card)?;        // chunk_set_id from the card's content
 let deterministic = encode_with_chunk_set_id(&card, 0x000A_BCDE)?;
 ```
 
@@ -349,7 +373,7 @@ let deterministic = encode_with_chunk_set_id(&card, 0x000A_BCDE)?;
 mk1 string(s) → BCH-correction → bytecode → `KeyCard`.
 
 - `decode(&[&str])` is the single entry point. It:
-  1. Parses each string's case + HRP (`bch::case_check`, `bch::decode_string`).
+  1. Parses each string's case + HRP (`bch::case_check`, `bch::decode_string`) and refuses another version (`UnsupportedVersion`).
   2. Runs BCH error-correction up to `t=4` substitutions per string (`bch_correct_regular` / `bch_correct_long`); successful corrections surface on the inner `DecodedString::corrected_positions` but are not exposed by the top-level pipeline.
   3. Parses the per-string `StringLayerHeader`; rejects mixed `SingleString`/`Chunked` input with `MixedHeaderTypes`.
   4. For chunked input, calls `chunk::reassemble_from_chunks` (any order; validates index gaps/duplicates, `chunk_set_id` agreement, cross-chunk SHA-256 hash).
@@ -372,25 +396,21 @@ let card = decode(&[single])?;          // single-string
 
 ## V.2.6 Versioning and MSRV
 
-- Crate version: **0.2.2** (HEAD `e8782fd`).
+- Crate version: **0.10.0** (tag `mk-codec-v0.10.0`).
 - Rust edition: **2024** (inherited from workspace `Cargo.toml`).
 - MSRV: **1.85** (`rust-version` inherited from workspace).
-- License: **MIT**.
-- Public semver promise: **none**. Pre-1.0 reference implementation; any 0.X bump may break. The v0.1 wire format is locked (v0.2.x additions are wire-additive: `STANDARD_PATHS` entry `0x16` added in v0.2.0; pre-v0.2 decoders reject it as `InvalidPathIndicator(0x16)`). The `GENERATOR_FAMILY = "mk-codec 0.2"` token rolls only on minor/major bumps — v0.2.0 → v0.2.2 keeps it constant.
+- License: **MIT OR Unlicense**.
+- Public semver promise: **none**. Pre-1.0 reference implementation; any 0.X bump may break. This release writes and reads mk1 version 1 only. The `GENERATOR_FAMILY = "mk-codec 0.10"` token rolls only on minor/major bumps.
 
 ## V.2.7 Notes for advanced users
 
 - **BCH primitives are forked from BIP-93, not shared.** `string_layer::bch` is a fork of md-codec's BCH code retargeted to HRP `"mk"` and the NUMS-derived residues `MK_REGULAR_CONST` / `MK_LONG_CONST`. The originally-planned `mc-codex32` shared crate was retired on 2026-05-03 (`mc-codex32-extraction-retired-2026-05-03` in `mnemonic-key/design/FOLLOWUPS.md`); md1↔mk1 BCH stays forked indefinitely. The full BCH primitive surface is public — `GEN_REGULAR`, `GEN_LONG`, `POLYMOD_INIT`, `REGULAR_SHIFT`/`REGULAR_MASK`, `LONG_SHIFT`/`LONG_MASK`, `hrp_expand`, `bch_create_checksum_*`, `bch_verify_*`, `bch_correct_*`, `bch_code_for_length` — so callers can in principle build mk-codec-compatible string-layer codecs without going through `KeyCard`. See §I.3 for the HRP-mixing pattern and the BIP-93 differences.
 - **Path dictionary is mk1-internal (standalone).** `STANDARD_PATHS` is the 14-entry mk1 path table; it is **not** a mirror of any md-codec table. The md1↔mk1 path-dictionary mirror invariant was retired post-md-codec v0.11 (which dropped path dictionaries entirely; paths in md1 are now encoded explicitly via `OriginPath`). The mk1 dictionary remains, but downstream tooling should treat it as mk1-only. The `bytecode::path` module's doc-comment (`bytecode/path.rs`) is the authoritative source.
-- **Inconsistent `#[non_exhaustive]` policy.** `KeyCard`, `Error`, `StringLayerHeader`, `CorrectionResult`, `DecodedString`, `ChunkFragment` ARE marked `#[non_exhaustive]`. `BchCode`, `CaseStatus`, `BytecodeHeader`, and `XpubCompact` are NOT. Exhaustive struct-literal construction (or `match`-without-`_`) on the unmarked four is brittle — a future field/variant addition would be a breaking change without the attribute as a warning aid. Not necessarily a defect (header / compact-xpub fields are wire-locked at v0.1; the two enums are stable-by-design) but worth surfacing.
-- **`reconstruct_xpub` panics on empty `origin_path`.** The implementation contains `.expect("origin_path must be non-empty per SPEC §3.5")` (`bytecode/xpub_compact.rs::reconstruct_xpub`). The pipeline guarantees non-emptiness because standard-table indicators resolve to paths with ≥3 components and explicit-path encoding requires `count ≥ 1`. **External callers using `XpubCompact` directly (outside `decode`) must pre-check** `!origin_path.as_ref().is_empty()`. Out-of-spec failure mode; not a `Result`.
-- **Chunk id by version.** In v0.2.2 default chunked encoding panics if the OS CSPRNG fails (`fresh_chunk_set_id` in `string_layer/pipeline.rs` at `e8782fd`). An explicit id avoids that draw. In v0.8.0 the default is the leading 20 bits of SHA-256 of the canonical bytecode (`string_layer/chunk.rs::derive_chunk_set_id`).
+- **Inconsistent `#[non_exhaustive]` policy.** `KeyCard`, `Error`, `StringLayerHeader`, `CorrectionResult`, `DecodedString`, `ChunkFragment` ARE marked `#[non_exhaustive]`. `BchCode`, `CaseStatus`, `BytecodeHeader`, and `XpubCompact` are NOT. Exhaustive struct-literal construction (or `match`-without-`_`) on the unmarked four is brittle — a future field/variant addition would be a breaking change without the attribute as a warning aid. Not necessarily a defect (header / compact-xpub fields are wire-locked; the two enums are stable-by-design) but worth surfacing.
 - **`DecodedString::corrected_char_at` panics on out-of-range position** (`>= data_with_checksum.len()`). Documented as a `# Panics` clause in the doc-comment (`string_layer/bch.rs::DecodedString::corrected_char_at`).
-- **`KeyCard::new` is intentionally permissive.** Field-level invariants (non-empty `policy_id_stubs`, `origin_path` depth ≤ `MAX_PATH_COMPONENTS`, well-formed `xpub`) are enforced at encode time, not at construction. Round-trip safety holds only post-encode; `KeyCard::new` accepts invalid inputs that the encoder will subsequently reject.
+- **`KeyCard::new` is intentionally permissive.** Field-level invariants (at most 255 wallet ties, `origin_path` depth ≤ `MAX_PATH_COMPONENTS`, the key-origin rules) are enforced at encode time, not at construction. Round-trip safety holds only post-encode; `KeyCard::new` accepts invalid inputs that the encoder will subsequently reject.
 - **`Error` is `#[non_exhaustive]`.** External `match` arms must include a `_ =>` arm. Standard for the m-format family.
 - **`bech32 = "0.11"` is declared but unused in public signatures.** A grep across `src/` for `bech32::` yields zero matches in any `pub` signature; the crate uses its own bech32-alphabet primitives (`ALPHABET`, `bytes_to_5bit`, etc.). The declaration is retained as a reserved dependency — do not assume it is dropped in a future patch release.
-- **Three pre-existing `cargo doc` warnings.** Documentation-only, not user-affecting: (1) private intra-doc link to `bch_decode` from `string_layer/mod.rs` (the module is `pub(crate)`); (2) unresolved link `Error::InvalidStringLength` from `string_layer/bch.rs` (missing `crate::` prefix); (3) unresolved link `crate::Correction::corrected` from `string_layer/bch.rs` (a stale copy-from-md-codec doc-comment; the mk-codec equivalent is `DecodedString::corrected_char_at`). Candidates for a future doc-only patch release.
-- **Stale `"md1"` doc-strings in `DecodedString`.** Two doc-comments at `string_layer/bch.rs` and `string_layer/bch.rs` mention `"md1"` where they should say `"mk1"` — leftover from the md-codec fork. mk1 strings begin with HRP `"mk"` + separator `'1'` = `"mk1"`. The wire format is unaffected; only the doc-comments drift.
 
 ## Cross-references
 

@@ -9,12 +9,17 @@ publish = false
 [workspace]
 
 [dependencies]
-md-codec = { git = "https://github.com/bg002h/descriptor-mnemonic", tag = "md-codec-v0.32.0" }
-mk-codec = { git = "https://github.com/bg002h/mnemonic-key", tag = "mnemonic-key-mk-codec-v0.2.2" }
-ms-codec = { git = "https://github.com/bg002h/mnemonic-secret", tag = "mnemonic-secret-ms-codec-v0.1.1" }
+md-codec = { git = "https://github.com/bg002h/descriptor-mnemonic", tag = "md-codec-v0.56.0" }
+mk-codec = { git = "https://github.com/bg002h/mnemonic-key", tag = "mk-codec-v0.10.0" }
+ms-codec = { git = "https://github.com/bg002h/mnemonic-secret", tag = "ms-codec-v0.12.1" }
 bitcoin = "0.32"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+
+# md-codec needs the rust-miniscript commit that the toolkit pins; a `[patch]`
+# does not cross workspaces, so it is repeated here.
+[patch.crates-io]
+miniscript = { git = "https://github.com/rust-bitcoin/rust-miniscript", rev = "ff4732e5f75aa555682343cb180fa72ee3e8e9d5" }
 
 [[example]]
 name = "md-codec-api-roundtrip"

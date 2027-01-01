@@ -1,4 +1,4 @@
-//! md-codec v0.32.0 encoder/decoder round-trip: BIP-84 single-key template.
+//! md-codec v0.56.0 encoder/decoder round-trip: BIP-84 single-key template.
 use md_codec::origin_path::{OriginPath, PathComponent, PathDecl, PathDeclPaths};
 use md_codec::tlv::TlvSection;
 use md_codec::tree::{Body, Node};

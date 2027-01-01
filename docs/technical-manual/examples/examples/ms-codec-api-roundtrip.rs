@@ -1,4 +1,4 @@
-//! ms-codec v0.1.1 encoder/decoder round-trip: 12-word BIP-39 entropy (Entr).
+//! ms-codec v0.12.1 encoder/decoder round-trip: 12-word BIP-39 entropy (Entr).
 use ms_codec::{Payload, PayloadKind, Tag, decode, encode};
 use std::error::Error;
 
