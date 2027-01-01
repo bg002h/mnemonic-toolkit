@@ -813,7 +813,10 @@ fn passphrase_edge_is_removed_and_said() {
     let exact = go("TREZOR \n", &["--passphrase-exact"]);
     let err = text(&exact.stderr);
     assert_eq!(exact.status.code(), Some(2), "{err}");
-    assert!(text(&exact.stdout).contains("not-this-seed"));
+    // The other passphrase is another seed, and this PSBT's record does not
+    // fit it, so nothing shows that the key is that seed's.
+    assert!(text(&exact.stdout).contains("error unexpected-signature"));
+    assert!(text(&exact.stdout).contains("no signature from this seed"));
     assert!(!err.contains("they were removed"), "{err}");
 
     let nothing = go("   \n", &[]);
