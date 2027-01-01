@@ -174,7 +174,7 @@ The BIP-341 nothing-up-my-sleeve internal-key x-only coordinate `50929b74c1a0495
 
 ## git-tag pin
 
-The dependency-pinning pattern used by `mnemonic-toolkit` at `crates/mnemonic-toolkit/Cargo.toml`: each sibling codec is pinned to an exact git tag (`ms-codec-v0.1.0`, `mk-codec-v0.2.1`, `md-codec-v0.16.1`) against its source repo, not to a crates.io version. Pre-crates.io-publish state; downstream consumers wanting a stable contract today target the CLI binary + JSON envelopes instead. Defined §V.4.8.
+The dependency-pinning pattern used by `mnemonic-toolkit` at `crates/mnemonic-toolkit/Cargo.toml`: each sibling codec is pinned to the release commit of an exact git tag (`ms-codec-v0.12.1`, `mk-codec-v0.10.0`, `md-codec-v0.56.0`) in its source repo, not to a crates.io version. Pre-crates.io-publish state; downstream consumers wanting a stable contract today target the CLI binary + JSON envelopes instead. Defined §V.4.8.
 
 ## is_nums
 

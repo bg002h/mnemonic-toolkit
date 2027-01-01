@@ -17,9 +17,9 @@ developer; assume bugs until external review happens.
 
 A two-page 3-card steel-backup recipe for a single-sig Bitcoin wallet. For
 the gentle newcomer walkthrough see
-[`m-format-quickstart.pdf`](https://github.com/bg002h/mnemonic-toolkit/releases/download/quickstart-v0.1.9/m-format-quickstart.pdf);
+[`m-format-quickstart.pdf`](https://github.com/bg002h/mnemonic-toolkit/releases/download/quickstart-v0.1.10/m-format-quickstart.pdf);
 for the comprehensive
-reference see [`m-format-manual.pdf`](https://github.com/bg002h/mnemonic-toolkit/releases/download/manual-v0.5.0/m-format-manual.pdf).
+reference see [`m-format-manual.pdf`](https://github.com/bg002h/mnemonic-toolkit/releases/download/manual-v0.5.1/m-format-manual.pdf).
 
 ## Install
 

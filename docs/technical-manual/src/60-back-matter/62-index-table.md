@@ -157,6 +157,7 @@ The rows are sorted alphabetically (case-insensitive). Add new rows as you add n
 | `engraving_card_unified` | [mnemonic-toolkit Rust API](#mnemonic-toolkit-rust-api) |
 | `Error::AddressDerivationFailed` | [Descriptor to Miniscript to Address](#descriptor-to-miniscript-to-address) |
 | `Error::AltCountOutOfRange` | [md-codec Rust API](#md-codec-rust-api) |
+| `Error::BaselineUseSiteOverride` | [md-codec Rust API](#md-codec-rust-api) |
 | `Error::BchUncorrectable` | [mk-codec Rust API](#mk-codec-rust-api) |
 | `Error::BitStreamTruncated` | [md-codec Rust API](#md-codec-rust-api) |
 | `Error::CardPayloadTooLarge` | [mk-codec Rust API](#mk-codec-rust-api) |
@@ -174,31 +175,39 @@ The rows are sorted alphabetically (case-insensitive). Add new rows as you add n
 | `Error::ChunkSetIdOutOfRange` | [md-codec Rust API](#md-codec-rust-api) |
 | `Error::ChunkSetIncomplete` | [md-codec Rust API](#md-codec-rust-api) |
 | `Error::ChunkSetInconsistent` | [md-codec Rust API](#md-codec-rust-api) |
+| `Error::ChunkSymbolCountOutOfRange` | [md-codec Rust API](#md-codec-rust-api) |
 | `Error::Codex32DecodeError` | [md-codec Rust API](#md-codec-rust-api) |
 | `Error::Codex32EncodeError` | [md-codec Rust API](#md-codec-rust-api) |
 | `Error::Codex32` | [ms-codec Rust API](#ms-codec-rust-api) |
 | `Error::CrossChunkHashMismatch` | [mk1 Wire Format](#mk1-wire-format) |
 | `Error::DecodeRecursionDepthExceeded` | [md-codec Rust API](#md-codec-rust-api) |
 | `Error::DivergentPathCountMismatch` | [md-codec Rust API](#md-codec-rust-api) |
+| `Error::DuplicateKeySlots` | [md-codec Rust API](#md-codec-rust-api) |
+| `Error::EmptyOriginOverride` | [md-codec Rust API](#md-codec-rust-api) |
 | `Error::EmptyTlvEntry` | [md-codec Rust API](#md-codec-rust-api) |
 | `Error::ForbiddenTapTreeLeaf` | [md1 Wire Format](#md1-wire-format) |
 | `Error::HardenedPublicDerivation` | [Descriptor to Miniscript to Address](#descriptor-to-miniscript-to-address) |
+| `Error::InconsistentShareSet` | [ms-codec Rust API](#ms-codec-rust-api) |
 | `Error::InvalidChar` | [mk-codec Rust API](#mk-codec-rust-api) |
 | `Error::InvalidHrp` | [mk-codec Rust API](#mk-codec-rust-api) |
 | `Error::InvalidPathComponent` | [mk-codec Rust API](#mk-codec-rust-api) |
 | `Error::InvalidPathIndicator` | [mk1 Wire Format](#mk1-wire-format) |
-| `Error::InvalidPolicyIdStubCount` | [mk-codec Rust API](#mk-codec-rust-api) |
 | `Error::InvalidPresenceByte` | [md-codec Rust API](#md-codec-rust-api) |
+| `Error::InvalidShareCount` | [ms-codec Rust API](#ms-codec-rust-api) |
 | `Error::InvalidStringLength` | [mk-codec Rust API](#mk-codec-rust-api) |
 | `Error::InvalidSymbol` | [mk-codec Rust API](#mk-codec-rust-api) |
+| `Error::InvalidThreshold` | [ms-codec Rust API](#ms-codec-rust-api) |
 | `Error::InvalidXpubBytes` | [md-codec Rust API](#md-codec-rust-api) |
 | `Error::InvalidXpubPublicKey` | [mk-codec Rust API](#mk-codec-rust-api) |
 | `Error::InvalidXpubVersion` | [mk1 Wire Format](#mk1-wire-format) |
+| `Error::IsShareNotSingleString` | [ms-codec Rust API](#ms-codec-rust-api) |
 | `Error::KeyCountOutOfRange` | [md-codec Rust API](#md-codec-rust-api) |
 | `Error::KGreaterThanN` | [md-codec Rust API](#md-codec-rust-api) |
 | `Error::MalformedHeader` | [md-codec Rust API](#md-codec-rust-api) |
 | `Error::MalformedPayloadPadding` | [mk-codec Rust API](#mk-codec-rust-api) |
 | `Error (md-codec)` | [md-codec Rust API](#md-codec-rust-api) |
+| `Error::MasterFingerprintMismatch` | [mk-codec Rust API](#mk-codec-rust-api) |
+| `Error::MasterParentFingerprintNonzero` | [mk-codec Rust API](#mk-codec-rust-api) |
 | `Error::MissingExplicitOrigin` | [md-codec Rust API](#md-codec-rust-api) |
 | `Error::MissingPubkey` | [Descriptor to Miniscript to Address](#descriptor-to-miniscript-to-address) |
 | `Error::MixedCase` | [mk-codec Rust API](#mk-codec-rust-api) |
@@ -206,18 +215,36 @@ The rows are sorted alphabetically (case-insensitive). Add new rows as you add n
 | `Error (mk-codec)` | [mk-codec Rust API](#mk-codec-rust-api) |
 | `error (module)` | [mnemonic-toolkit Rust API](#mnemonic-toolkit-rust-api) |
 | `Error (ms-codec)` | [ms-codec Rust API](#ms-codec-rust-api) |
+| `Error::MnemUnknownLanguage` | [ms-codec Rust API](#ms-codec-rust-api) |
 | `Error::MultipathAltCountMismatch` | [md-codec Rust API](#md-codec-rust-api) |
+| `Error::MultisigKeyCount` | [md-codec Rust API](#md-codec-rust-api) |
+| `Error::NetworkRequiredForUnspendable` | [md-codec Rust API](#md-codec-rust-api) |
+| `Error::NoCardLength` | [ms-codec Rust API](#ms-codec-rust-api) |
 | `Error::NoShortPath` | [mk-codec Rust API](#mk-codec-rust-api) |
+| `Error::NotMiniscript` | [md-codec Rust API](#md-codec-rust-api) |
 | `Error::NUMSSentinelConflict` | [md1 Wire Format](#md1-wire-format) |
 | `Error::OperatorContextViolation` | [md1 Wire Format](#md1-wire-format) |
+| `Error::OriginKeyContradiction` | [md-codec Rust API](#md-codec-rust-api) |
+| `Error::OriginParentFingerprintMismatch` | [mk-codec Rust API](#mk-codec-rust-api) |
 | `Error::OverrideOrderViolation` | [md-codec Rust API](#md-codec-rust-api) |
 | `Error::PathDepthExceeded` | [md-codec Rust API](#md-codec-rust-api) |
 | `Error::PathTooDeep` | [mk-codec Rust API](#mk-codec-rust-api) |
 | `Error::PayloadLengthMismatch` | [ms1 Wire Format](#ms1-wire-format) |
+| `Error::PayloadTooLongForSingleString` | [md-codec Rust API](#md-codec-rust-api) |
 | `Error::PlaceholderFirstOccurrenceOutOfOrder` | [md-codec Rust API](#md-codec-rust-api) |
 | `Error::PlaceholderIndexOutOfRange` | [md-codec Rust API](#md-codec-rust-api) |
 | `Error::PlaceholderNotReferenced` | [md-codec Rust API](#md-codec-rust-api) |
+| `Error::PreimageLengthMismatch` | [ms-codec Rust API](#ms-codec-rust-api) |
+| `Error::RandomnessUnavailable` | [ms-codec Rust API](#ms-codec-rust-api) |
+| `Error::RedundantUseSiteOverride` | [md-codec Rust API](#md-codec-rust-api) |
+| `Error::RelativeTimelockTruncated` | [md-codec Rust API](#md-codec-rust-api) |
 | `Error::ReservedBitsSet` | [mk1 Wire Format](#mk1-wire-format) |
+| `Error::SecretShareSuppliedToCombine` | [ms-codec Rust API](#ms-codec-rust-api) |
+| `Error::StringSymbolCountOutOfRange` | [md-codec Rust API](#md-codec-rust-api) |
+| `Error::TagKindMismatch` | [ms-codec Rust API](#ms-codec-rust-api) |
+| `Error::TlvUnknownTagOutOfRange` | [md-codec Rust API](#md-codec-rust-api) |
+| `Error::TooManyErrors` | [md-codec Rust API](#md-codec-rust-api), [ms-codec Rust API](#ms-codec-rust-api) |
+| `Error::TooManyWalletTies` | [mk-codec Rust API](#mk-codec-rust-api) |
 | `Error::UnknownKind` | [ms-codec Rust API](#ms-codec-rust-api) |
 | `Error::ReservedTagNotEmittedInV01` | [ms1 Wire Format](#ms1-wire-format) |
 | `Error::ShareIndexNotSecret` | [ms1 Wire Format](#ms1-wire-format) |
@@ -231,15 +258,23 @@ The rows are sorted alphabetically (case-insensitive). Add new rows as you add n
 | `Error::UnexpectedEnd (mk-codec)` | [mk-codec Rust API](#mk-codec-rust-api) |
 | `Error::UnexpectedStringLength` | [ms1 Wire Format](#ms1-wire-format) |
 | `Error::UnknownTag` | [ms1 Wire Format](#ms1-wire-format) |
+| `Error::UnknownTlv` | [md-codec Rust API](#md-codec-rust-api) |
 | `Error::UnknownVersion` | [ms-codec Rust API](#ms-codec-rust-api) |
+| `Error::UnspendableNotRootTr` | [md-codec Rust API](#md-codec-rust-api) |
+| `Error::UnspendableUseSiteNotCanonical` | [md-codec Rust API](#md-codec-rust-api) |
+| `Error::UnspendableWithSortedMultiA` | [md-codec Rust API](#md-codec-rust-api) |
 | `Error::UnsupportedCardType` | [mk1 Wire Format](#mk1-wire-format) |
 | `Error::UnsupportedVersion` | [mk1 Wire Format](#mk1-wire-format) |
 | `Error::UnsupportedVersion (mk-codec)` | [mk-codec Rust API](#mk-codec-rust-api) |
+| `Error::VersionDisagrees` | [md-codec Rust API](#md-codec-rust-api), [mk-codec Rust API](#mk-codec-rust-api) |
 | `Error::WalletTieCountZero` | [mk1 Wire Format](#mk1-wire-format) |
+| `Error::WalletTieKeysMissing` | [md-codec Rust API](#md-codec-rust-api) |
+| `Error::WalletTieNoAddress` | [md-codec Rust API](#md-codec-rust-api) |
 | `Error::WalletTiesNotAscending` | [mk1 Wire Format](#mk1-wire-format) |
 | `Error::VarintOverflow` | [md-codec Rust API](#md-codec-rust-api) |
 | `Error::WireVersionMismatch` | [md1 Wire Format](#md1-wire-format) |
 | `Error::WrongHrp` | [ms-codec Rust API](#ms-codec-rust-api) |
+| `Error::XpubOriginPathMismatch` | [mk-codec Rust API](#mk-codec-rust-api) |
 | `ExpandedKey` | [md-codec Rust API](#md-codec-rust-api) |
 | `expand_per_at_n` | [md-codec Rust API](#md-codec-rust-api) |
 | `EXPLICIT_PATH_INDICATOR` | [mk-codec Rust API](#mk-codec-rust-api) |
@@ -257,8 +292,8 @@ The rows are sorted alphabetically (case-insensitive). Add new rows as you add n
 | `GF(32) interpolation` | [Future Shares](#future-shares) |
 | `hardened apostrophe folding` | [Anti-Collision Invariants](#anti-collision-invariants) |
 | `Header (md-codec)` | [md-codec Rust API](#md-codec-rust-api) |
-| `Header::WF_REDESIGN_VERSION` | [md-codec Rust API](#md-codec-rust-api) |
 | `h-notation` | [Anti-Collision Invariants](#anti-collision-invariants) |
+| `Header::VERSION` | [md-codec Rust API](#md-codec-rust-api) |
 | `HRP` | [Conventions and Notation](#conventions-and-notation) |
 | `hrp_expand` | [mk-codec Rust API](#mk-codec-rust-api) |
 | `HRP-mixing` | [codex32 and BCH](#codex32-and-bch) |
@@ -293,37 +328,52 @@ The rows are sorted alphabetically (case-insensitive). Add new rows as you add n
 | `MAX_DECODE_DEPTH` | [md-codec Rust API](#md-codec-rust-api) |
 | `MAX_PATH_COMPONENTS` | [md-codec Rust API](#md-codec-rust-api) |
 | `MAX_PATH_COMPONENTS (mk-codec)` | [mk-codec Rust API](#mk-codec-rust-api) |
+| `md-codec v0.56.0` | [md-codec Rust API](#md-codec-rust-api) |
 | `Md1EncodingId` | [md1 Wire Format](#md1-wire-format) |
 | `md1` | [Introduction](#introduction) |
 | `md1_xpub_match` | [Anti-Collision Invariants](#anti-collision-invariants) |
 | `md_codec::authoring` | [md-codec Rust API](#md-codec-rust-api) |
+| `md_codec::bch` | [md-codec Rust API](#md-codec-rust-api) |
+| `md_codec::bch_decode` | [md-codec Rust API](#md-codec-rust-api) |
 | `md_codec::bitstream` | [md-codec Rust API](#md-codec-rust-api) |
 | `md_codec::canonicalize` | [md-codec Rust API](#md-codec-rust-api) |
 | `md_codec::canonical_origin` | [md-codec Rust API](#md-codec-rust-api) |
 | `md_codec::chunk` | [md-codec Rust API](#md-codec-rust-api) |
 | `md_codec::codex32` | [md-codec Rust API](#md-codec-rust-api) |
 | `md_codec (crate)` | [md-codec Rust API](#md-codec-rust-api) |
+| `md_codec::compose` | [md-codec Rust API](#md-codec-rust-api) |
+| `md_codec::compose::presets` | [md-codec Rust API](#md-codec-rust-api) |
+| `md_codec::coordinator` | [md-codec Rust API](#md-codec-rust-api) |
+| `md_codec::coordinator::build` | [md-codec Rust API](#md-codec-rust-api) |
 | `md_codec::decode` | [md-codec Rust API](#md-codec-rust-api) |
 | `md_codec::derive` | [md-codec Rust API](#md-codec-rust-api) |
+| `md_codec::descriptor_route` | [md-codec Rust API](#md-codec-rust-api) |
 | `md_codec::encode` | [md-codec Rust API](#md-codec-rust-api) |
 | `md_codec::error` | [md-codec Rust API](#md-codec-rust-api) |
 | `md_codec::header` | [md-codec Rust API](#md-codec-rust-api) |
 | `md_codec::identity` | [md-codec Rust API](#md-codec-rust-api) |
 | `md-codec` | [md-codec Rust API](#md-codec-rust-api) |
+| `md_codec::nums` | [md-codec Rust API](#md-codec-rust-api) |
 | `md_codec::origin_path` | [md-codec Rust API](#md-codec-rust-api) |
 | `md_codec::phrase` | [md-codec Rust API](#md-codec-rust-api) |
+| `md_codec::policy_shape` | [md-codec Rust API](#md-codec-rust-api) |
+| `md_codec::render` | [md-codec Rust API](#md-codec-rust-api) |
+| `md_codec::same_key` | [md-codec Rust API](#md-codec-rust-api) |
+| `md_codec::skeleton` | [md-codec Rust API](#md-codec-rust-api) |
 | `md_codec::tag` | [md-codec Rust API](#md-codec-rust-api) |
+| `md_codec::test_vectors` | [md-codec Rust API](#md-codec-rust-api) |
+| `md_codec::tie` | [md-codec Rust API](#md-codec-rust-api) |
 | `md_codec::tlv` | [md-codec Rust API](#md-codec-rust-api) |
 | `md_codec::to_miniscript` | [md-codec Rust API](#md-codec-rust-api) |
 | `md_codec::tree` | [md-codec Rust API](#md-codec-rust-api) |
 | `md_codec::use_site_path` | [md-codec Rust API](#md-codec-rust-api) |
-| `md-codec v0.32.0` | [md-codec Rust API](#md-codec-rust-api) |
 | `md_codec::validate` | [md-codec Rust API](#md-codec-rust-api) |
 | `md_codec::varint` | [md-codec Rust API](#md-codec-rust-api) |
 | `MD_REGULAR_CONST` | [codex32 and BCH](#codex32-and-bch) |
 | `m-format constellation` | [Introduction](#introduction) |
 | `MIN_ALT_COUNT` | [md-codec Rust API](#md-codec-rust-api) |
 | `MissingField` | [mnemonic-toolkit Rust API](#mnemonic-toolkit-rust-api) |
+| `mk-codec v0.10.0` | [mk-codec Rust API](#mk-codec-rust-api) |
 | `mk1 chunked-card grouping` | [Future Shares](#future-shares) |
 | `mk1` | [mk1 Wire Format](#mk1-wire-format) |
 | `mk_codec::bytecode::decode` | [mk-codec Rust API](#mk-codec-rust-api) |
@@ -338,29 +388,36 @@ The rows are sorted alphabetically (case-insensitive). Add new rows as you add n
 | `mk_codec::key_card` | [mk-codec Rust API](#mk-codec-rust-api) |
 | `mk-codec` | [mk-codec Rust API](#mk-codec-rust-api) |
 | `mk_codec::string_layer::bch` | [mk-codec Rust API](#mk-codec-rust-api) |
+| `mk_codec::string_layer::bch_decode` | [mk-codec Rust API](#mk-codec-rust-api) |
 | `mk_codec::string_layer::chunk` | [mk-codec Rust API](#mk-codec-rust-api) |
 | `mk_codec::string_layer::header` | [mk-codec Rust API](#mk-codec-rust-api) |
 | `mk_codec::string_layer` | [mk-codec Rust API](#mk-codec-rust-api) |
-| `mk-codec v0.2.2` | [mk-codec Rust API](#mk-codec-rust-api) |
+| `mk_codec::test_vectors` | [mk-codec Rust API](#mk-codec-rust-api) |
+| `mk_codec::test_vectors::csid_ext` | [mk-codec Rust API](#mk-codec-rust-api) |
 | `MkField` | [Bundle Anatomy](#bundle-anatomy) |
 | `MK_LONG_CONST` | [mk1 Wire Format](#mk1-wire-format) |
 | `MK_REGULAR_CONST` | [mk1 Wire Format](#mk1-wire-format) |
 | `mnemonic_toolkit (crate)` | [mnemonic-toolkit Rust API](#mnemonic-toolkit-rust-api) |
 | `mnemonic-toolkit` | [Introduction](#introduction) |
 | `mnemonic-toolkit v0.8.0` | [mnemonic-toolkit Rust API](#mnemonic-toolkit-rust-api) |
+| `ms-codec v0.12.1` | [ms-codec Rust API](#ms-codec-rust-api) |
 | `ms1 dense layout` | [Bundle Anatomy](#bundle-anatomy) |
 | `ms1 four-case table` | [Anti-Collision Invariants](#anti-collision-invariants) |
 | `ms1` | [ms1 Wire Format](#ms1-wire-format) |
+| `ms_codec::bch` | [ms-codec Rust API](#ms-codec-rust-api) |
+| `ms_codec::bch_decode` | [ms-codec Rust API](#ms-codec-rust-api) |
+| `ms_codec::codex32` | [ms-codec Rust API](#ms-codec-rust-api) |
 | `ms_codec::consts` | [ms-codec Rust API](#ms-codec-rust-api) |
 | `ms_codec (crate)` | [ms-codec Rust API](#ms-codec-rust-api) |
 | `ms_codec::decode` | [ms-codec Rust API](#ms-codec-rust-api) |
 | `ms_codec::encode` | [ms-codec Rust API](#ms-codec-rust-api) |
 | `ms_codec::error` | [ms-codec Rust API](#ms-codec-rust-api) |
+| `ms_codec::hashlock` | [ms-codec Rust API](#ms-codec-rust-api) |
 | `ms_codec::inspect` | [ms-codec Rust API](#ms-codec-rust-api) |
 | `ms-codec` | [ms-codec Rust API](#ms-codec-rust-api) |
 | `ms_codec::payload` | [ms-codec Rust API](#ms-codec-rust-api) |
+| `ms_codec::shares` | [ms-codec Rust API](#ms-codec-rust-api) |
 | `ms_codec::tag` | [ms-codec Rust API](#ms-codec-rust-api) |
-| `ms-codec v0.1.1` | [ms-codec Rust API](#ms-codec-rust-api) |
 | `MsField` | [mnemonic-toolkit Rust API](#mnemonic-toolkit-rust-api) |
 | `multi-family bodies` | [md1 Wire Format](#md1-wire-format) |
 | `multipath alternative` | [Descriptor to Miniscript to Address](#descriptor-to-miniscript-to-address) |
@@ -410,7 +467,6 @@ The rows are sorted alphabetically (case-insensitive). Add new rows as you add n
 | `pkh` | [Shape Coverage](#shape-coverage) |
 | `placeholder (@N)` | [Descriptor to Miniscript to Address](#descriptor-to-miniscript-to-address) |
 | `PlaceholderOccurrence` | [mnemonic-toolkit Rust API](#mnemonic-toolkit-rust-api) |
-| `POLICY_ID_STUB_BYTES` | [mk-codec Rust API](#mk-codec-rust-api) |
 | `polymod` | [codex32 and BCH](#codex32-and-bch) |
 | `POLYMOD_INIT` | [mk-codec Rust API](#mk-codec-rust-api) |
 | `pre_check_template_n` | [mnemonic-toolkit Rust API](#mnemonic-toolkit-rust-api) |
@@ -541,11 +597,11 @@ The rows are sorted alphabetically (case-insensitive). Add new rows as you add n
 | `VerifyBundleJson` | [mnemonic-toolkit Rust API](#mnemonic-toolkit-rust-api) |
 | `VerifyCheck` | [Bundle Anatomy](#bundle-anatomy) |
 | `version check (md1)` | [md1 Wire Format](#md1-wire-format) |
-| `VERSION_V0_1` | [mk-codec Rust API](#mk-codec-rust-api) |
 | `walker normalisation` | [md1 Wire Format](#md1-wire-format) |
 | `walk_root` | [mnemonic-toolkit Rust API](#mnemonic-toolkit-rust-api) |
 | `wallet tie` | [mk1 Wire Format](#mk1-wire-format) |
 | `wallet tie (bundle)` | [Anti-Collision Invariants](#anti-collision-invariants) |
+| `WALLET_TIE_BYTES` | [mk-codec Rust API](#mk-codec-rust-api) |
 | `WalletDescriptorTemplateId` | [md-codec Rust API](#md-codec-rust-api) |
 | `WalletFormatEmitter` | [mnemonic-toolkit Rust API](#mnemonic-toolkit-rust-api) |
 | `Wallet Instance ID` | [mk1 Wire Format](#mk1-wire-format) |
@@ -555,6 +611,7 @@ The rows are sorted alphabetically (case-insensitive). Add new rows as you add n
 | `watch-only slot` | [Bundle Anatomy](#bundle-anatomy) |
 | `wildcard (BIP-389)` | [Descriptor to Miniscript to Address](#descriptor-to-miniscript-to-address) |
 | `wire format` | [md1 Wire Format](#md1-wire-format) |
+| `WIRE_VERSION (mk1)` | [mk-codec Rust API](#mk-codec-rust-api) |
 | `wpkh` | [Shape Coverage](#shape-coverage) |
 | `wrap_payload` | [md-codec Rust API](#md-codec-rust-api) |
 | `write_node` | [md-codec Rust API](#md-codec-rust-api) |

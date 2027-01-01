@@ -326,6 +326,7 @@ for mk1 and md1 is performed at decode time by the toolkit's CLIs
 (`mnemonic verify-bundle`, `mk verify`, `md verify`); see Chapter 4
 for the operational details. The audit findings and the cycle
 that retired the v0.1 deliverables are recorded under the
+<!-- old on purpose: history; manual-v0.1.8 is the release whose closure note records the retirement -->
 manual-v0.1.8 unified closure note in the *Closed* section of
 `docs/manual/FOLLOWUPS.md`.
 

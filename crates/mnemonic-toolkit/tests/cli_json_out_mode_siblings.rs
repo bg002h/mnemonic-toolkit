@@ -272,7 +272,7 @@ fn tk_bh_i3_failed_json_out_keeps_the_old_file() {
 
 // ---- consumers-old-io-lib-fifo-guard: a stream another user can read --------
 //
-// The refusals are mnemonic-io-lib 0.1.7's; these rows see that the toolkit
+// The refusals are mnemonic-io-lib's; these rows see that the toolkit
 // locks a release that has them.
 
 fn mkfifo(p: &Path, mode: &str) {
@@ -407,4 +407,29 @@ fn json_out_refuses_another_users_terminal() {
         "no byte was written: {seen}"
     );
     assert!(seen.contains("Permission denied"), "{seen}");
+}
+
+/// A name that ends in `/` or `/.` names a directory: the open fails, and no file is made under the
+/// name without that end.
+#[test]
+fn an_out_name_ending_in_a_slash_writes_no_file() {
+    for end in ["/", "/."] {
+        let d = tempfile::tempdir().unwrap();
+        let name = format!("{}/new{end}", d.path().to_str().unwrap());
+        let o = run(
+            &["final-word", "--from", "phrase=-", "--json-out", &name],
+            Some(ABANDON_11),
+            false,
+        );
+        assert_eq!(o.code, 32, "{end}: {}", o.stderr);
+        assert!(
+            o.stderr.starts_with("error: --json-out write "),
+            "{end}: {}",
+            o.stderr
+        );
+        assert!(
+            std::fs::read_dir(d.path()).unwrap().next().is_none(),
+            "{end}: a file was made"
+        );
+    }
 }

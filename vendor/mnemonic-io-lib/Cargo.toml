@@ -12,7 +12,7 @@
 [package]
 edition = "2021"
 name = "mnemonic-io-lib"
-version = "0.1.7"
+version = "0.2.0"
 build = false
 autolib = false
 autobins = false
@@ -37,8 +37,8 @@ name = "mnemonic_io_lib"
 path = "src/lib.rs"
 
 [[test]]
-name = "fish_history_purge"
-path = "tests/fish_history_purge.rs"
+name = "history_steps"
+path = "tests/history_steps.rs"
 
 [dependencies]
 

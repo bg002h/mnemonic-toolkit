@@ -551,8 +551,8 @@ checksum = "32a66949e030da00e8c7d4434b251670a91556f4144941d37452769c25d58a53"
 
 [[package]]
 name = "md-codec"
-version = "0.55.0"
-source = "git+https://github.com/bg002h/descriptor-mnemonic?rev=bf2a27a24feb7029cf01bf31a7acc233f498b292#bf2a27a24feb7029cf01bf31a7acc233f498b292"
+version = "0.56.0"
+source = "git+https://github.com/bg002h/descriptor-mnemonic?rev=060203b7588cb1ead72ea0e08a4cfefff4f2484f#060203b7588cb1ead72ea0e08a4cfefff4f2484f"
 dependencies = [
  "bip39",
  "bitcoin",
@@ -588,8 +588,8 @@ dependencies = [
 
 [[package]]
 name = "mk-codec"
-version = "0.9.0"
-source = "git+https://github.com/bg002h/mnemonic-key?rev=44898969f5382f6eed90d444801f523ad7e2e36f#44898969f5382f6eed90d444801f523ad7e2e36f"
+version = "0.10.0"
+source = "git+https://github.com/bg002h/mnemonic-key?rev=9c0b5a53de87689b3fc5876ce90bcd9034b8e2f3#9c0b5a53de87689b3fc5876ce90bcd9034b8e2f3"
 dependencies = [
  "bech32",
  "bitcoin",
@@ -601,6 +601,12 @@ name = "mnemonic-io-lib"
 version = "0.1.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d93b5b3b4ecffffba3073f0ab02cf89607ce1363ef6315fe28e45526f1d7cf72"
+
+[[package]]
+name = "mnemonic-io-lib"
+version = "0.2.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "ab13a5adb3fde64c96b9b2bf4577ebd5555b9deea43ec4ac14dcfa4f7e6af04a"
 
 [[package]]
 name = "mnemonic-toolkit"
@@ -623,7 +629,7 @@ dependencies = [
  "md-codec",
  "miniscript",
  "mk-codec",
- "mnemonic-io-lib",
+ "mnemonic-io-lib 0.2.0",
  "ms-codec",
  "mt-cli",
  "pbkdf2",
@@ -664,13 +670,13 @@ dependencies = [
 
 [[package]]
 name = "mt-cli"
-version = "0.6.0"
-source = "git+https://github.com/bg002h/mnemonic-transaction?rev=4cbe6bc347b4d7c6bb7fe2996566ed2c044c98bf#4cbe6bc347b4d7c6bb7fe2996566ed2c044c98bf"
+version = "0.7.0"
+source = "git+https://github.com/bg002h/mnemonic-transaction?rev=4472fb3e60ad6c5aaeff1919bfaf32dd76463150#4472fb3e60ad6c5aaeff1919bfaf32dd76463150"
 dependencies = [
  "bitcoin",
  "clap",
  "libc",
- "mnemonic-io-lib",
+ "mnemonic-io-lib 0.1.7",
  "mt-codec",
  "serde_json",
 ]
@@ -678,7 +684,7 @@ dependencies = [
 [[package]]
 name = "mt-codec"
 version = "0.6.0"
-source = "git+https://github.com/bg002h/mnemonic-transaction?rev=4cbe6bc347b4d7c6bb7fe2996566ed2c044c98bf#4cbe6bc347b4d7c6bb7fe2996566ed2c044c98bf"
+source = "git+https://github.com/bg002h/mnemonic-transaction?rev=4472fb3e60ad6c5aaeff1919bfaf32dd76463150#4472fb3e60ad6c5aaeff1919bfaf32dd76463150"
 dependencies = [
  "thiserror",
 ]

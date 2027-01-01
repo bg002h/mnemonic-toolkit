@@ -2,7 +2,7 @@
 //! design/FIX_stdio_contract.md D3-D5):
 //!
 //! - [`stdio_alias_of`]: which descriptor of this process a path names (`/dev/stdout`,
-//!   `/dev/fd/N`, `/proc/self/fd/N`, through symlinks). Copied from mnemonic-io-lib 0.1.5
+//!   `/dev/fd/N`, `/proc/self/fd/N`, through symlinks). Copied from mnemonic-io-lib
 //!   `src/write.rs` (`spelled_alias`, `stdio_alias_of`, `alias_fd`), where it is private, as
 //!   mnemonic-descriptor, mnemonic-key and mnemonic-transaction did.
 //! - [`shell_word`]: the name of a path in the `mnemonic: replaced <name>` line (D4).

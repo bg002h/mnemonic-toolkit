@@ -23,31 +23,12 @@ the failure as a top-of-form banner or an output-panel error.
 can replace an existing `--json-out` file. A refusal on another form does
 not protect these outputs.
 
-## Older cards {#older-cards}
+## SeedHammer II firmware {#seedhammer-ii-firmware}
 
-**Older `md1` and `mr1` cards are not read.** The programs this GUI is pinned
-to read `md1` and `mr1` cards of the current format only. An older card is
-refused with `md1 version N is not one this release reads (it reads 1)` or
-`mr1 version 0 is not one this release reads (it reads 1)`; the number after
-"version" is not a release number. `mk1`, `ms1` and `mt1` strings are still
-read. A word card made from an `mk1` card is still read; a word card made from
-an older `md1` card is refused.
-
-There is no converter. **Do not throw an older card away**, and keep the
-program that reads it until the new card is made and checked. Installing the
-new tools replaces the old programs, so first copy your old `mnemonic`, `md`,
-`mr` and `me` to another folder. The toolkit's CHANGELOG for this release
-gives the steps for `md1` cards.
-
-**SeedHammer II firmware.** No released SeedHammer II firmware supports the new
+No released SeedHammer II firmware supports the new
 `md1` and `mr1` cards yet. It cannot read the `md1` cards, and it does not
 refuse the `mr1` cards but counts each chunk of a split card as a separate card,
 so do not load new `mr1` cards on it.
-
-**Template cards.** `restore` and `verify-bundle` use the path that a template
-card carries. If you restored from a template card with an earlier release,
-read the toolkit's CHANGELOG: the wallet you were shown may not be the card's
-wallet.
 
 ## Verifying the pinned-upstream tags
 

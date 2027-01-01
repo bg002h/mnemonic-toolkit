@@ -1,5 +1,9 @@
 //! **Creating a file that a bearer artifact may be written into.**
 //!
+//! Use a trusted filesystem. Owner and permission checks rely on metadata
+//! supplied by the mount, including its userspace server on FUSE. A hostile
+//! server can report false ownership and read the data.
+//!
 //! Two writing functions, `write_private` (create or replace) and `write_private_new` (create only), the classifier `existing`, and `same_file`,
 //! below. They are here rather than in [`super::channel`] or [`super::fd`]
 //! because both of those declare narrower contracts than an effectful write:
@@ -63,17 +67,21 @@ enum Step {
     Write,
     Sync,
     Rename,
+    RenameToDirectory,
     DirSync,
     Plant,
     Link,
     LinkPlant,
     FallbackWrite,
+    RemoveBeforeOpen,
     Swap,
     Metadata,
     /// Not a failure: `euid` returns another uid, so this user's FIFO is another user's.
     NotOwner,
     /// Not a failure: as `NotOwner`, and the name is replaced by a regular file right after the open.
     NotOwnerSwapped,
+    /// Not a failure: a path stat of a stream alias finds a device, not the open file, as on macOS.
+    AliasStatsAsDevice,
 }
 
 #[cfg(test)]
@@ -125,17 +133,65 @@ fn fault(step: Step) -> io::Result<()> {
 /// could have opened (mode NNN): use a new FIFO made with mkfifo -m 600".
 ///
 /// Errors are the `std::io::Error` of the system call that failed, unmodified, except those refusals.
-/// On non-Unix there are no mode calls and no directory sync.
+/// On non-Unix a warning goes to stderr because owner-only mode cannot be enforced. There is no directory sync.
 pub fn write_private(path: &Path, bytes: &[u8]) -> io::Result<()> {
+    write_private_inner(path, bytes, false)
+}
+
+/// Rejected a terminal as a binary output destination before writing.
+#[derive(Debug)]
+pub struct TerminalOutput;
+impl std::fmt::Display for TerminalOutput {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("a terminal is not a binary output destination")
+    }
+}
+impl std::error::Error for TerminalOutput {}
+
+/// Like [`write_private`], but reject a terminal on the opened handle,
+/// including descriptor aliases. The error wraps [`TerminalOutput`].
+pub fn write_private_nonterminal(path: &Path, bytes: &[u8]) -> io::Result<()> {
+    write_private_inner(path, bytes, true)
+}
+
+fn check_terminal(file: &File, reject: bool) -> io::Result<()> {
+    use std::io::IsTerminal;
+    if reject && file.is_terminal() {
+        return Err(io::Error::new(io::ErrorKind::InvalidInput, TerminalOutput));
+    }
+    Ok(())
+}
+
+#[cfg(not(unix))]
+fn warn_no_modes() {
+    let _ = writeln!(
+        io::stderr().lock(),
+        "Warning: owner-only file permissions cannot be enforced here. Use a private destination."
+    );
+}
+
+// Path::file_name strips a final dot. A spelling requiring a directory
+// must fail at open, before creating a sibling for a different name.
+fn directory_spelling(path: &Path) -> bool {
+    let name = path.as_os_str().as_encoded_bytes();
+    name.is_empty() || name.ends_with(b"/") || name.ends_with(b"/.")
+}
+
+fn write_private_inner(path: &Path, bytes: &[u8], reject: bool) -> io::Result<()> {
+    #[cfg(not(unix))]
+    warn_no_modes();
+    if directory_spelling(path) {
+        return write_direct_checked(path, bytes, reject);
+    }
     #[cfg(unix)]
     {
-        if let Some(fd) = stdio_alias_of(path) {
-            return write_alias(fd, bytes);
+        if let Some(fd) = checked_alias(path)? {
+            return write_alias(fd, bytes, reject);
         }
     }
     match classify(path) {
         Some((final_path, replace)) => write_atomic(&final_path, replace, bytes),
-        None => write_direct(path, bytes),
+        None => write_direct_checked(path, bytes, reject),
     }
 }
 
@@ -153,12 +209,12 @@ pub enum Existing {
     Exists,
 }
 
-/// Classify `path` without opening or writing it: the stdio-alias test of [`write_private`], then `symlink_metadata`, then the last component's symlink chain, at most 40 links. `Err` only for a lookup error other than `NotFound` (`EACCES` on a parent directory, `ENOTDIR` from a link through a file), unchanged.
+/// Classify `path` without opening or writing it: the stdio-alias test of [`write_private`], then `symlink_metadata`, then the last component's symlink chain, at most 40 links. Other lookup errors except `NotFound` propagate (`EACCES` on a parent directory, `ENOTDIR` from a link through a file), unchanged. So does the `read_link` error of a symlink that disappears or changes type during the walk.
 ///
 /// On non-Unix there is no stdio alias and no stream or socket class: a directory is [`Existing::NotWritable`] and any other entry [`Existing::Exists`] (std reports a device such as `NUL` as a file).
 pub fn existing(path: &Path) -> io::Result<Existing> {
     #[cfg(unix)]
-    if stdio_alias_of(path).is_some() {
+    if checked_alias(path)?.is_some() {
         return Ok(Existing::Stream);
     }
     let mut p = path.to_path_buf();
@@ -213,16 +269,18 @@ pub fn existing(path: &Path) -> io::Result<Existing> {
 ///
 /// A standard-stream alias is written as [`write_private`] writes it. Otherwise `path` is classified with [`existing`]: [`Existing::Exists`] returns `ErrorKind::AlreadyExists` and touches nothing. [`Existing::Stream`] and [`Existing::NotWritable`] are opened in place without creating or truncating and written (a stream keeps its own mode; a stream another user could read is refused as [`write_private`] refuses it); a directory, socket or link loop fails at that open with its OS error, and anything else found there (a regular file or a block device: the stream was replaced after the check) returns `ErrorKind::AlreadyExists` with nothing written. [`Existing::Absent`]: the bytes go to a sibling temp `<name>.<pid>.<n>.tmp`, created `0o600` and synced, which is then hard-linked to `path`. A link never replaces, so a file that appeared at `path` meanwhile gets `ErrorKind::AlreadyExists` and is untouched. Where the filesystem has no hard links, `path` is created with `create_new` instead and removed again if the write fails. The temp is removed in every case.
 ///
-/// A trailing `/` fails at the open (`Is a directory`) before any temp is written. Errors are the `std::io::Error` of the call that failed, unmodified, except the `AlreadyExists` of an existing name and the refusals of [`write_private`]. On non-Unix there are no mode calls and no directory sync.
+/// A trailing `/` fails at the open (`Is a directory`) before any temp is written. Errors are the `std::io::Error` of the call that failed, unmodified, except the `AlreadyExists` of an existing name and the refusals of [`write_private`]. On non-Unix a warning goes to stderr because owner-only mode cannot be enforced. There is no directory sync.
 pub fn write_private_new(path: &Path, bytes: &[u8]) -> io::Result<()> {
+    #[cfg(not(unix))]
+    warn_no_modes();
+    if directory_spelling(path) {
+        return write_direct(path, bytes);
+    }
     #[cfg(unix)]
     {
-        if let Some(fd) = stdio_alias_of(path) {
-            return write_alias(fd, bytes);
+        if let Some(fd) = checked_alias(path)? {
+            return write_alias(fd, bytes, false);
         }
-    }
-    if path.as_os_str().as_encoded_bytes().last() == Some(&b'/') {
-        return write_direct(path, bytes);
     }
     match existing(path)? {
         Existing::Exists => Err(io::Error::from(io::ErrorKind::AlreadyExists)),
@@ -241,6 +299,10 @@ pub fn write_private_new(path: &Path, bytes: &[u8]) -> io::Result<()> {
 /// written as it is, unless [`refuse_shared_stream`] refuses it; any other handle
 /// is `AlreadyExists` with nothing written.
 fn open_in_place(path: &Path, bytes: &[u8]) -> io::Result<()> {
+    #[cfg(test)]
+    if FAULT.with(Cell::get) == Some(Step::RemoveBeforeOpen) {
+        fs::remove_file(path)?;
+    }
     #[cfg(test)]
     if FAULT.with(Cell::get) == Some(Step::Swap) {
         fs::remove_file(path)?;
@@ -282,8 +344,6 @@ fn publish_new(path: &Path, bytes: &[u8]) -> io::Result<()> {
         #[cfg(test)]
         fault(Step::Write)?;
         handle.write_all(bytes)?;
-        #[cfg(test)]
-        fault(Step::Sync)?;
         sync_temp(&handle)
     })();
     drop(handle);
@@ -373,6 +433,10 @@ fn fallback_create(path: &Path, bytes: &[u8], temp: &Path, dir: &Path) -> io::Re
 
 /// DIRECT: open in place, `0o600` on the handle, truncate a regular file, write.
 fn write_direct(path: &Path, bytes: &[u8]) -> io::Result<()> {
+    write_direct_checked(path, bytes, false)
+}
+
+fn write_direct_checked(path: &Path, bytes: &[u8], reject: bool) -> io::Result<()> {
     let mut opts = OpenOptions::new();
     opts.write(true).create(true);
     #[cfg(unix)]
@@ -381,6 +445,7 @@ fn write_direct(path: &Path, bytes: &[u8]) -> io::Result<()> {
         opts.mode(0o600);
     }
     let mut f = opts.open(path)?;
+    check_terminal(&f, reject)?;
     #[cfg(test)]
     swap_after_open(path)?;
     #[cfg(test)]
@@ -531,6 +596,36 @@ fn spelled_alias(p: &Path) -> Option<i32> {
     alias_fd(&fs::canonicalize(dir).ok()?.join(p.file_name()?))
 }
 
+/// Return a process descriptor named by this path, including permitted
+/// symlink chains. This is a classification hint, not authority to write.
+pub fn names_stdio_stream(path: &Path) -> Option<i32> {
+    #[cfg(unix)]
+    {
+        checked_alias(path).ok().flatten()
+    }
+    #[cfg(not(unix))]
+    {
+        let _ = path;
+        None
+    }
+}
+
+// read_link does not enforce the kernel's protected-symlink follow policy.
+// Check the original spelling before substituting the process descriptor.
+#[cfg(unix)]
+fn checked_alias(path: &Path) -> io::Result<Option<i32>> {
+    let alias = stdio_alias_of(path);
+    if alias.is_some() && spelled_alias(path).is_none() {
+        if let Err(e) = fs::metadata(path) {
+            // A closed descriptor still needs the ordinary EBADF diagnosis.
+            if e.kind() != io::ErrorKind::NotFound {
+                return Err(e);
+            }
+        }
+    }
+    Ok(alias)
+}
+
 /// The descriptor `path` reaches: itself, or a hop of its last component's
 /// symlink chain (the walk of `resolve_final`, at most 40 hops).
 #[cfg(unix)]
@@ -575,6 +670,7 @@ fn alias_fd(p: &Path) -> Option<i32> {
         None => {
             let (who, n) = s.strip_prefix("/proc/")?.rsplit_once("/fd/")?;
             let who = match who.split_once("/task/") {
+                // Defence in depth for task paths even when procfs normalizes the alias.
                 Some((w, t)) if digits(t) && w != "thread-self" => w,
                 Some(_) => return None,
                 None => who,
@@ -582,6 +678,7 @@ fn alias_fd(p: &Path) -> Option<i32> {
             // This process's pid as THIS /proc numbers it: getpid() differs in a
             // pid namespace that kept its parent's /proc.
             let me = fs::read_link("/proc/self").ok()?;
+            // Keep literal self aliases covered independently of canonical PID paths.
             if who != "self" && who != "thread-self" && Path::new(who) != me {
                 return None;
             }
@@ -596,13 +693,29 @@ fn alias_fd(p: &Path) -> Option<i32> {
     Some(fd)
 }
 
+/// A duplicate of descriptor `fd`, which `stdio_alias_of` returned.
+#[cfg(unix)]
+fn dup_alias(fd: i32) -> io::Result<std::os::fd::OwnedFd> {
+    use std::os::fd::{AsFd, BorrowedFd};
+    match fd {
+        0 => io::stdin().as_fd().try_clone_to_owned(),
+        1 => io::stdout().as_fd().try_clone_to_owned(),
+        2 => io::stderr().as_fd().try_clone_to_owned(),
+        // SAFETY: `alias_fd` saw `fd`'s name exist, so it was open; the borrow
+        // lives for this one fcntl(F_DUPFD_CLOEXEC), which closes nothing. If
+        // another thread closed `fd` since, the dup fails with EBADF, or, if the
+        // number was reused, duplicates the new file (as std's own stdio would).
+        n => unsafe { BorrowedFd::borrow_raw(n) }.try_clone_to_owned(),
+    }
+}
+
 /// ALIAS: into the stream, never truncated (spec section 3a). Descriptor `fd`
 /// is duplicated, so the write lands at the stream's own offset and keeps its
 /// `O_APPEND`, whatever `fd` is.
 #[cfg(unix)]
-fn write_alias(fd: i32, bytes: &[u8]) -> io::Result<()> {
+fn write_alias(fd: i32, bytes: &[u8], reject: bool) -> io::Result<()> {
     use std::os::unix::fs::PermissionsExt;
-    use std::os::unix::io::{AsFd, BorrowedFd};
+    use std::os::unix::io::AsFd;
     // Held across the write: nothing else here prints to stdout in between.
     let mut out = io::stdout().lock();
     if fd != 1 {
@@ -611,21 +724,15 @@ fn write_alias(fd: i32, bytes: &[u8]) -> io::Result<()> {
         // error to report, not this write's.
         let _ = out.flush();
     }
-    let owned = match fd {
-        0 => io::stdin().as_fd().try_clone_to_owned()?,
-        1 => {
-            // What the caller already printed lands before the bytes.
-            out.flush()?;
-            out.as_fd().try_clone_to_owned()?
-        }
-        2 => io::stderr().as_fd().try_clone_to_owned()?,
-        // SAFETY: `alias_fd` saw `fd`'s name exist, so it was open; the borrow
-        // lives for this one fcntl(F_DUPFD_CLOEXEC), which closes nothing. If
-        // another thread closed `fd` since, the dup fails with EBADF, or, if the
-        // number was reused, duplicates the new file (as std's own stdio would).
-        n => unsafe { BorrowedFd::borrow_raw(n) }.try_clone_to_owned()?,
+    let owned = if fd == 1 {
+        // What the caller already printed lands before the bytes.
+        out.flush()?;
+        out.as_fd().try_clone_to_owned()?
+    } else {
+        dup_alias(fd)?
     };
     let mut f = File::from(owned);
+    check_terminal(&f, reject)?;
     // A descriptor not open for writing (an input, `/dev/stdin < f`) is
     // refused before its file's mode is touched.
     if !open_for_writing(&f)? {
@@ -685,6 +792,7 @@ fn resolve_final(path: &Path) -> Option<PathBuf> {
                 } else {
                     p.parent()?.join(link)
                 };
+                // Defence in depth: a later hop can name a stream even if the first did not.
                 if is_stdio_alias(&p) {
                     return None;
                 }
@@ -700,13 +808,14 @@ fn resolve_final(path: &Path) -> Option<PathBuf> {
 
 /// Steps 1 to 3. `Some((final name, replace))` is ATOMIC; `None` is DIRECT.
 fn classify(path: &Path) -> Option<(PathBuf, bool)> {
+    // Keep streams out of atomic replacement even for callers bypassing write_private.
     if is_stdio_alias(path) {
         return None;
     }
     // A trailing slash names a directory, never a file: DIRECT, so the open
     // fails `Is a directory` before any secret byte is written or synced
     // (iolib-trailing-slash-secret-fsync).
-    if path.as_os_str().as_encoded_bytes().last() == Some(&b'/') {
+    if directory_spelling(path) {
         return None;
     }
     #[cfg(unix)]
@@ -724,6 +833,9 @@ fn classify(path: &Path) -> Option<(PathBuf, bool)> {
         Err(_) => return None,
     };
     let fin = resolve_final(path)?;
+    if directory_spelling(&fin) {
+        return None;
+    }
     if replace {
         let m = fs::metadata(&fin).ok()?;
         if !m.is_file() {
@@ -787,6 +899,7 @@ fn sweep_dead_temps(dir: &Path, name: &OsStr) {
         let Some(pid) = leftover_pid(f.as_encoded_bytes(), base) else {
             continue;
         };
+        // Exclude ourselves and process-group selectors before converting to signed pid_t.
         if pid == own || pid == 0 || pid > i32::MAX as u32 {
             continue;
         }
@@ -915,12 +1028,14 @@ fn fill_and_rename(
     #[cfg(test)]
     fault(Step::Write)?;
     handle.write_all(bytes)?;
-    #[cfg(test)]
-    fault(Step::Sync)?;
     sync_temp(handle)?;
     // Step 8: rename over the final name; no copy fallback.
     #[cfg(test)]
     fault(Step::Rename)?;
+    #[cfg(test)]
+    if FAULT.with(Cell::get) == Some(Step::RenameToDirectory) {
+        fs::create_dir(fin)?;
+    }
     fs::rename(temp, fin)
 }
 
@@ -929,6 +1044,8 @@ fn fill_and_rename(
 /// (45); there a plain `fsync(2)` runs instead and its result stands, as Go
 /// (go#64215) and SQLite do. Any other error is returned unchanged.
 fn sync_temp(handle: &File) -> io::Result<()> {
+    #[cfg(test)]
+    fault(Step::Sync)?;
     full_sync_or_plain(cfg!(target_vendor = "apple"), handle.sync_all(), || {
         plain_fsync(handle)
     })
@@ -1010,8 +1127,23 @@ fn identity_matches(a: &Identity, b: &Identity) -> bool {
     }
 }
 
+/// `fs::metadata`, which a test can make answer for a stream alias as macOS does.
+fn stat_path(p: &Path) -> io::Result<fs::Metadata> {
+    #[cfg(all(test, unix))]
+    if FAULT.with(Cell::get) == Some(Step::AliasStatsAsDevice) && stdio_alias_of(p).is_some() {
+        return fs::metadata("/dev/null");
+    }
+    fs::metadata(p)
+}
+
 fn path_identity(p: &Path) -> Identity {
-    match fs::metadata(p) {
+    // A stream alias is the file its descriptor is open on. Asked of the
+    // descriptor, because on macOS a stat of `/dev/fd/N` finds a device.
+    #[cfg(unix)]
+    if let Some(fd) = stdio_alias_of(p) {
+        return fd_identity(dup_alias(fd));
+    }
+    match stat_path(p) {
         Ok(m) if m.is_file() => {
             #[cfg(unix)]
             {
@@ -1083,10 +1215,12 @@ fn endpoint_identity(e: Endpoint<'_>) -> Identity {
 ///
 /// A regular file is identified by `(dev, ino)` on Unix and by its canonical
 /// path on Windows; an absent path by its canonical directory plus its final
-/// name. A pipe, tty or device (`NonRegular`) and a failed lookup (`Unknown`)
-/// never match anything, so a terminal shared by stdin and stdout is never "the
-/// same file". Limits: two absent paths that differ only in letter case on a
-/// case-insensitive filesystem do not match; on Windows a hard link and a
+/// name. A path that names a descriptor of this process (`/dev/stdout`,
+/// `/dev/fd/N`; Unix) is the file that descriptor is open on. A pipe, tty or
+/// device (`NonRegular`) and a failed lookup (`Unknown`) never match anything,
+/// so a terminal shared by stdin and stdout is never "the same file". Limits:
+/// two absent paths that differ only in letter case on a case-insensitive
+/// filesystem do not match; on Windows a hard link and a
 /// redirected stdin or stdout are not detected (std exposes no stable file id).
 pub fn same_file(out: Endpoint<'_>, inputs: &[Endpoint<'_>]) -> Option<usize> {
     let o = endpoint_identity(out);
@@ -1216,6 +1350,7 @@ mod tests {
                 File::create(target.join("c"))?;
                 Ok("Ok".to_string())
             })(),
+            "N21" => write_private_new(Path::new("bare"), b"created").map(|()| "Ok".to_string()),
             "N17" => write_private_new(Path::new("/dev/stdout"), b"via-dev-stdout")
                 .map(|()| "Ok".to_string()),
             "S7" => Ok(show(same_file(
@@ -1224,6 +1359,13 @@ mod tests {
             ))),
             "S8" => Ok(show(same_file(Endpoint::Stdout, &[Endpoint::Stdin]))),
             "S11" => Ok(show(same_file(Endpoint::Path(&target), &[Endpoint::Stdin]))),
+            "S13" => {
+                FAULT.with(|c| c.set(Some(Step::AliasStatsAsDevice)));
+                Ok(show(same_file(
+                    Endpoint::Path(Path::new("/dev/stdout")),
+                    &[Endpoint::Path(&target)],
+                )))
+            }
             "F1" | "F2" => write_private_new(&target, b"SECRET-BYTES").map(|()| "Ok".to_string()),
             "F3" => write_private(&target, b"SECRET-BYTES").map(|()| "Ok".to_string()),
             "F5" => write_private_new(Path::new("/dev/null"), b"NEW\n")
@@ -1232,9 +1374,8 @@ mod tests {
             "F6" => {
                 write_private(Path::new("/dev/fd/3"), b"SECRET-BYTES").map(|()| "Ok".to_string())
             }
-            "G7" => write_private_new(Path::new("/dev/zero"), b"NEW\n")
-                .and_then(|()| write_private(Path::new("/dev/zero"), b"NEW\n"))
-                .map(|()| "Ok".to_string()),
+            "G7R" => write_private(Path::new("/dev/zero"), b"NEW\n").map(|()| "Ok".to_string()),
+            "G7" => write_private_new(Path::new("/dev/zero"), b"NEW\n").map(|()| "Ok".to_string()),
             other => panic!("unknown child row {other}"),
         };
         match r {
@@ -1289,6 +1430,11 @@ mod tests {
             .into_iter()
             .filter(|n| n != "card.txt")
             .collect();
+        // macOS does not always leave the temp file: the killed writer can still
+        // get to remove it. The old file is intact either way.
+        if cfg!(target_os = "macos") && others.is_empty() {
+            return;
+        }
         assert_eq!(others.len(), 1, "entries: {others:?}");
         let n = &others[0];
         let mid = n
@@ -1306,7 +1452,11 @@ mod tests {
         let lp = d.path().join(n);
         assert_eq!(mode_of(&lp), 0o600);
         let body = std::fs::read(&lp).unwrap();
-        assert_eq!(body.len(), 512);
+        // macOS's sh counts `ulimit -f 1` as 1024 bytes where Linux's counts 512.
+        assert_eq!(
+            body.len(),
+            if cfg!(target_os = "macos") { 1024 } else { 512 }
+        );
         assert!(body.iter().all(|b| *b == b'N'));
     }
 
@@ -1730,7 +1880,7 @@ mod tests {
     }
 
     /// W30: a descriptor name the kernel lacks (`/dev/fd/01`) is not an alias: the normal path's ENOENT.
-    #[cfg(unix)]
+    #[cfg(target_os = "linux")]
     #[test]
     fn a_descriptor_name_the_kernel_lacks_is_refused() {
         let out = run_child("W30", Path::new(""), Stdio::piped(), None);
@@ -1838,10 +1988,10 @@ mod tests {
     fn a_descriptor_name_with_a_trailing_dot_is_refused() {
         let out = run_child("W34", Path::new(""), Stdio::piped(), None);
         let se = String::from_utf8_lossy(&out.stderr).to_string();
-        assert!(
-            se.contains("child-result: Err raw_os_error=20"),
-            "child stderr: {se}"
-        );
+        // macOS answers this name with ENOENT (2) where Linux answers ENOTDIR (20).
+        let refused = se.contains("child-result: Err raw_os_error=20")
+            || (cfg!(target_os = "macos") && se.contains("child-result: Err raw_os_error=2\n"));
+        assert!(refused, "child stderr: {se}");
         assert!(!String::from_utf8_lossy(&out.stdout).contains("NEW"));
     }
 
@@ -1905,6 +2055,7 @@ mod tests {
             .open(&f)
             .unwrap();
         let n = h.as_raw_fd();
+        #[cfg_attr(not(target_os = "linux"), allow(unused_mut))]
         let mut spellings = vec![format!("/dev/fd/{n}")];
         #[cfg(target_os = "linux")]
         {
@@ -2352,6 +2503,49 @@ mod tests {
         assert!(se.contains("child-result: Some(0)"), "child stderr: {se}");
     }
 
+    /// S12: a descriptor named as a path is the file it is open on, also where
+    /// a stat of that name finds a device (macOS; simulated here, so Linux
+    /// shows the rule). Either side may be the alias, and a symlink to one counts.
+    #[cfg(unix)]
+    #[test]
+    fn a_stream_alias_is_the_file_its_descriptor_is_open_on() {
+        use std::os::fd::AsRawFd;
+        let d = tempfile::tempdir().unwrap();
+        let f = d.path().join("f");
+        let other = d.path().join("other");
+        std::fs::write(&f, b"x").unwrap();
+        std::fs::write(&other, b"x").unwrap();
+        let open = std::fs::OpenOptions::new().append(true).open(&f).unwrap();
+        let alias = PathBuf::from(format!("/dev/fd/{}", open.as_raw_fd()));
+        let link = d.path().join("link");
+        std::os::unix::fs::symlink(&alias, &link).unwrap();
+        for step in [None, Some(Step::AliasStatsAsDevice)] {
+            FAULT.with(|c| c.set(step));
+            let got = [
+                same_file(Endpoint::Path(&alias), &[Endpoint::Path(&f)]),
+                same_file(Endpoint::Path(&f), &[Endpoint::Path(&alias)]),
+                same_file(Endpoint::Path(&link), &[Endpoint::Path(&f)]),
+                same_file(Endpoint::Path(&alias), &[Endpoint::Path(&other)]),
+            ];
+            FAULT.with(|c| c.set(None));
+            assert_eq!(got, [Some(0), Some(0), Some(0), None], "{step:?}");
+        }
+    }
+
+    /// S13: `/dev/stdout` is the file stdout is redirected to, where a stat of
+    /// that name finds a device.
+    #[cfg(unix)]
+    #[test]
+    fn dev_stdout_is_the_file_stdout_is_redirected_to() {
+        let d = tempfile::tempdir().unwrap();
+        let f = d.path().join("f");
+        std::fs::write(&f, b"x").unwrap();
+        let sf = std::fs::OpenOptions::new().append(true).open(&f).unwrap();
+        let out = run_child("S13", &f, Stdio::from(sf), None);
+        let se = String::from_utf8_lossy(&out.stderr).to_string();
+        assert!(se.contains("child-result: Some(0)"), "child stderr: {se}");
+    }
+
     /// S9: a non-regular path never matches (metadata only, never written).
     #[cfg(unix)]
     #[test]
@@ -2389,7 +2583,9 @@ mod tests {
         let t = d.path().join("x/");
         assert!(classify(&t).is_none(), "a trailing slash must be DIRECT");
         let e = write_private(&t, b"SECRET").unwrap_err();
-        assert_eq!(e.raw_os_error(), Some(21), "got {e}");
+        // macOS answers this name with ENOENT (2) where Linux answers EISDIR (21).
+        let errno = if cfg!(target_os = "macos") { 2 } else { 21 };
+        assert_eq!(e.raw_os_error(), Some(errno), "got {e}");
         assert!(names(d.path()).is_empty());
     }
     /// Root skip (FIX_io_lib_0_1_6 §4): a temp file is created and, when its uid is 0,
@@ -2853,6 +3049,11 @@ mod tests {
         let zero = std::fs::metadata("/dev/zero").unwrap();
         if zero.uid() == 0 {
             assert!(refuse_shared_stream(&zero, 4242).is_ok());
+        } else {
+            assert!(
+                std::env::var_os("MNEMONIC_IO_LIB_REQUIRE_USERNS").is_none(),
+                "F7 requires root-owned /dev/zero"
+            );
         }
     }
 
@@ -3064,7 +3265,9 @@ mod tests {
         let d = tempfile::tempdir().unwrap();
         let t = d.path().join("x/");
         let e = write_private_new(&t, b"SECRET").unwrap_err();
-        assert_eq!(e.raw_os_error(), Some(21), "got {e}");
+        // macOS answers this name with ENOENT (2) where Linux answers EISDIR (21).
+        let errno = if cfg!(target_os = "macos") { 2 } else { 21 };
+        assert_eq!(e.raw_os_error(), Some(errno), "got {e}");
         assert!(names(d.path()).is_empty());
     }
 
@@ -3191,6 +3394,7 @@ mod tests {
             eprintln!("E6 SKIP (no block device)");
             return;
         };
+        assert!(!is_stream_type(&dev.metadata().unwrap()));
         assert_eq!(existing(&dev.path()).unwrap(), Existing::Exists);
     }
 
@@ -3608,18 +3812,20 @@ open(d+'/got','wb').write(data)\n";
         let d = tempfile::tempdir().unwrap();
         let script = "stat -c 'devzero-uid=%u' /dev/zero >&2; \
             timeout 10 \"$0\" --exact write::tests::child --nocapture";
-        let Some(out) = in_userns("G7", "G7", d.path(), script, &[]) else {
-            return;
-        };
-        let se = String::from_utf8_lossy(&out.stderr).to_string();
-        assert!(
-            !se.contains("devzero-uid=0\n"),
-            "/dev/zero is root's here: {se}"
-        );
-        assert!(
-            se.contains("child-result: Err raw_os_error=13"),
-            "child stderr: {se}"
-        );
+        for row in ["G7", "G7R"] {
+            let Some(out) = in_userns(row, row, d.path(), script, &[]) else {
+                return;
+            };
+            let se = String::from_utf8_lossy(&out.stderr).to_string();
+            assert!(
+                !se.contains("devzero-uid=0\n"),
+                "/dev/zero is root's here: {se}"
+            );
+            assert!(
+                se.contains("child-result: Err raw_os_error=13"),
+                "child stderr: {se}"
+            );
+        }
     }
 
     /// G8: a device root owns (`/dev/zero`, outside a namespace) is written by both writers.
@@ -3631,6 +3837,10 @@ open(d+'/got','wb').write(data)\n";
         }
         use std::os::unix::fs::MetadataExt;
         if !std::fs::metadata("/dev/zero").is_ok_and(|m| m.uid() == 0) {
+            assert!(
+                std::env::var_os("MNEMONIC_IO_LIB_REQUIRE_USERNS").is_none(),
+                "G8 requires root-owned /dev/zero"
+            );
             eprintln!("G8 SKIP: /dev/zero is not root's");
             return;
         }
@@ -3661,5 +3871,203 @@ open(d+'/got','wb').write(data)\n";
         write_private_new(Path::new(&name), b"PTY-BYTES").unwrap();
         py.wait().unwrap();
         assert_eq!(std::fs::read(d.path().join("got")).unwrap(), b"PTY-BYTES");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn g11_each_group_or_other_bit_alone_refuses_a_fifo() {
+        use std::os::unix::fs::MetadataExt;
+        let d = tempfile::tempdir().unwrap();
+        for bit in [0o040, 0o020, 0o010, 0o004, 0o002, 0o001] {
+            let mode = 0o600 | bit;
+            let name = format!("{mode:o}");
+            let path = d.path().join(&name);
+            mkfifo_mode(&path, &name);
+            let m = fs::metadata(&path).unwrap();
+            let e = refuse_shared_stream(&m, m.uid()).unwrap_err();
+            assert_eq!(e.kind(), io::ErrorKind::PermissionDenied);
+            assert_eq!(e.to_string(), shared_fifo_text(mode));
+        }
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn boundaries_alias_and_existing_at_forty_links() {
+        use std::os::unix::fs::symlink;
+        let d = tempfile::tempdir().unwrap();
+        let mut file = d.path().join("file");
+        fs::write(&file, b"x").unwrap();
+        let mut alias = PathBuf::from("/dev/stdout");
+        for n in 1..=41 {
+            let f = d.path().join(format!("file{n}"));
+            let a = d.path().join(format!("alias{n}"));
+            symlink(file, &f).unwrap();
+            symlink(alias, &a).unwrap();
+            file = f;
+            alias = a;
+            if n >= 40 {
+                assert_eq!(stdio_alias_of(&alias), (n == 40).then_some(1));
+                assert_eq!(
+                    existing(&file).unwrap(),
+                    if n == 40 {
+                        Existing::Exists
+                    } else {
+                        Existing::NotWritable
+                    }
+                );
+            }
+        }
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn boundaries_stdio_descriptor_numbers() {
+        for (name, n) in [("/dev/stdin", 0), ("/dev/stdout", 1), ("/dev/stderr", 2)] {
+            assert_eq!(stdio_alias_of(Path::new(name)), Some(n), "{name}");
+        }
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn boundaries_last_available_temp_name_succeeds() {
+        let d = tempfile::tempdir().unwrap();
+        let pid = std::process::id();
+        for n in 0..99 {
+            fs::write(d.path().join(format!("card.{pid}.{n}.tmp")), b"taken").unwrap();
+        }
+        let file = d.path().join("card");
+        write_private(&file, b"new").unwrap();
+        assert_eq!(fs::read(file).unwrap(), b"new");
+        assert_eq!(names(d.path()).len(), 100);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn boundaries_direct_regular_file_is_shortened_and_private() {
+        let d = tempfile::tempdir().unwrap();
+        let file = d.path().join("regular");
+        fs::write(&file, b"long initial bytes").unwrap();
+        fs::set_permissions(&file, fs::Permissions::from_mode(0o644)).unwrap();
+        write_direct(&file, b"x").unwrap();
+        assert_eq!(fs::read(&file).unwrap(), b"x");
+        assert_eq!(mode_of(&file), 0o600);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn new_a_stream_removed_before_the_open_is_not_created() {
+        let d = tempfile::tempdir().unwrap();
+        let path = d.path().join("fifo");
+        mkfifo(&path);
+        set_fault(Some(Step::RemoveBeforeOpen));
+        let result = write_private_new(&path, b"new");
+        set_fault(None);
+        assert_eq!(result.unwrap_err().kind(), io::ErrorKind::NotFound);
+        assert!(!path.try_exists().unwrap());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn new_dev_stdout_on_a_regular_file_appends() {
+        let d = tempfile::tempdir().unwrap();
+        let path = d.path().join("out");
+        fs::write(&path, b"original").unwrap();
+        let file = fs::OpenOptions::new().append(true).open(&path).unwrap();
+        let out = run_child("N17", &path, file.into(), None);
+        assert!(String::from_utf8_lossy(&out.stderr).contains("child-result: Ok"));
+        let bytes = fs::read(path).unwrap();
+        assert!(bytes.starts_with(b"original"));
+        assert!(String::from_utf8_lossy(&bytes).contains("via-dev-stdout"));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn new_a_bare_relative_name_is_created_in_the_current_directory() {
+        let d = tempfile::tempdir().unwrap();
+        let out = Command::new(std::env::current_exe().unwrap())
+            .current_dir(d.path())
+            .args(["--exact", "write::tests::child", "--nocapture"])
+            .env("MNEMONIC_IO_LIB_CHILD", "N21")
+            .output()
+            .unwrap();
+        assert!(out.status.success());
+        assert_eq!(fs::read(d.path().join("bare")).unwrap(), b"created");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    // Path::file_name strips a final dot. A spelling requiring a directory
+    // must fail at open, before creating a sibling for a different name.
+    fn directory_spellings_never_attempt_temp() {
+        let d = tempfile::tempdir().unwrap();
+        for t in [
+            d.path().join("missing/."),
+            d.path().join("missing/"),
+            PathBuf::new(),
+        ] {
+            for writer in [write_private, write_private_new] {
+                set_fault(Some(Step::CreateTemp));
+                let e = writer(&t, b"test").unwrap_err();
+                set_fault(None);
+                assert!(!e.to_string().contains("CreateTemp"), "{t:?}: {e}");
+                assert!(names(d.path()).is_empty());
+            }
+        }
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn preflight_protects_the_old_inode_before_later_errors() {
+        for step in [Step::Chmod, Step::Write, Step::Sync, Step::Rename] {
+            let d = tempfile::tempdir().unwrap();
+            let path = d.path().join("old");
+            fs::write(&path, b"old").unwrap();
+            fs::set_permissions(&path, fs::Permissions::from_mode(0o644)).unwrap();
+            set_fault(Some(step));
+            let r = write_private(&path, b"test");
+            set_fault(None);
+            assert!(r.is_err());
+            assert_eq!(mode_of(&path), 0o600);
+            assert_eq!(fs::read(path).unwrap(), b"old");
+        }
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn character_device_name_changed_after_open() {
+        for writer in [write_private, write_private_new] {
+            let d = tempfile::tempdir().unwrap();
+            let path = d.path().join("device");
+            std::os::unix::fs::symlink("/dev/null", &path).unwrap();
+            set_fault(Some(Step::NotOwnerSwapped));
+            let r = writer(&path, b"test");
+            set_fault(None);
+            r.unwrap();
+            assert_eq!(fs::read(path).unwrap(), b"PLANTED");
+        }
+    }
+
+    #[test]
+    fn failed_rename_does_not_fall_back_to_a_copy() {
+        let d = tempfile::tempdir().unwrap();
+        let t = d.path().join("result");
+        FAULT.with(|c| c.set(Some(Step::RenameToDirectory)));
+        let e = write_private(&t, b"test").unwrap_err();
+        FAULT.with(|c| c.set(None));
+        assert!(e.raw_os_error().is_some());
+        assert!(t.is_dir());
+        assert!(names(&t).is_empty());
+        assert_eq!(names(d.path()), ["result"]);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn stdio_names_include_permitted_links_only() {
+        let d = tempfile::tempdir().unwrap();
+        let p = d.path().join("link");
+        std::os::unix::fs::symlink("/dev/stdout", &p).unwrap();
+        assert_eq!(names_stdio_stream(&p), Some(1));
+        assert_eq!(names_stdio_stream(Path::new("/dev/null")), None);
+        assert_eq!(names_stdio_stream(Path::new("/dev/stdout/.")), None);
     }
 }

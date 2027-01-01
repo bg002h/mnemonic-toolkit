@@ -109,18 +109,8 @@ fn versioning_manuals_have_no_old_text() {
         text_files(&repo().join(dir), &mut files);
     }
     assert!(files.len() > 50);
-    // The places not checked, each with why. A place with no old string any
-    // more fails the test, so that its skip goes away.
-    const SKIPPED: [(&str, &str); 1] = [(
-        "docs/technical-manual/transcripts/md-codec-api-roundtrip.out",
-        "its crate is pinned to release tags, moved with the seven tags",
-    )];
-    let mut skipped_hits = [0usize; SKIPPED.len()];
     let mut hits = Vec::new();
     for f in files {
-        let skip = SKIPPED
-            .iter()
-            .position(|(place, _)| f.starts_with(repo().join(place)));
         let Ok(text) = std::fs::read_to_string(&f) else {
             continue;
         };
@@ -131,18 +121,9 @@ fn versioning_manuals_have_no_old_text() {
                 .find(|t| line.contains(t))
                 .or_else(|| old_string(line));
             if let Some(old) = old {
-                match skip {
-                    Some(i) => skipped_hits[i] += 1,
-                    None => hits.push(format!("{}:{}: {old}", f.display(), n + 1)),
-                }
+                hits.push(format!("{}:{}: {old}", f.display(), n + 1));
             }
         }
     }
     assert!(hits.is_empty(), "{} hits\n{}", hits.len(), hits.join("\n"));
-    for ((place, why), found) in SKIPPED.iter().zip(skipped_hits) {
-        assert!(
-            found > 0,
-            "{place} has no old string any more: take its skip away (it was skipped: {why})"
-        );
-    }
 }

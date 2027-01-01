@@ -60,7 +60,7 @@ References to external documents use these conventions:
 - **BIP citations:** `BIP-93` (= BIP number); `BIP-93 §2.3` (= BIP number, section).
 - **Per-version SPECs:** `md-codec SPEC v0.30 §1.4` (= repo's `design/SPEC_v0_30_wire_format.md` section 1.4).
 - **Rust crate items:** `md_codec::Error::WireVersionMismatch` (= fully-qualified Rust path); `md-codec` (= crate name only).
-- **Git artifacts:** `commit 0c43ca2` (short SHA); `tag md-codec-v0.32.0`.
+- **Git artifacts:** `commit 0c43ca2` (short SHA); `tag md-codec-v0.56.0`.
 - **Source-code citations:** an unqualified path is relative to the repo root and is anchored to a **symbol**, never a line number (line numbers drift; the `make lint` symbol-ref check enforces this), e.g., `crates/md-codec/src/tlv.rs::TlvSection::write`. Methods use `Type::method`.
 - **Cross-repo file paths:** prefixed with the repo slug, e.g., `bg002h/descriptor-mnemonic/bip/bip-mnemonic-descriptor.mediawiki`.
 
