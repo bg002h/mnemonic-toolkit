@@ -110,6 +110,19 @@ fn every_vector_case_holds() {
                 .iter()
                 .map(|a| a.as_str().unwrap().to_string()),
         );
+        // These cases pin that the channel keeps an edge space. `restore` removes
+        // one without `--passphrase-exact` (spec 6j J4); the vector file is shared
+        // with mnemonic-secret, so the flag is added here.
+        if [
+            "dash keeps leading and trailing spaces",
+            "env keeps leading and trailing spaces",
+            "a space-padded dash admitted by the override is the literal",
+            "an equals-joined dash with trailing space is the literal",
+        ]
+        .contains(&name)
+        {
+            argv.push("--passphrase-exact".into());
+        }
         let env: Vec<(String, String)> = case["env"]
             .as_object()
             .map(|m| {
@@ -2359,6 +2372,91 @@ fn bundle_after_a_typed_passphrase_names_verify_bundle_which_finds_a_slip() {
             }
         }
     }
+}
+
+/// A passphrase typed with a space at an end, kept by `--passphrase-exact`: the
+/// check the note names carries the flag, and followed as named it passes.
+#[cfg(target_os = "linux")]
+#[test]
+fn bundle_after_a_typed_edge_passphrase_names_the_flag() {
+    let bin = assert_cmd::cargo::cargo_bin("mnemonic");
+    let env = [("F687_SEED", SEED)];
+    let wallet = ["--scheme", "bip84", "--slot", "@0.phrase=@env:F687_SEED"];
+    let pp = ["--passphrase", "-", "--passphrase-exact"];
+    let same = [&["--network", "signet"][..], &wallet, &pp].concat();
+    let argv = [&["bundle", "--json"][..], &same].concat();
+    let made = run_on_a_terminal(&bin, &argv, &env, "Enter passphrase: ", b"TREZOR \n");
+    assert!(matches!(made.code, Some(0 | 4)), "{}", made.stderr);
+    let note = made.stderr.lines().find(|l| l.starts_with(TYPED_ONCE));
+    let note = note.unwrap_or_else(|| panic!("{}", made.stderr));
+    assert!(note.contains("--passphrase - --passphrase-exact"), "{note}");
+    let cards = cards_as_flags(&made.stdout, &["ms1", "mk1", "md1"]);
+    let cards: Vec<&str> = cards.iter().map(String::as_str).collect();
+    let check = [&["--allow-argv-secret", "verify-bundle"][..], &same, &cards].concat();
+    let r = run_on_a_terminal(&bin, &check, &env, "Enter passphrase: ", b"TREZOR \n");
+    assert_eq!(r.code, Some(0), "{check:?}: {}", r.stderr);
+}
+
+/// A verb that reads takes what was typed at the prompt by the same rule as
+/// every other channel (spec 6j J4): the edge spaces go, with a note that names
+/// the prompt; a line of spaces only is refused with the prompt's own remedy.
+#[cfg(target_os = "linux")]
+#[test]
+fn restore_removes_an_edge_space_typed_at_the_prompt_and_says_so() {
+    let bin = assert_cmd::cargo::cargo_bin("mnemonic");
+    let argv = [
+        "restore",
+        "--network",
+        "signet",
+        "--from",
+        "phrase=@env:F687_SEED",
+        "--template",
+        "bip84",
+        "--passphrase",
+        "-",
+    ];
+    let typed = |line: &[u8]| {
+        run_on_a_terminal(
+            &bin,
+            &argv,
+            &[("F687_SEED", SEED)],
+            "Enter passphrase: ",
+            line,
+        )
+    };
+    let note = "mnemonic: the passphrase from the prompt began or ended with spaces, tabs or a \
+                byte-order mark; they were removed.";
+
+    let r = typed(b"TREZOR \n");
+    assert_eq!(r.code, Some(0), "{}", r.stderr);
+    assert_eq!(r.stderr.matches(note).count(), 1, "{}", r.stderr);
+    assert!(
+        r.stdout.contains("master fingerprint: b4e3f5ed"),
+        "{}",
+        r.stdout
+    );
+    assert!(r.echo_after);
+
+    let r = typed(b"   \n");
+    assert_eq!(r.code, Some(8), "{}", r.stderr);
+    assert!(
+        r.stderr
+            .contains("for no passphrase, answer with an empty line."),
+        "{}",
+        r.stderr
+    );
+    assert!(r.stdout.is_empty(), "{}", r.stdout);
+    assert!(r.echo_after);
+
+    // The warning for what cannot be seen still says `from stdin` here.
+    let r = typed(" TRE\u{200b}ZOR\n".as_bytes());
+    assert_eq!(r.code, Some(0), "{}", r.stderr);
+    assert!(
+        r.stderr
+            .contains("warning: --passphrase from stdin contains a zero-width space (U+200B)"),
+        "{}",
+        r.stderr
+    );
 }
 
 /// The multisig template card is checked with other options, and the note says those.

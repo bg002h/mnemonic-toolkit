@@ -217,6 +217,7 @@ mod cli_older_advisory;
 mod cli_output_class;
 mod cli_p3_argv_refusal;
 mod cli_p3_grouping_surface;
+mod cli_passphrase_edge_read;
 mod cli_passphrase_edge_space;
 mod cli_passphrase_line_ends;
 mod cli_past_date;

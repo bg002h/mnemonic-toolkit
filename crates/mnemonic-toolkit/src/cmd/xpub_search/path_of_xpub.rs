@@ -74,6 +74,12 @@ pub struct PathOfXpubArgs {
     #[arg(long, conflicts_with = "passphrase")]
     pub passphrase_stdin: bool,
 
+    /// Use the passphrase exactly as given, also when it begins or ends with a
+    /// space. Without this flag spaces, tabs and a byte-order mark at its ends
+    /// are removed, and a note says so.
+    #[arg(long = "passphrase-exact")]
+    pub passphrase_exact: bool,
+
     /// Target xpub. Accepts any SLIP-0132 prefix (xpub/tpub/ypub/Ypub/zpub/
     /// Zpub/upub/Upub/vpub/Vpub) or an mk1 bech32 card carrying an xpub.
     #[arg(long, value_name = "XPUB-OR-MK1")]
@@ -231,6 +237,7 @@ pub fn run_path_of_xpub<R: Read, W: Write, E: Write>(
     stderr: &mut E,
     no_auto_repair: bool,
 ) -> Result<u8, ToolkitError> {
+    crate::passphrase_input::reading_verb();
     super::candidate_paths::check_account_window(
         args.min_account,
         args.number_of_accounts,
@@ -274,11 +281,14 @@ pub fn run_path_of_xpub<R: Read, W: Write, E: Write>(
         args.passphrase_stdin,
         stderr,
     );
-    let passphrase: Zeroizing<String> = crate::passphrase_input::resolve_or_empty(
+    let passphrase: Zeroizing<String> = crate::passphrase_input::resolve_for_reading(
         args.passphrase.as_deref(),
         args.passphrase_stdin,
+        args.passphrase_exact,
         stdin,
-    )?;
+        stderr,
+    )?
+    .0;
     // Pin passphrase heap pages for handler scope (mirrors derive_child.rs:159).
     let _passphrase_pin = mnemonic_toolkit::mlock::pin_pages_for(passphrase.as_bytes());
 

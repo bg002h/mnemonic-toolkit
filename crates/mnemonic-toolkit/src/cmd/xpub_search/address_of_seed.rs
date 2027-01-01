@@ -98,6 +98,12 @@ pub struct AddressOfSeedArgs {
     #[arg(long, conflicts_with = "passphrase")]
     pub passphrase_stdin: bool,
 
+    /// Use the passphrase exactly as given, also when it begins or ends with a
+    /// space. Without this flag spaces, tabs and a byte-order mark at its ends
+    /// are removed, and a note says so.
+    #[arg(long = "passphrase-exact")]
+    pub passphrase_exact: bool,
+
     /// BIP-39 wordlist language. Defaults to english.
     #[arg(long, default_value = "english")]
     pub language: CliLanguage,
@@ -442,6 +448,7 @@ pub fn run_address_of_seed<R: Read, W: Write, E: Write>(
     stderr: &mut E,
     no_auto_repair: bool,
 ) -> Result<u8, ToolkitError> {
+    crate::passphrase_input::reading_verb();
     run_with_match_limit(args, stdin, stdout, stderr, no_auto_repair, MATCH_CAP)
 }
 
@@ -626,11 +633,15 @@ fn run_with_match_limit<R: Read, W: Write, E: Write>(
         args.passphrase_stdin,
         stderr,
     );
-    let passphrase: Zeroizing<String> = crate::passphrase_input::resolve_or_empty(
+    let read = crate::passphrase_input::resolve_for_reading(
         args.passphrase.as_deref(),
         args.passphrase_stdin,
+        args.passphrase_exact,
         stdin,
+        stderr,
     )?;
+    let passphrase_trimmed = read.1;
+    let passphrase: Zeroizing<String> = read.0;
     let _pp_pin = mnemonic_toolkit::mlock::pin_pages_for(passphrase.as_bytes());
     let passphrase_ref: Option<SecretRef> =
         if args.passphrase_stdin || args.passphrase.as_deref() == Some("-") {
@@ -670,7 +681,8 @@ fn run_with_match_limit<R: Read, W: Write, E: Write>(
         passphrase_supplied: !passphrase.is_empty(),
         passphrase_over_limit: crate::passphrase_input::over_limit(&passphrase).is_some()
             && !passphrase.is_empty(),
-        passphrase_edge: passphrase.starts_with(' ') || passphrase.ends_with(' '),
+        passphrase_edge: crate::passphrase_input::has_edge(&passphrase),
+        passphrase_trimmed,
     };
 
     let mut job = if let Some(text) = descriptor_text {
@@ -715,7 +727,14 @@ struct Ctx<'a> {
     passphrase_over_limit: bool,
     /// `bundle` takes this passphrase with `--passphrase-exact` alone.
     passphrase_edge: bool,
+    /// Spaces, tabs or a byte-order mark at its ends were removed.
+    passphrase_trimmed: bool,
 }
+
+/// What a printed `bundle` command says when the run removed something from the
+/// passphrase: the command makes something, so it refuses what was typed here,
+/// and the flag that its refusal offers would make another wallet.
+const WITHOUT_THEM: &str = "the passphrase was used here without the spaces, tabs or byte-order mark at its ends: give it to this command without them, and do not add --passphrase-exact";
 
 // ---------------------------------------------------------------------------
 // Seed intake
@@ -3110,6 +3129,14 @@ impl Analysis<'_> {
             Some(_) => None,
             None => Some(quoted.clone()),
         };
+        let note = if ctx.passphrase_trimmed && command.is_some() {
+            Some(match note {
+                Some(n) => format!("{n}; {WITHOUT_THEM}"),
+                None => WITHOUT_THEM.to_owned(),
+            })
+        } else {
+            note
+        };
         BundleCmd {
             descriptor: desc,
             command,
@@ -3309,11 +3336,15 @@ impl Analysis<'_> {
                     .map_err(io)?;
                 }
                 (None, Some("passphrase_limit")) => {
+                    let opens = if ctx.passphrase_edge {
+                        "with the seed, this passphrase and --passphrase-exact"
+                    } else {
+                        "with the seed and this passphrase"
+                    };
                     writeln!(
                         out,
                         "  no card can be made for this wallet: `bundle` takes a passphrase of 1 to \
-                         100 printable ASCII characters. `restore` opens the wallet with the seed \
-                         and this passphrase"
+                         100 printable ASCII characters. `restore` opens the wallet {opens}"
                     )
                     .map_err(io)?;
                 }
@@ -3328,6 +3359,9 @@ impl Analysis<'_> {
                     .map_err(io)?;
                     if let Some(c) = cmd {
                         writeln!(out, "  {c}").map_err(io)?;
+                        if ctx.passphrase_trimmed {
+                            writeln!(err, "note: {WITHOUT_THEM}").map_err(io)?;
+                        }
                     }
                 }
             }

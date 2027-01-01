@@ -1411,7 +1411,7 @@ fn printed_command_is_one_that_bundle_takes() {
         let mut env = envs();
         env.push(("PP", pass));
         let target = first(pass, "m/84h/0h/0h/0/0");
-        let args = [
+        let mut args = vec![
             "--phrase",
             "@env:SEED_A",
             "--target-address",
@@ -1419,6 +1419,10 @@ fn printed_command_is_one_that_bundle_takes() {
             "--passphrase",
             "@env:PP",
         ];
+        // Without it the search removes the space at the end (spec 6j J4).
+        if pass.ends_with(' ') {
+            args.push("--passphrase-exact");
+        }
         let o = run_with(&[&args[..], &["--json"]].concat(), &env, None);
         assert_eq!(o.code, 0, "{}", o.stderr);
         let v = o.json();

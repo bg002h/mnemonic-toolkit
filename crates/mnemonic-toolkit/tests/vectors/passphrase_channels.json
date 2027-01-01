@@ -13,7 +13,8 @@
     "When the passphrase is read from stdin and stdin is a TERMINAL, 'Enter passphrase: ' is printed on stderr first, echo is switched off where the terminal allows, and one line is read. On a non-terminal nothing is printed (every case below runs with piped stdin, so none may print a prompt).",
     "Only the exact value - is the stdin channel. As a separate argument, a value beginning with '-' other than '-' itself (e.g. '- ') is a usage error, exit 64 (F-691); spell it --passphrase=<value> to pass it literally.",
     "The same rule applies, with its own flag names and prompt, to --bip38-passphrase / --bip38-passphrase-stdin and --decrypt-password / --decrypt-password-stdin (mnemonic-toolkit); those are covered by the toolkit's tests, not by these fingerprint vectors.",
-    "one stdin per invocation: --passphrase - or --passphrase-stdin beside another input read from stdin is refused before anything is read."
+    "one stdin per invocation: --passphrase - or --passphrase-stdin beside another input read from stdin is refused before anything is read.",
+    "These cases pin the channel; a value with a space, a tab or a byte-order mark at an end needs --passphrase-exact. Without it a verb that reads removes those characters and a verb that makes something refuses them."
   ],
   "note_env_newline": "Changed by F-687 (operator, 2026-09-25: no existing wallets to preserve): before, mnemonic-toolkit took @env:VAR verbatim, so VAR=TREZOR\\n derived 48efb44f while TREZOR\\n on stdin derived b4e3f5ed. All three private forms now share one byte rule.",
   "argv_note": "warning: secret material on argv (--passphrase) — read it privately with --passphrase - or --passphrase-stdin (stdin), or --passphrase @env:VAR (environment variable)",

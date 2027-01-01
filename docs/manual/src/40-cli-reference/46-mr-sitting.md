@@ -207,8 +207,9 @@ An answer made of nothing else reads "the passphrase held only spaces,
 tabs or a byte-order mark, so it was not used.", and in place of "If they
 are only a slip, type it again without them." it reads "Type your
 passphrase here, or press Enter alone for none." (where none is allowed)
-or "Type your passphrase here." (where it is not). `mr-sitting root` and
-`child` refuse such a passphrase instead.
+or "Type your passphrase here." (where it is not). `mr-sitting root`, and
+`child` without `--check`, refuse such a passphrase instead; `child --check`
+removes those characters, with a note.
 
 #### Full-screen input at every prompt
 
@@ -712,7 +713,7 @@ mr-sitting child [--check] --network <net> [--letters <L,…>] [MR1_CARD]... [--
 | `--check` | Check the root's children against the card's seats and print no words (needs a card) |
 | `--letters <L,…>` | The letters to print or check, B to P, comma-separated (default: with a card, every letter of its seats but A and the hot seat's; without a card, the letters the plate names) [possible values: B, C, D, E, F, G, H, I, J, K, L, M, N, O, P] |
 | `--card <mr1>` | With --check and a card: another card of this set's chain, one card per value (a chunked card's strings in one value, separated by spaces); repeat for each card |
-| `--passphrase-exact` | Take the passphrase exactly as typed, a space or tab at its start or end included (without this, such a passphrase is refused); `--check` always takes it as typed |
+| `--passphrase-exact` | Take the passphrase exactly as typed, a space or tab at its start or end included (without this, such a root passphrase is refused; with `--check`, and at the question for a grown seed's own passphrase, those characters are removed, with a note) |
 | `--best-effort-memory` | Go on even if mr-sitting's memory cannot be locked in RAM: this computer can then write the seeds in its memory to its disk (swap). Without it, a failed lock asks ST-HARD-05 (on `main`, ST-HARD-12), or stops with ST-HARD-09 when the input is not a terminal |
 | `-h, --help` | Print help |
 

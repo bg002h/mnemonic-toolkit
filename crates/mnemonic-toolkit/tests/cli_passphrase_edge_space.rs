@@ -10,7 +10,7 @@ use std::process::Output;
 
 const PHRASE: &str =
     "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about";
-const EDGE: &str = "begins or ends with spaces, tabs or a byte-order mark, so it was not used. Remove them; or, if they are part of the passphrase, give --passphrase-exact.";
+const EDGE: &str = "begins or ends with spaces, tabs or a byte-order mark, so it was not used. Remove them; or, if they are part of the passphrase, give --passphrase-exact, here and every time this passphrase is read.";
 const ONLY: &str = "held only spaces, tabs or a byte-order mark. To use them as the passphrase, give --passphrase-exact; for no passphrase, leave out ";
 
 const BUNDLE: &[&str] = &[
@@ -187,7 +187,7 @@ fn reading_verbs_take_it_and_name_what_cannot_be_seen() {
         let err = String::from_utf8_lossy(&o.stderr);
         assert!(err.contains(want), "{err}");
     }
-    for pw in ["TR\u{c9}SOR\n", "TREZOR\n", "TREZOR \n"] {
+    for pw in ["TR\u{c9}SOR\n", "TREZOR\n"] {
         let o = run(restore, &["--passphrase-stdin"], "", pw);
         let err = String::from_utf8_lossy(&o.stderr);
         assert_eq!(o.status.code(), Some(0), "{pw:?}: {err}");

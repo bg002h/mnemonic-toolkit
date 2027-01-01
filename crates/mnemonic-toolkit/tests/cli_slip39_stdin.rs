@@ -389,6 +389,8 @@ fn stdin_passphrase_stdin_preserves_trailing_whitespace_r0_note_2() {
             &shares[1],
             "--passphrase",
             pp_with_trailing_space,
+            // Without this `combine` removes the space (§6j J4).
+            "--passphrase-exact",
             "--to",
             "phrase",
             "--language",

@@ -751,6 +751,81 @@ fn ser(p: &Psbt) -> Vec<u8> {
     p.serialize()
 }
 
+/// `verify-nonce` reads its passphrase (uniformity spec §6j J4): the spaces at
+/// its ends are removed with a note unless `--passphrase-exact`.
+#[test]
+fn passphrase_edge_is_removed_and_said() {
+    let m = bip39::Mnemonic::from_entropy(&hex::decode(ENTROPY).unwrap()).unwrap();
+    let master = Xpriv::new_master(bitcoin::NetworkKind::Test, &m.to_seed("TREZOR")).unwrap();
+    let sk = master.derive_priv(&secp(), &path(P0)).unwrap().private_key;
+    let mut fx = Fx::new(vec![Kind::Wpkh(Key::Cos(1))], 0);
+    let spk = ScriptBuf::new_p2wpkh(&pk_of(&sk).wpubkey_hash().unwrap());
+    let f0 = funding(0, &spk);
+    fx.psbt.unsigned_tx.input[0].previous_output.txid = f0.compute_txid();
+    let inp = &mut fx.psbt.inputs[0];
+    inp.witness_utxo = Some(f0.output[0].clone());
+    inp.non_witness_utxo = Some(f0);
+    inp.bip32_derivation.clear();
+    inp.bip32_derivation
+        .insert(pk_of(&sk).inner, (master.fingerprint(&secp()), path(P0)));
+    let op = ser(&fx.psbt);
+    let h = SighashCache::new(&fx.psbt.unsigned_tx)
+        .p2wpkh_signature_hash(0, &spk, Amount::from_sat(100_000), EcdsaSighashType::All)
+        .unwrap();
+    let sig = sign_at(&Message::from_digest(h.to_byte_array()), &sk, 0);
+    fx.psbt.inputs[0].partial_sigs.insert(
+        pk_of(&sk),
+        bitcoin::ecdsa::Signature {
+            signature: sig,
+            sighash_type: EcdsaSighashType::All,
+        },
+    );
+
+    let files = Files::new();
+    let dev = files.put("dev.psbt", &ser(&fx.psbt));
+    let op = files.put("op.psbt", &op);
+    let go = |stdin: &str, extra: &[&str]| {
+        Command::cargo_bin("mnemonic")
+            .unwrap()
+            .args(["verify-nonce", "--from", "entropy=@env:E"])
+            .args(["--psbt", &dev, "--unsigned-psbt", &op])
+            .args(["--variant", "rfc6979", "--passphrase-stdin"])
+            .args(extra)
+            .env("E", ENTROPY)
+            .write_stdin(stdin.to_owned())
+            .output()
+            .unwrap()
+    };
+    let note = "mnemonic: the passphrase from stdin began or ended with spaces, tabs or a byte-order mark; they were removed. If they are part of the passphrase, give --passphrase-exact; it then keeps them on every passphrase of this command.\n";
+    let text = |b: &[u8]| String::from_utf8_lossy(b).into_owned();
+
+    let clean = go("TREZOR\n", &[]);
+    let err = text(&clean.stderr);
+    assert_eq!(clean.status.code(), Some(0), "{err}");
+    assert!(!err.contains("they were removed"), "{err}");
+
+    let spaced = go("TREZOR \n", &[]);
+    let err = text(&spaced.stderr);
+    assert_eq!(spaced.status.code(), Some(0), "{err}");
+    assert_eq!(text(&spaced.stdout), text(&clean.stdout));
+    assert_eq!(err.matches(note).count(), 1, "{err}");
+
+    let exact = go("TREZOR \n", &["--passphrase-exact"]);
+    let err = text(&exact.stderr);
+    assert_eq!(exact.status.code(), Some(2), "{err}");
+    assert!(text(&exact.stdout).contains("not-this-seed"));
+    assert!(!err.contains("they were removed"), "{err}");
+
+    let nothing = go("   \n", &[]);
+    let err = text(&nothing.stderr);
+    assert_eq!(nothing.status.code(), Some(8), "{err}");
+    assert!(nothing.stdout.is_empty(), "{}", text(&nothing.stdout));
+    assert!(
+        err.contains("error: the passphrase from stdin held only spaces, tabs or a byte-order mark. To use them as the passphrase, give --passphrase-exact; for no passphrase, leave out --passphrase-stdin."),
+        "{err}"
+    );
+}
+
 const P0: &str = "m/84h/1h/0h/0/0";
 const P1: &str = "m/84h/1h/0h/0/1";
 const P2: &str = "m/86h/1h/0h/0/0";
