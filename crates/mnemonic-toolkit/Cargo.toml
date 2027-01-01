@@ -97,9 +97,10 @@ md-codec = { git = "https://github.com/bg002h/descriptor-mnemonic", rev = "06020
 # exported argv classifier (`mt_cli::argv`). Both crates come from the PUBLIC
 # bg002h/mnemonic-transaction repository, by COMMIT for the reason md-codec is
 # (the offline repro build's `[source]` stanza is keyed on `git+URL?rev=`).
-# Neither is on crates.io. They add no crate the tree did not already hold
-# (mnemonic-io-lib 0.1.7, bitcoin 0.32, clap 4, serde_json; mt-codec needs
-# bitcoin and thiserror).
+# Neither is on crates.io. They bring one crate the tree would not otherwise
+# hold: mnemonic-io-lib 0.1.x, which mt-cli 0.7.0 asks for beside the 0.2.0
+# below. Their other dependencies are bitcoin 0.32, clap 4 and serde_json;
+# mt-codec needs bitcoin and thiserror.
 #
 # PINNED to mnemonic-transaction commit 4472fb3e (the release commit of tag
 # `mt-cli-v0.7.0`, mt-codec 0.6.0; before it 4cbe6bc3, the tag
@@ -121,7 +122,7 @@ wc-codec = { path = "../wc-codec" }
 # every git source it tolerates. A registry pin is anchored by cargo itself
 # against an immutable tarball on every build, so this crate needs no grounding
 # at all and the gate's unanchored set stays exactly one (miniscript).
-mnemonic-io-lib = "0.1.7"
+mnemonic-io-lib = "0.2.0"
 aes = "0.8"
 base64 = "0.22"
 cbc = "0.1"
