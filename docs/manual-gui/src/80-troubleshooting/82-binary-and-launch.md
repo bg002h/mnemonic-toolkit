@@ -66,8 +66,9 @@ refuse the channel spellings the GUI writes (for example `ms derive
 
 The installer supplies `mnemonic-toolkit-v0.119.0` (the GUI shows
 `Pinned: mnemonic 0.118.0`), `descriptor-mnemonic-md-cli-v0.30.0`
-(`Pinned: md 0.29.0`), `ms-cli-v0.29.0` (`Pinned: ms 0.28.0`) and
-`mk-cli-v0.27.0` (`Pinned: mk 0.26.0`). Check an installed program with
+(`Pinned: md 0.29.0`), `ms-cli-v0.29.0` (`Pinned: ms 0.28.0`),
+`mk-cli-v0.27.0` (`Pinned: mk 0.26.0`) and `v0.20.0` of
+`mnemonic-engrave` (`Pinned: me 0.19.0`). Check an installed program with
 `--version`.
 
 When recovering a wallet, a space or tab at either end of a passphrase
