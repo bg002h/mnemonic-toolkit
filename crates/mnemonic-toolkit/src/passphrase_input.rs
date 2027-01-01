@@ -597,8 +597,13 @@ pub(crate) fn origin_of_mandatory(
 ) -> Option<PassphraseOrigin> {
     let mut o = origin(value, stdin_flag)?;
     o.none = match o.from.as_str() {
-        "the command line" => "give --passphrase \"\"",
         "the prompt" => o.none,
+        // Stdin and `@env:VAR` can hold an empty value. A descriptor that
+        // holds one is refused as holding nothing, so it gets the command
+        // line's remedy.
+        from if from == "the command line" || from.starts_with("descriptor ") => {
+            "give --passphrase \"\""
+        }
         _ => "give an empty value",
     };
     Some(o)

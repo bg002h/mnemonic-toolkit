@@ -559,6 +559,24 @@ fn passphrase_of_xpub_remedies() {
     for o in [empty_env, run_v(&empty_argv, &[], "")] {
         assert_ne!(o.status.code(), Some(64), "{}", text(&o.stderr));
     }
+    // A descriptor that holds an empty value is refused as one that gave
+    // nothing, so the remedy is the command line's.
+    #[cfg(unix)]
+    {
+        let o = Command::new("/bin/sh")
+            .args(["-c", r#"exec "$0" "$@" 3<&0"#])
+            .arg(assert_cmd::cargo::cargo_bin("mnemonic"))
+            .args(with(&base, &["--passphrase", "@fd:3"]))
+            .env("PH", PHRASE)
+            .write_stdin("   \n")
+            .output()
+            .unwrap();
+        ends(&o, "for no passphrase, give --passphrase \"\".");
+        // As printed, without `--allow-argv-secret`: the search runs and
+        // finds nothing, since the target holds `TREZOR`.
+        let printed = run_v(&with(&base, &["--passphrase", ""]), &[], "");
+        assert_eq!(printed.status.code(), Some(1), "{}", text(&printed.stderr));
+    }
 }
 
 #[test]
