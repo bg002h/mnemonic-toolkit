@@ -721,9 +721,8 @@ BlueWallet writes a cosigner's own path in a comment line,
 only; the others keep the path of the `Derivation:` line.
 
 `Sorted: False` (Jade) keeps the key order of the file: the wallet is
-`multi(...)`, not `sortedmulti(...)`. If you made cards from such a file with
-an earlier release, import it again and compare the first address with your
-Jade. `BlindingKey:` (the same wallet on Liquid) gives a warning: the cards do
+`multi(...)`, not `sortedmulti(...)`. `BlindingKey:`
+(the same wallet on Liquid) gives a warning: the cards do
 not hold it.
 
 A line that the reader does not know stops the import and is named
@@ -959,9 +958,8 @@ fields are ignored. To see the seed, run
 password.
 
 When the key and the path name different script types, a warning says so, and
-the key decides; compare the first address with the one Electrum shows. If you
-made cards from a file with a plain `xpub` with an earlier release, import it
-again. The fingerprint in Coldcard's Electrum files (`ckcc_xfp`) is read where
+the key decides; compare the first address with the one Electrum shows.
+The fingerprint in Coldcard's Electrum files (`ckcc_xfp`) is read where
 `root_fingerprint` is absent.
 
 ### Refusal stderr templates

@@ -5356,7 +5356,7 @@ re-cutting; 32 a file or device failed.*
 | `0` | all chunks already valid (no repair applied; input echoed to stdout unchanged); also a clean but INCOMPLETE mk1 or md1 chunk set (a lone chunk of a larger card), echoed; for md1 a stderr line says the set is incomplete; also a clean distributed `ms1` share of a K-of-N set (see [ms1 shares](#mnemonic-repair-ms1-shares) below) |
 | `16` | at least one chunk corrected AND self-verified (`REPAIR_APPLIED`) — mk1 (full `chunk_set_id` group reassembles) / **chunked** md1 (multi-chunk, or chunked-of-1 — content-id check passes), incl. a unique full-checksum `--max-indel` recovery that re-validates by reassembly (a non-chunked md1 indel cannot reassemble, so it is not among these — it exits 2); stdout = repair report + corrected chunks; also **a corrected mk1 or md1 chunk set that is INCOMPLETE** (a lone chunk of a larger card, or fewer chunks than the card's count): each chunk is corrected on its own and printed, and the rest of the set verifies the correction when it is reassembled, so it is not a no-oracle correction. An md1 set with a repeated index, an index past its count or more chunks than its count is not an incomplete set: it exits `2`; nor are mk1 short groups under different `chunk_set_id`s that together cover every index of one size (`2`, below) |
 | `20` | ambiguous (multiple `--max-indel` candidates), **or a candidate required ≥1 substitution with no self-oracle** — **every `--ms1` substitution correction (Cycle F — see [ms1 substitution-correction demotion](#mnemonic-repair-ms1-substitution-demotion) below)**, **every non-chunked `--md1` single-string correction (v0.86.0 — see [md1 non-chunked demotion](#mnemonic-repair-md1-non-chunked-demotion) below)** — verify each before trusting; all candidates are printed |
-| `22` | 16 + 4 + 2: a correction was applied, nothing checks it a second time, and this release cannot read the corrected string. This is an `ms1` whose payload does not decode or that is the secret share (index `s`) of a K-of-N set, a non-chunked `md1` or single-string `mk1` that does not decode, a corrected `mk1` chunk whose chunk header does not parse, or strings or a chunk set the version rule refuses (see [Strings of an unread version](#mnemonic-repair-md1-unreadable-version) below). The corrected string is still printed, with a `repair: error:` line on stderr (refused versions print `repair: corrected, but …` instead). `ms repair`, `md repair` and `mk repair` exit `22` on the same strings. If the reason is `md1 version N is not one this release reads (it reads 1)`, the card is from an earlier release, not a bad card: **keep it**, with the corrected strings, and read it with the programs that made it; this release has not checked the correction |
+| `22` | 16 + 4 + 2: a correction was applied, nothing checks it a second time, and this release cannot read the corrected string. This is an `ms1` whose payload does not decode or that is the secret share (index `s`) of a K-of-N set, a non-chunked `md1` or single-string `mk1` that does not decode, a corrected `mk1` chunk whose chunk header does not parse, or strings or a chunk set the version rule refuses (see [Strings of an unread version](#mnemonic-repair-md1-unreadable-version) below). The corrected string is still printed, with a `repair: error:` line on stderr (refused versions print `repair: corrected, but …` instead). `ms repair`, `md repair` and `mk repair` exit `22` on the same strings.  |
 | `2` | unrepairable (per-chunk `RepairError`; e.g. `TooManyErrors`, `HrpMismatch`, `ReservedInvalidLength`, `UnsupportedCodeVariant`, or `--max-indel` exhausted without a recovery; strings of an unread version that need no correction or cannot be corrected); **or clean strings that are not a card** (nothing to correct, and the card does not decode: a clean mk1 string whose chunk header does not parse, a clean `ms1` secret share at index `s`) **or (mk1) chunks that are not one card's set** (an index given twice, an index outside the set, more chunks than the set declares, or chunks that disagree on its size; or short groups under different `chunk_set_id`s that declare one size and together cover every index of it, a suspected miscorrection of a set id or chunks of two cards mixed, clean or corrected; the reason is on stderr) **or (mk1 only, Cycle E) a COMPLETE corrected chunk set that fails cross-chunk reassembly** (`SetReassemblyMismatch` — the correction aliased to a different, wrong card; auto-repair does NOT apply it); also an mk1 card that breaks a key rule (for example a depth-0 key with a parent fingerprint), clean or corrected: the reason is on stderr and nothing is printed. See [mk1 set-level re-verify](#mnemonic-repair-mk1-set-level-reverify) |
 | `32` | a file, stdin or stdout failed (stdout failure adds 32 to the code above) |
 | `64` | a bad command line; nothing ran |
@@ -5371,10 +5371,9 @@ with a `note:` that names `mnemonic repair`. An `mk1` string is corrected while 
 read, up to four characters; for one that has more wrong, or some missing or added,
 the `note:` says so.
 
-A clean `md1` card of an earlier release also ends with `2`, with
-`md1 version N is not one this release reads (it reads 1)`. It is not
-damaged: **keep it**, and read it with the programs that made it. A
-`note:` line says so (see [Strings of an unread
+A clean `md1` card of another format version also ends with `2`, with
+`md1 version N is not one this release reads (it reads 1)`, and a `note:`
+line follows (see [Strings of an unread
 version](#mnemonic-repair-md1-unreadable-version)).
 
 **Every group is decided before anything is printed.** A call that
@@ -5635,10 +5634,6 @@ demotion](#mnemonic-repair-md1-non-chunked-demotion), which exits `20`),
 and the corrected string is not a card this release reads (2). `md repair`
 exits `22` on the same card.
 
-An `md1` card of an earlier release is one of these. It is not a bad card:
-**keep it**, with the corrected strings, and read it with the programs that
-made it. This release has not checked the correction.
-
 After a refusal of an `md1` version, here and on every other command of
 `mnemonic`, one `note:` line follows on stderr:
 
@@ -5701,9 +5696,7 @@ Three more fields follow `verdict`, each absent unless it applies, as
   unread version](#mnemonic-repair-md1-unreadable-version)) at
   exit `22`: the corrected string is not a card (`kind` names the
   codec's error, for example `IsShareNotSingleString` or
-  `WireVersionMismatch`; `WireVersionMismatch` on an `md1` card of an
-  earlier release does not mean a bad card: **keep it**, and read it with
-  the programs that made it);
+  `WireVersionMismatch`);
 - `"incomplete": true` for an incomplete mk1 or md1 chunk set (exit `0`
   or `16`);
 - `"share": {"threshold": <k>, "index": "<i>"}` for a distributed

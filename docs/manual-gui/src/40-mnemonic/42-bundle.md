@@ -663,10 +663,7 @@ program shows it, or on the wallet's `md1` card: on the `md` tab pick
 [`Decode`](#md-decode), paste the card's strings into `strings` and
 click **Run**. The number is the one just after `multi(`,
 `sortedmulti(`, `multi_a(` or `sortedmulti_a(`: `sortedmulti(2,…)` needs
-two signatures. If `md` answers that the card's version is not one it
-reads, the card is from an earlier release: keep it, and read the number
-from the descriptor or with the program that made the card (see
-[Older cards](#older-cards)).
+two signatures.
 
 If the number is lower than you meant, making new cards does not repair
 the wallet: it keeps its addresses and its number. Make a new wallet
