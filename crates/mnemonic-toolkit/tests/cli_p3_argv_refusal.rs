@@ -394,6 +394,7 @@ fn the_refusal_carries_the_history_text() {
         "history text",
     );
     let history = crate::history_text::text("mnemonic", std::env::consts::OS).join("\n      ");
+    assert_eq!(stderr.matches("If your zsh history file").count(), 1);
     assert!(stderr.contains(&format!("\n      {history}\n")), "{stderr}");
     for old in [
         "sed -i",
