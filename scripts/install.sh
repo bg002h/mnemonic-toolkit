@@ -50,22 +50,22 @@ set -eu
 component_info() {
     case "$1" in
         mnemonic)
-            echo "mnemonic-toolkit|https://github.com/bg002h/mnemonic-toolkit|mnemonic-toolkit-v0.118.0|mnemonic|"
+            echo "mnemonic-toolkit|https://github.com/bg002h/mnemonic-toolkit|mnemonic-toolkit-v0.119.0|mnemonic|"
             ;;
         md)
-            echo "md-cli|https://github.com/bg002h/descriptor-mnemonic|descriptor-mnemonic-md-cli-v0.29.0|md|cli-compiler"
+            echo "md-cli|https://github.com/bg002h/descriptor-mnemonic|descriptor-mnemonic-md-cli-v0.30.0|md|cli-compiler"
             ;;
         ms)
-            echo "ms-cli|https://github.com/bg002h/mnemonic-secret|ms-cli-v0.28.0|ms|"
+            echo "ms-cli|https://github.com/bg002h/mnemonic-secret|ms-cli-v0.29.0|ms|"
             ;;
         mk)
-            echo "mk-cli|https://github.com/bg002h/mnemonic-key|mk-cli-v0.26.0|mk|"
+            echo "mk-cli|https://github.com/bg002h/mnemonic-key|mk-cli-v0.27.0|mk|"
             ;;
         mt)
             echo "mt-cli|https://github.com/bg002h/mnemonic-transaction|mt-cli-v0.7.0|mt|"
             ;;
         me)
-            echo "mnemonic-engrave|https://github.com/bg002h/mnemonic-engrave|v0.19.0|me|"
+            echo "mnemonic-engrave|https://github.com/bg002h/mnemonic-engrave|v0.20.0|me|"
             ;;
         mnemonic-gui)
             echo "mnemonic-gui|https://github.com/bg002h/mnemonic-gui|mnemonic-gui-v0.78.0|mnemonic-gui|"

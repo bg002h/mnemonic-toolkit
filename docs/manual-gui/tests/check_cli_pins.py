@@ -18,8 +18,11 @@ One source for the CLI versions the GUI manual names: the toolkit installer.
       GUI tag itself can never be ahead. While any entry exists, the manual
       must carry the `{#installer-ahead}` section that tells the reader, and
       it must not carry it otherwise.
-      The GUI's other three CLIs (mt, me, mr) are checked too: mt and me must
-      equal the installer's pins; mr (private, not installed) must be named.
+      The GUI's other three CLIs (mt, me, mr) are checked too. me may be
+      declared in [installer-ahead] (`me-tag-implied`, a bare `vX.Y.Z` tag)
+      under the same rules; undeclared, it must equal the installer's pin.
+      mt must equal the installer's pin; mr (private, not installed) must be
+      named.
   (b) Every CLI version the manual's prose names -- `mnemonic-toolkit-v0.13.0`,
       `ms-cli v0.2.1`, `Pinned: md 0.11.0`, `toolkit 0.104.0`, ... -- must
       equal that CLI's pin in pinned-upstream.toml (or its [installer-ahead]
@@ -78,6 +81,11 @@ def version_key(tag: str) -> tuple[int, ...]:
     return tuple(int(x) for x in version_of(tag).split("."))
 
 
+def bare_version_key(tag: str) -> tuple[int, ...]:
+    """mnemonic-engrave tags are a bare `vX.Y.Z`."""
+    return tuple(int(x) for x in tag.removeprefix("v").split("."))
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--manual-dir", required=True, help="docs/manual-gui")
@@ -116,9 +124,10 @@ def main() -> int:
             if tags != [expected]:
                 errs.append(f"{a.workflow}: {cli} needs one install pinned to {expected}, found {tags}")
     ahead = toml.get("installer-ahead", {})
+    may_be_ahead = sorted([*IMPLIED_KEY.values(), "me-tag-implied"])
     for key in ahead:
-        if key not in IMPLIED_KEY.values():
-            errs.append(f"pinned-upstream.toml [installer-ahead] {key}: not one of {sorted(IMPLIED_KEY.values())}")
+        if key not in may_be_ahead:
+            errs.append(f"pinned-upstream.toml [installer-ahead] {key}: not one of {may_be_ahead}")
     manual_tag: dict[str, str] = {}
     for cli in CLIS:
         key = IMPLIED_KEY[cli]
@@ -136,8 +145,8 @@ def main() -> int:
         elif got != pins[cli]:
             errs.append(f"pinned-upstream.toml [manual-gui] {key} = {got}, but install.sh pins {pins[cli]}")
     # The three CLIs the GUI v0.67.0 added. mt and me are installed by the
-    # installer, so their tags must equal its pins (no [installer-ahead] for
-    # them). mr is private with no release archive, so the installer has no pin
+    # installer, so their tags must equal its pins; only me may instead be
+    # declared ahead in [installer-ahead], under the rules above. mr is private with no release archive, so the installer has no pin
     # for it: its row must exist and name an `mr-cli-v...` tag.
     by_pkg = {m.group(1): m.group(2) for m in re.finditer(
         r'echo "([a-z-]+)\|https://[^|"]+\|([^|"]+)\|[^|"]*\|[^"]*"', Path(a.install_sh).read_text())}
@@ -147,6 +156,15 @@ def main() -> int:
             errs.append(f"pinned-upstream.toml [manual-gui] {key} is missing")
         elif pkg not in by_pkg:
             errs.append(f"cannot read the {pkg} pin from {a.install_sh}")
+        elif key == "me-tag-implied" and key in ahead:
+            decl, pin = ahead[key], by_pkg[pkg]
+            if got == pin:
+                errs.append(f"pinned-upstream.toml [installer-ahead] {key} = {decl} is stale: install.sh pins {pin}, "
+                            f"the same as [manual-gui]; remove the entry")
+            elif decl != pin:
+                errs.append(f"pinned-upstream.toml [installer-ahead] {key} = {decl}, but install.sh pins {pin}")
+            elif bare_version_key(decl) <= bare_version_key(got):
+                errs.append(f"pinned-upstream.toml [installer-ahead] {key} = {decl} is not newer than [manual-gui] {got}")
         elif got != by_pkg[pkg]:
             errs.append(f"pinned-upstream.toml [manual-gui] {key} = {got}, but install.sh pins {by_pkg[pkg]}")
     mr_tag = toml["manual-gui"].get("mr-cli-tag-implied")
@@ -200,7 +218,10 @@ def main() -> int:
     if ahead and len(ahead_section) == 1:
         body = "\n".join(ahead_text)
         for key, decl in ahead.items():
-            if decl not in body:
+            # A bare `vX.Y.Z` must not be satisfied by another tag's tail.
+            named = (re.search(rf"(?<![\w.-]){re.escape(decl)}(?![\w-]|\.\d)", body)
+                     if key == "me-tag-implied" else decl in body)
+            if not named:
                 errs.append(f"the {{#installer-ahead}} section does not name {decl} ([installer-ahead] {key}); "
                             f"it must tell the reader about every CLI the installer runs ahead on")
     if not ahead and ahead_section:

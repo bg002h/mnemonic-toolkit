@@ -11,9 +11,14 @@ integrating mk1 into a non-toolkit pipeline.
 
 `mk-cli` ships in the `bg002h/mnemonic-key` repo as a separate
 binary alongside the `mk-codec` library; install with
-`cargo install --locked --git https://github.com/bg002h/mnemonic-key --tag mk-cli-v0.26.0 mk-cli`.
+`cargo install --locked --git https://github.com/bg002h/mnemonic-key --tag mk-cli-v0.27.0 mk-cli`.
 
 Every subcommand below accepts `--help` (`-h`) for inline help.
+
+> **Writing a file on Windows.** Choose a folder only you can open before using
+> `--out FILE`. A new file inherits its folder's permissions. The owner-only
+> mode `0600` described here applies on Unix. On Windows you may see
+> `Warning: owner-only file permissions cannot be enforced here. Use a private destination.`
 
 ## A secret on the command line {#mk-argv-secret}
 
@@ -63,7 +68,7 @@ mk encode --xpub <XPUB> --origin-path <PATH> (--origin-fingerprint <HEX> | --pri
 | `--from-md1-set <FILE>` | repeatable; read md1 strings from FILE (what `md encode --out` writes) and name their wallets exactly as repeated `--from-md1` does; lines that are not md1 strings (the `chunk-set-id:` header, blanks, `#` comments) are skipped; a leading byte-order mark is removed and CRLF line ends are read as LF; any other carriage return or line-break character, or a byte-order mark after the first character, is refused (exit 2) naming the line. `-` reads stdin; a file named `-` is `./-`. |
 | `--keys <FILE>` | mint ONE card per key record in FILE (`-` for stdin) instead of the single card described by `--xpub`/`--origin-path`; each record is BIP-380 origin notation `[fingerprint/path]xpub` on its own line; blanks and `#` comments ignored; a leading byte-order mark is removed and CRLF line ends are read as LF; a CR-only file, any other carriage return or line-break character, or a byte-order mark after the first character, is refused (exit 2) naming the line |
 | `--in <FILE>` | read the key records from FILE (`-` for stdin) — the same reader `--keys` uses; the two are mutually exclusive |
-| `--out <FILE>` | write the mk1 artifact to FILE, created `0600`, instead of stdout; the file holds exactly what stdout would without `--json` (grouped under `--group-size`); with `--json` the file still gets the mk1 string(s) and the JSON goes to stdout; overwrites an existing file (operator ruling 2026-08-26). The new contents go to a temporary `FILE.<pid>.<n>.tmp` beside FILE that then replaces it, so a failed write leaves an existing FILE unchanged, FILE's directory must be writable, and a run killed mid-write can leave that owner-only temporary behind. A symlink is followed and its target replaced. Replacing an existing file prints `mk: replaced <FILE>` on stderr. `--out -` is stdout (with `--json` it is refused, exit `64`); a file named `-` is `./-`. FILE may not be one of the inputs (`--in`, `--keys`, `--from-md1-set`): that is refused (exit `8`) before anything is read or written; stdin read through `-` counts only when FILE names stdin's own stream (`/dev/stdin`, `/dev/fd/0`). From mk-cli v0.20.0, a standard-stream name (`/dev/stdout`, `/dev/fd/1`, `/dev/fd/N`) is compared by the open descriptor, not by its path, so FILE naming the redirected stdout is refused (exit `8`) when that stream is the same regular file as an input; macOS reports such a name as a device, so a path comparison alone missed it. From mk-cli v0.22.0, a FIFO another user owns, a FIFO of your own that gives group or other any access (make one with `mkfifo -m 600`), and a character device that neither you nor root owns are refused (exit `32`) |
+| `--out <FILE>` | write the mk1 artifact to FILE, created with mode `0600` on Unix, instead of stdout; the file holds exactly what stdout would without `--json` (grouped under `--group-size`); with `--json` the file still gets the mk1 string(s) and the JSON goes to stdout; overwrites an existing file (operator ruling 2026-08-26). The new contents go to a temporary `FILE.<pid>.<n>.tmp` beside FILE that then replaces it, so a failed write leaves an existing FILE unchanged, FILE's directory must be writable, and a run killed mid-write can leave that owner-only temporary behind. A symlink is followed and its target replaced. Replacing an existing file prints `mk: replaced <FILE>` on stderr. `--out -` is stdout (with `--json` it is refused, exit `64`); a file named `-` is `./-`. FILE may not be one of the inputs (`--in`, `--keys`, `--from-md1-set`): that is refused (exit `8`) before anything is read or written; stdin read through `-` counts only when FILE names stdin's own stream (`/dev/stdin`, `/dev/fd/0`). From mk-cli v0.20.0, a standard-stream name (`/dev/stdout`, `/dev/fd/1`, `/dev/fd/N`) is compared by the open descriptor, not by its path, so FILE naming the redirected stdout is refused (exit `8`) when that stream is the same regular file as an input; macOS reports such a name as a device, so a path comparison alone missed it. From mk-cli v0.22.0, a FIFO another user owns, a FIFO of your own that gives group or other any access (make one with `mkfifo -m 600`), and a character device that neither you nor root owns are refused (exit `32`) |
 | `--privacy-preserving` | emit without master fingerprint; mutually exclusive with `--origin-fingerprint`; a single-card encode needs one of the two (exit 64 otherwise) |
 | `--accept-coin-type-mismatch` | go on when an origin path's coin type (`0h` or `1h`) disagrees with its key or the network; the output is for the run's network, every path is kept as written, and a warning is printed each time (mk-cli v0.22.0; see [below](#mk-coin-type)) |
 | `--path-exact` | take an origin path as it stands, also when it begins with 44, 45, 48, 49, 84, 86, 87, 352 or 270028 and the purpose, coin type, account (for 270028 the seat), (for 48) script type or (for 352) the step after the account has no hardening mark; without it such a path is refused (exit 2; see [below](#mk-path-marks)) |
@@ -528,7 +533,7 @@ valid one.
 ### Worked example
 
 ```sh
-# A valid mk1 chunk with one character substituted at position 17.
+# A valid mk1 chunk with one character substituted at position 18 (counted from 1 after mk1).
 # This is ONE chunk of a 2-chunk mk1 card — the documented single-plate
 # recovery workflow (only this plate is legible; the sibling chunk is
 # not being supplied) — so the group is INCOMPLETE and the correction

@@ -35,7 +35,7 @@ ms --version
 ```
 
 You should see a version line from each. The installer pins
-`mnemonic 0.118.0`, `md 0.29.0` and `ms 0.28.0` (`install.sh --list`
+`mnemonic 0.119.0`, `md 0.30.0` and `ms 0.29.0` (`install.sh --list`
 prints every pin); an older `mnemonic` uses a different flag set than
 the rest of this guide.
 
