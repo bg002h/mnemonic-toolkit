@@ -8,14 +8,12 @@ GUI; each subcommand becomes a *form*; each flag becomes a *widget*
 the GUI assembles the equivalent argv and invokes the underlying CLI
 as a subprocess, streaming stdout and stderr back into an output panel.
 
-The GUI is **not** a re-implementation. It runs the same binaries the
-CLI manual documents, at the releases this GUI is built against —
+The GUI uses the programs installed on your computer. The installer
+supplies [a newer `mnemonic`](#installer-ahead). This GUI was built against
 `mnemonic-toolkit-v0.118.0`, `descriptor-mnemonic-md-cli-v0.29.0`,
 `ms-cli-v0.28.0`, `mk-cli-v0.26.0`, `mr-cli-v0.1.0-alpha.9`,
 `mt-cli-v0.7.0` and mnemonic-engrave `v0.19.0` (see
-[Version pinning](#version-pinning) for the minimums). Anything the
-CLI does, the GUI exposes the same way; anything the GUI shows in a
-dropdown corresponds 1:1 to a CLI flag value.
+[Version pinning](#version-pinning) for the minimums). A newer program can have options that the GUI does not yet offer.
 
 :::primer
 You can think of the GUI as a *thin overlay*: it has no business

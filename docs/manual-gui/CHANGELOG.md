@@ -8,6 +8,10 @@ numbers.
 
 ## [Unreleased]
 
+The installer supplies `mnemonic-toolkit-v0.119.0`. The GUI keeps its
+0.118.0 pin. Section 82 explains how to preserve significant spaces in
+a passphrase during recovery.
+
 **The installer's `mnemonic` pin moves to `mnemonic-toolkit-v0.117.0`.** `[installer-ahead]` declares it, and §82's *When the installer is ahead of the GUI* section names the one flag the forms do not show, `--path-exact` on Export wallet, and what a GUI user sees differently.
 
 **The manual and the installer move to `mnemonic-gui-v0.75.0` (the key card tie).** The GUI pins the releases that the installer installs (`mr`, which it does not install, at 0.1.0-alpha.7), so the `[installer-ahead]` table and §82's *When the installer is ahead of the GUI* section, described in the entries below, are removed. The pages describe `--tie`, `--untied`, `--accept-tie-mismatch`, `--passphrase-exact`, `--path-exact`, `ms hashlock --random-phrase` and `mr member --next`; `--accept-search-time` is now `--allow-search-time`; the `mt` fields that the forms no longer have are gone.

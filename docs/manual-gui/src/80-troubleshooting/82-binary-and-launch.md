@@ -44,8 +44,8 @@ for this manual. The GUI was built against:
 - `mt-cli-v0.7.0`
 - `v0.19.0` (mnemonic-engrave, for `me`)
 
-The toolkit installer installs these releases, except `mr`, which it does
-not install. Run each binary with
+The installer supplies [a newer `mnemonic`](#installer-ahead) and omits `mr`.
+Run each binary with
 `--version` to compare. The GUI checks
 only before a **Run that carries a secret**: it asks the binary for
 `--version` and refuses the Run unless the binary is the expected CLI
@@ -61,6 +61,19 @@ card. The GUI's secret channels were measured
 against exactly these binaries, so an older release can misread or
 refuse the channel spellings the GUI writes (for example `ms derive
 --passphrase @env:…` before `ms` 0.20). See [Version pinning](#version-pinning).
+
+## When the installer is ahead of the GUI {#installer-ahead}
+
+The GUI shows `Pinned: mnemonic 0.118.0`. The installer supplies
+`mnemonic-toolkit-v0.119.0`. Check the installed program with
+`mnemonic --version`.
+
+When recovering a wallet, a space or tab at either end of a passphrase
+can change which wallet opens. In 0.119.0, `restore`, `verify-bundle`,
+`verify-nonce`, `slip39 combine` and `xpub-search` trim these characters
+and tell you. If they belong to the passphrase, use the command line
+with `--passphrase-exact` each time. Check the wallet against an address
+you recorded earlier.
 
 ## When the GUI is older than the CLI
 
