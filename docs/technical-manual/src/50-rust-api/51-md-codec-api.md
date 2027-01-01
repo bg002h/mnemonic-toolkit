@@ -1,7 +1,7 @@
 # md-codec Rust API
 
 > **Version note.** This chapter documents `md-codec` **v0.32.0**. The current
-> release is newer: the toolkit builds against md-codec 0.54.0 (its
+> release is newer: the toolkit builds against md-codec 0.56.0 (its
 > `Cargo.lock`), whose wire format differs from the one tabled here: the version is
 > the first 5 bits, `Header::VERSION` is 1 and the chunk header is 38 bits (§II.1).
 > The API has changed since v0.32.0 too; check the crate's own
@@ -221,7 +221,7 @@ Error taxonomy (43 variants; full table in §V.1.4). Two public types:
 | Item | Signature | Semantics | Source |
 |---|---|---|---|
 | `Header`\index{Header (md-codec)} | `pub struct Header { pub version: u8, pub divergent_paths: bool }` | 4-bit version + 1 bit | `header.rs::Header` |
-| `Header::WF_REDESIGN_VERSION`\index{Header::WF\_REDESIGN\_VERSION} | `pub const WF_REDESIGN_VERSION: u8 = 4;` | v0.30 version literal | `header.rs::Header` at `md-codec-v0.32.0` (current equivalent: `header.rs::Header::VERSION`) |
+| `Header::WF_REDESIGN_VERSION`\index{Header::WF\_REDESIGN\_VERSION} | `pub const WF_REDESIGN_VERSION: u8 = 4;` | v0.30 version literal | `header.rs::Header` at `md-codec-v0.32.0` (current equivalent: `header.rs::Header::VERSION`) <!-- old on purpose: this constant exists in the version the chapter documents, not in the current one --> |
 | `Header::write` | `fn write(&self, w: &mut BitWriter)` | emit 5 bits | `header.rs::Header::write` |
 | `Header::read` | `fn read(r: &mut BitReader) -> Result<Self, Error>` | parse 5 bits; rejects `version != 4` with `WireVersionMismatch` | `header.rs::Header::read` |
 

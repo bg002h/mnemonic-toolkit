@@ -5640,14 +5640,7 @@ An `md1` card of an earlier release is one of these. It is not a bad card:
 made it. This release has not checked the correction.
 
 After a refusal of an `md1` version, here and on every other command of
-`mnemonic`, one `note:` line follows on stderr. For the numbers cards of
-earlier releases show (4, 8, 9, 17, 20 and 24):
-
-```text
-note: md1 cards made by earlier releases show this version. That does not make the card bad: mnemonic 0.112.0 and md 0.24.0 read them. Keep the card, and one of those programs, until you have made a new card and checked it.
-```
-
-For any other number:
+`mnemonic`, one `note:` line follows on stderr:
 
 ```text
 note: this does not mean that the card is bad: another release may read it. Keep the card.

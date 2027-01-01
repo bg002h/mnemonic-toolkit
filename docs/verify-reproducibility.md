@@ -113,18 +113,18 @@ docker run --rm --network=none \
       --config '"'"'source."git+https://github.com/rust-bitcoin/rust-miniscript?rev=ff4732e5f75aa555682343cb180fa72ee3e8e9d5".git="https://github.com/rust-bitcoin/rust-miniscript"'"'"' \
       --config '"'"'source."git+https://github.com/rust-bitcoin/rust-miniscript?rev=ff4732e5f75aa555682343cb180fa72ee3e8e9d5".rev="ff4732e5f75aa555682343cb180fa72ee3e8e9d5"'"'"' \
       --config '"'"'source."git+https://github.com/rust-bitcoin/rust-miniscript?rev=ff4732e5f75aa555682343cb180fa72ee3e8e9d5".replace-with="vendored-sources"'"'"' \
-      --config '"'"'source."git+https://github.com/bg002h/descriptor-mnemonic?rev=bf2a27a24feb7029cf01bf31a7acc233f498b292".git="https://github.com/bg002h/descriptor-mnemonic"'"'"' \
-      --config '"'"'source."git+https://github.com/bg002h/descriptor-mnemonic?rev=bf2a27a24feb7029cf01bf31a7acc233f498b292".rev="bf2a27a24feb7029cf01bf31a7acc233f498b292"'"'"' \
-      --config '"'"'source."git+https://github.com/bg002h/descriptor-mnemonic?rev=bf2a27a24feb7029cf01bf31a7acc233f498b292".replace-with="vendored-sources"'"'"' \
+      --config '"'"'source."git+https://github.com/bg002h/descriptor-mnemonic?rev=060203b7588cb1ead72ea0e08a4cfefff4f2484f".git="https://github.com/bg002h/descriptor-mnemonic"'"'"' \
+      --config '"'"'source."git+https://github.com/bg002h/descriptor-mnemonic?rev=060203b7588cb1ead72ea0e08a4cfefff4f2484f".rev="060203b7588cb1ead72ea0e08a4cfefff4f2484f"'"'"' \
+      --config '"'"'source."git+https://github.com/bg002h/descriptor-mnemonic?rev=060203b7588cb1ead72ea0e08a4cfefff4f2484f".replace-with="vendored-sources"'"'"' \
       --config '"'"'source."git+https://github.com/bg002h/mnemonic-secret?rev=59a84ccf63331c391e2ef6c0e61ccd5037c26066".git="https://github.com/bg002h/mnemonic-secret"'"'"' \
       --config '"'"'source."git+https://github.com/bg002h/mnemonic-secret?rev=59a84ccf63331c391e2ef6c0e61ccd5037c26066".rev="59a84ccf63331c391e2ef6c0e61ccd5037c26066"'"'"' \
       --config '"'"'source."git+https://github.com/bg002h/mnemonic-secret?rev=59a84ccf63331c391e2ef6c0e61ccd5037c26066".replace-with="vendored-sources"'"'"' \
-      --config '"'"'source."git+https://github.com/bg002h/mnemonic-transaction?rev=4cbe6bc347b4d7c6bb7fe2996566ed2c044c98bf".git="https://github.com/bg002h/mnemonic-transaction"'"'"' \
-      --config '"'"'source."git+https://github.com/bg002h/mnemonic-transaction?rev=4cbe6bc347b4d7c6bb7fe2996566ed2c044c98bf".rev="4cbe6bc347b4d7c6bb7fe2996566ed2c044c98bf"'"'"' \
-      --config '"'"'source."git+https://github.com/bg002h/mnemonic-transaction?rev=4cbe6bc347b4d7c6bb7fe2996566ed2c044c98bf".replace-with="vendored-sources"'"'"' \
-      --config '"'"'source."git+https://github.com/bg002h/mnemonic-key?rev=44898969f5382f6eed90d444801f523ad7e2e36f".git="https://github.com/bg002h/mnemonic-key"'"'"' \
-      --config '"'"'source."git+https://github.com/bg002h/mnemonic-key?rev=44898969f5382f6eed90d444801f523ad7e2e36f".rev="44898969f5382f6eed90d444801f523ad7e2e36f"'"'"' \
-      --config '"'"'source."git+https://github.com/bg002h/mnemonic-key?rev=44898969f5382f6eed90d444801f523ad7e2e36f".replace-with="vendored-sources"'"'"' \
+      --config '"'"'source."git+https://github.com/bg002h/mnemonic-transaction?rev=4472fb3e60ad6c5aaeff1919bfaf32dd76463150".git="https://github.com/bg002h/mnemonic-transaction"'"'"' \
+      --config '"'"'source."git+https://github.com/bg002h/mnemonic-transaction?rev=4472fb3e60ad6c5aaeff1919bfaf32dd76463150".rev="4472fb3e60ad6c5aaeff1919bfaf32dd76463150"'"'"' \
+      --config '"'"'source."git+https://github.com/bg002h/mnemonic-transaction?rev=4472fb3e60ad6c5aaeff1919bfaf32dd76463150".replace-with="vendored-sources"'"'"' \
+      --config '"'"'source."git+https://github.com/bg002h/mnemonic-key?rev=9c0b5a53de87689b3fc5876ce90bcd9034b8e2f3".git="https://github.com/bg002h/mnemonic-key"'"'"' \
+      --config '"'"'source."git+https://github.com/bg002h/mnemonic-key?rev=9c0b5a53de87689b3fc5876ce90bcd9034b8e2f3".rev="9c0b5a53de87689b3fc5876ce90bcd9034b8e2f3"'"'"' \
+      --config '"'"'source."git+https://github.com/bg002h/mnemonic-key?rev=9c0b5a53de87689b3fc5876ce90bcd9034b8e2f3".replace-with="vendored-sources"'"'"' \
       --config '"'"'source.vendored-sources.directory="vendor"'"'"'
     tar --sort=name --owner=0 --group=0 --numeric-owner --mtime="@$SOURCE_DATE_EPOCH" \
       -cf - -C target/x86_64-unknown-linux-musl/release mnemonic \
@@ -417,18 +417,18 @@ cross build --locked --offline --release \
   --config 'source."git+https://github.com/rust-bitcoin/rust-miniscript?rev=ff4732e5f75aa555682343cb180fa72ee3e8e9d5".git="https://github.com/rust-bitcoin/rust-miniscript"' \
   --config 'source."git+https://github.com/rust-bitcoin/rust-miniscript?rev=ff4732e5f75aa555682343cb180fa72ee3e8e9d5".rev="ff4732e5f75aa555682343cb180fa72ee3e8e9d5"' \
   --config 'source."git+https://github.com/rust-bitcoin/rust-miniscript?rev=ff4732e5f75aa555682343cb180fa72ee3e8e9d5".replace-with="vendored-sources"' \
-  --config 'source."git+https://github.com/bg002h/descriptor-mnemonic?rev=bf2a27a24feb7029cf01bf31a7acc233f498b292".git="https://github.com/bg002h/descriptor-mnemonic"' \
-  --config 'source."git+https://github.com/bg002h/descriptor-mnemonic?rev=bf2a27a24feb7029cf01bf31a7acc233f498b292".rev="bf2a27a24feb7029cf01bf31a7acc233f498b292"' \
-  --config 'source."git+https://github.com/bg002h/descriptor-mnemonic?rev=bf2a27a24feb7029cf01bf31a7acc233f498b292".replace-with="vendored-sources"' \
+  --config 'source."git+https://github.com/bg002h/descriptor-mnemonic?rev=060203b7588cb1ead72ea0e08a4cfefff4f2484f".git="https://github.com/bg002h/descriptor-mnemonic"' \
+  --config 'source."git+https://github.com/bg002h/descriptor-mnemonic?rev=060203b7588cb1ead72ea0e08a4cfefff4f2484f".rev="060203b7588cb1ead72ea0e08a4cfefff4f2484f"' \
+  --config 'source."git+https://github.com/bg002h/descriptor-mnemonic?rev=060203b7588cb1ead72ea0e08a4cfefff4f2484f".replace-with="vendored-sources"' \
   --config 'source."git+https://github.com/bg002h/mnemonic-secret?rev=59a84ccf63331c391e2ef6c0e61ccd5037c26066".git="https://github.com/bg002h/mnemonic-secret"' \
   --config 'source."git+https://github.com/bg002h/mnemonic-secret?rev=59a84ccf63331c391e2ef6c0e61ccd5037c26066".rev="59a84ccf63331c391e2ef6c0e61ccd5037c26066"' \
   --config 'source."git+https://github.com/bg002h/mnemonic-secret?rev=59a84ccf63331c391e2ef6c0e61ccd5037c26066".replace-with="vendored-sources"' \
-  --config 'source."git+https://github.com/bg002h/mnemonic-transaction?rev=4cbe6bc347b4d7c6bb7fe2996566ed2c044c98bf".git="https://github.com/bg002h/mnemonic-transaction"' \
-  --config 'source."git+https://github.com/bg002h/mnemonic-transaction?rev=4cbe6bc347b4d7c6bb7fe2996566ed2c044c98bf".rev="4cbe6bc347b4d7c6bb7fe2996566ed2c044c98bf"' \
-  --config 'source."git+https://github.com/bg002h/mnemonic-transaction?rev=4cbe6bc347b4d7c6bb7fe2996566ed2c044c98bf".replace-with="vendored-sources"' \
-  --config 'source."git+https://github.com/bg002h/mnemonic-key?rev=44898969f5382f6eed90d444801f523ad7e2e36f".git="https://github.com/bg002h/mnemonic-key"' \
-  --config 'source."git+https://github.com/bg002h/mnemonic-key?rev=44898969f5382f6eed90d444801f523ad7e2e36f".rev="44898969f5382f6eed90d444801f523ad7e2e36f"' \
-  --config 'source."git+https://github.com/bg002h/mnemonic-key?rev=44898969f5382f6eed90d444801f523ad7e2e36f".replace-with="vendored-sources"' \
+  --config 'source."git+https://github.com/bg002h/mnemonic-transaction?rev=4472fb3e60ad6c5aaeff1919bfaf32dd76463150".git="https://github.com/bg002h/mnemonic-transaction"' \
+  --config 'source."git+https://github.com/bg002h/mnemonic-transaction?rev=4472fb3e60ad6c5aaeff1919bfaf32dd76463150".rev="4472fb3e60ad6c5aaeff1919bfaf32dd76463150"' \
+  --config 'source."git+https://github.com/bg002h/mnemonic-transaction?rev=4472fb3e60ad6c5aaeff1919bfaf32dd76463150".replace-with="vendored-sources"' \
+  --config 'source."git+https://github.com/bg002h/mnemonic-key?rev=9c0b5a53de87689b3fc5876ce90bcd9034b8e2f3".git="https://github.com/bg002h/mnemonic-key"' \
+  --config 'source."git+https://github.com/bg002h/mnemonic-key?rev=9c0b5a53de87689b3fc5876ce90bcd9034b8e2f3".rev="9c0b5a53de87689b3fc5876ce90bcd9034b8e2f3"' \
+  --config 'source."git+https://github.com/bg002h/mnemonic-key?rev=9c0b5a53de87689b3fc5876ce90bcd9034b8e2f3".replace-with="vendored-sources"' \
   --config 'source.vendored-sources.directory="vendor"'
 
 tar --sort=name --owner=0 --group=0 --numeric-owner --mtime="@$SOURCE_DATE_EPOCH" \

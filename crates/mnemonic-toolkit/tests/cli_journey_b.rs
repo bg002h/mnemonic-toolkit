@@ -545,12 +545,7 @@ fn old_card_row5_version_2_gets_the_other_note() {
     let o = run(&["inspect", &v2]);
     assert_eq!(o.rc, 2, "{}", o.stderr);
     let line = "error: md1 version 2 is not one this release reads (it reads 1)";
-    assert_eq!(
-        line_after(&o.stderr, line),
-        Some(KEEP_NOTE),
-        "{}",
-        o.stderr
-    );
+    assert_eq!(line_after(&o.stderr, line), Some(KEEP_NOTE), "{}", o.stderr);
 }
 
 /// The version numbers cards of earlier releases show.

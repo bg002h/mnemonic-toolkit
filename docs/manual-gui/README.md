@@ -19,7 +19,7 @@ manual reflects the clap-derive `--help` output of all seven CLIs;
 this manual reflects `mnemonic-gui`'s `SubcommandSchema` arrays in
 `mnemonic-gui/src/schema/{mnemonic,md,ms,mk,mr,mt,me}.rs`.
 
-Status: released as `manual-gui-v*` tags (latest `manual-gui-v1.4.0`).
+Status: released as `manual-gui-v*` tags (latest `manual-gui-v1.5.0`).
 
 ## How the manual relates to the GUI
 

@@ -16,7 +16,7 @@ CLIs (chapters under `src/40-cli-reference/`): `mnemonic-toolkit` (binary
 `mnemonic-key` (`mk-cli`), `mnemonic-transaction` (`mt-cli`),
 `mnemonic-engrave` (`me`), and `mr` and `mr-sitting` from mnemonic-refugium.
 
-Status: released as `manual-v*` tags (latest `manual-v0.4.0`).
+Status: released as `manual-v*` tags (latest `manual-v0.5.1`).
 
 ## Building the manual
 

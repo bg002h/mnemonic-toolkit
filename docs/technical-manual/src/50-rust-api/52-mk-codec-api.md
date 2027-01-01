@@ -1,11 +1,11 @@
 # mk-codec Rust API
 
 > **Version note.** This chapter documents `mk-codec` **v0.2.2**. The current
-> release is newer: the toolkit resolves mk-codec 0.8.0 (its `Cargo.lock`),
-> the `mnemonic-key` release `mk-codec-v0.8.0`. The API has changed since
+> release is newer: the toolkit resolves mk-codec 0.10.0 (its `Cargo.lock`),
+> the `mnemonic-key` release `mk-codec-v0.10.0`. The API has changed since
 > v0.2.2; check the crate's own docs (`cargo doc -p mk-codec`) for the current
 > surface, and pin the version you use rather than the `"0.2"` shown below.
-> The release after 0.8.0 writes and reads mk1 version 1 only (§II.2):
+> Since mk-codec 0.9.0 it writes and reads mk1 version 1 only (§II.2):
 > `KeyCard.policy_id_stubs` is `wallet_ties`, which may be empty,
 > `InvalidPolicyIdStubCount` is `WalletTieCountZero`, and
 > `encode` makes the `chunk_set_id` from the card's content.

@@ -515,7 +515,7 @@ src_case() {  # src_case <crates.toml content or -> [extra install.sh args...]
 mk_untouched() { [ "$("$T/root/bin/mk")" = "I am someone else" ]; }
 REAL_TOML='[v1]
 "fake-mk 0.1.0 (path+file:///home/user/src/fake-mk)" = ["mk"]
-"ms-cli 0.19.0 (git+https://github.com/bg002h/mnemonic-secret?tag=ms-cli-v0.19.0#4f1e99eb05eefac7fd9d8eb9087ee1f4c6aaea07)" = ["ms"]
+"ms-cli 0.28.0 (git+https://github.com/bg002h/mnemonic-secret?tag=ms-cli-v0.28.0#59a84ccf63331c391e2ef6c0e61ccd5037c26066)" = ["ms"]
 "multi 2.3.4 (path+file:///home/user/src/multi)" = [
     "alpha",
     "beta",

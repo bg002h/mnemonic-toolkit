@@ -342,20 +342,6 @@ string, and none of 108 characters. A hash over the whole card stands behind
 that, so a card with such a string is refused. Compare what `mk` reads with the
 wallet all the same.
 
-### An older plate {#mk-version-0}
-
-A plate made by an `mk` before 0.24.0 has version 0; its strings begin `mk1q`.
-That is no fault: `mk` 0.23.0 reads it and says
-whether the card is whole. Newer releases refuse it (exit 2):
-
-```text
-error: mk1 version 0 is not one this release reads (it reads 1)
-note: cards made before mk 0.24.0 have version 0. That is no fault: mk 0.23.0 reads them, and says whether this card is whole. Download it from https://github.com/bg002h/mnemonic-key/releases/tag/mk-cli-v0.23.0
-```
-
-To have a card of version 1, read the old one with `mk` 0.23.0 and make a new
-one with `mk encode` from its key, path and fingerprint.
-
 ---
 
 ## `mk inspect`
