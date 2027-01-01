@@ -24,6 +24,14 @@ The integration-layer CLI for the m-format constellation. The subcommands:
 semantics). Run any with `--help` for the authoritative flag set; this
 reference tracks the current release.
 
+On Windows, `electrum-decrypt --json-out`, `final-word --json-out`,
+`seed-xor combine --json-out`, `slip39 combine --json-out`,
+`seedqr decode --json-out`, `seedqr encode --json-out` and
+`repair --ms1 --out` cannot set the rights that let only the file's owner read
+what they write. Each prints
+`Warning: owner-only file permissions cannot be enforced here. Use a private destination.`,
+and the file has the rights of its folder.
+
 > **Recovering a forgotten BIP-39 passphrase.** If you have your seed
 > words (entropy) but not the BIP-39 passphrase (the optional "25th
 > word"): a BIP-39 passphrase has no internal verifier — every candidate
