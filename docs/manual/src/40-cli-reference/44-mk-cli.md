@@ -533,7 +533,7 @@ valid one.
 ### Worked example
 
 ```sh
-# A valid mk1 chunk with one character substituted at position 17.
+# A valid mk1 chunk with one character substituted at position 18 (counted from 1 after mk1).
 # This is ONE chunk of a 2-chunk mk1 card — the documented single-plate
 # recovery workflow (only this plate is legible; the sibling chunk is
 # not being supplied) — so the group is INCOMPLETE and the correction
