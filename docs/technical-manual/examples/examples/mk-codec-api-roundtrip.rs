@@ -1,6 +1,6 @@
 //! mk-codec v0.10.0 encoder/decoder round-trip: BIP-84 mainnet, 1 wallet tie w/ fp.
 use bitcoin::bip32::{DerivationPath, Fingerprint, Xpub};
-use mk_codec::{KeyCard, decode, encode_with_chunk_set_id};
+use mk_codec::{KeyCard, decode, encode};
 use std::error::Error;
 use std::str::FromStr;
 
@@ -16,7 +16,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         path,
         xpub,
     );
-    let strings = encode_with_chunk_set_id(&card, 144470)?;
+    let strings = encode(&card)?;
     println!("encoded: {} chunk(s)", strings.len());
     for s in &strings {
         println!("  {}", s);
