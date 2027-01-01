@@ -172,7 +172,7 @@ template multisig, descriptor multisig, multi-source, and hybrid).
 ## mt1 / mt-cli / mt-codec
 
 The transaction card. Encodes an already-signed Bitcoin transaction as
-a set of codex32 strings, all required; the set is **bearer** (anyone
+a set of strings, all required; the set is **bearer** (anyone
 holding it can broadcast the transaction). CLI binary `mt`; library
 crate `mt-codec`. Repo `bg002h/mnemonic-transaction`. See the
 [`mt` reference](#mt-mt-cli-reference).

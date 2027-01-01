@@ -321,6 +321,7 @@ syntax and refusal table at the matching per-flag section.
 [`--origin-path`](#mk-encode-origin-path) ·
 [`--path-exact`](#mk-encode-path-exact) ·
 [`--privacy-preserving`](#mk-encode-privacy-preserving) ·
+[`--short-path`](#mk-encode-short-path) ·
 [`--tie`](#mk-encode-tie) ·
 [`--untied`](#mk-encode-untied) ·
 [`--xpub`](#mk-encode-xpub)
@@ -516,6 +517,7 @@ syntax and refusal table at the matching per-flag section.
 [`--input-value`](#mt-encode-input-value) ·
 [`--offline`](#mt-encode-offline) ·
 [`--out`](#mt-encode-out) ·
+[`--parent`](#mt-encode-parent) ·
 [`--qr`](#mt-encode-qr) ·
 [`--quiet`](#mt-encode-quiet) ·
 [`--separator`](#mt-encode-separator) ·
@@ -534,7 +536,9 @@ syntax and refusal table at the matching per-flag section.
 ### `mt verify` {#flag-index-mt-verify}
 
 [`--allow-argv-secret`](#mt-verify-allow-argv-secret) ·
+[`--bitcoin-cli`](#mt-verify-bitcoin-cli) ·
 [`--in`](#mt-verify-in) ·
+[`--offline`](#mt-verify-offline) ·
 [`--transaction`](#mt-verify-transaction)
 
 ### `mt inspect` {#flag-index-mt-inspect}
@@ -578,7 +582,6 @@ syntax and refusal table at the matching per-flag section.
 ### `me sysw-pack` {#flag-index-me-sysw-pack}
 
 [`--allow-argv-secret`](#me-sysw-pack-allow-argv-secret) ·
-[`--allow-unsigned-inputs`](#me-sysw-pack-allow-unsigned-inputs) ·
 [`--allow-weak`](#me-sysw-pack-allow-weak) ·
 [`--allow-world-readable`](#me-sysw-pack-allow-world-readable) ·
 [`--as`](#me-sysw-pack-as) ·
@@ -590,6 +593,7 @@ syntax and refusal table at the matching per-flag section.
 [`--now`](#me-sysw-pack-now) ·
 [`--out`](#me-sysw-pack-out) ·
 [`--pack-preimage`](#me-sysw-pack-pack-preimage) ·
+[`--parent`](#me-sysw-pack-parent) ·
 [`--passphrase-words`](#me-sysw-pack-passphrase-words) ·
 [`--passphrase-exact`](#me-sysw-pack-passphrase-exact) ·
 [`--phrase-looks-like-digest-ok`](#me-sysw-pack-phrase-looks-like-digest-ok) ·

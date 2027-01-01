@@ -1,5 +1,7 @@
 [ mt > verify ]
   --in           path  -> <empty> [browse:open]
   --transaction  path  -> <empty> [browse:open]
+  --bitcoin-cli  path  -> <empty> [browse:open]
+  --offline      checkbox  -> [ ] off
   [ stdin field ]
   [ Run ]

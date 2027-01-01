@@ -9,7 +9,6 @@ In the subcommand selector the form is titled **Sysw pack (records -> SeedHammer
 ## Outline {#me-sysw-pack-outline}
 
 - [`--allow-argv-secret`](#me-sysw-pack-allow-argv-secret) — Proceed even though a secret or bearer record was passed on argv, if it is written exactly as `sysw pack` takes it and given on its own, not as an option's value (ruling 2026-08-26)
-- [`--allow-unsigned-inputs`](#me-sysw-pack-allow-unsigned-inputs) — Admit a `tx:` record with an input carrying NEITHER a scriptSig NOR a witness (FORWARD_PLAN §2.1)
 - [`--allow-weak`](#me-sysw-pack-allow-weak) — Accepted and ignored
 - [`--allow-world-readable`](#me-sysw-pack-allow-world-readable) — Proceed even though stdout is a world-readable file (F-244)
 - [`--as`](#me-sysw-pack-as) — How a wallet DESCRIPTOR is packed
@@ -21,6 +20,7 @@ In the subcommand selector the form is titled **Sysw pack (records -> SeedHammer
 - [`--now`](#me-sysw-pack-now) — Append the pack time as a trailing `now:` record to THIS payload even though it holds no `key:`/`hash:` record
 - [`--out`](#me-sysw-pack-out) — Write the blob here instead of stdout
 - [`--pack-preimage`](#me-sysw-pack-pack-preimage) — Admit a hashlock PREIMAGE into this payload: an ms1 kind-0x03 plate string, or a `phrase:` record carrying a hashlock phrase and its method
+- [`--parent`](#me-sysw-pack-parent) — The transaction that made a pay-to-anchor output which a payment here spends: a file with its raw hex, signed or not
 - [`--passphrase-words`](#me-sysw-pack-passphrase-words) — Generate a passphrase of N words (2..=24)
 - [`--passphrase-exact`](#me-sysw-pack-passphrase-exact) — keep a space at an end of a `pass:` record
 - [`--phrase-looks-like-digest-ok`](#me-sysw-pack-phrase-looks-like-digest-ok) — Confirm a `phrase:` record whose phrase LOOKS LIKE a digest in hex (F-677, the same flag as `ms hashlock`'s F-539)
@@ -29,10 +29,6 @@ In the subcommand selector the form is titled **Sysw pack (records -> SeedHammer
 ## `--allow-argv-secret` {#me-sysw-pack-allow-argv-secret}
 
 Checkbox. Proceed even though a secret or bearer record was passed on argv, if it is written exactly as `sysw pack` takes it and given on its own, not as an option's value (ruling 2026-08-26). **Not shown in the form.** The form never shows this flag. It would put a secret on the command line, which the GUI never does: the input goes on the child's stdin instead.
-
-## `--allow-unsigned-inputs` {#me-sysw-pack-allow-unsigned-inputs}
-
-Checkbox. Admit a `tx:` record with an input carrying NEITHER a scriptSig NOR a witness (FORWARD_PLAN §2.1).
 
 ## `--allow-weak` {#me-sysw-pack-allow-weak}
 
@@ -82,6 +78,10 @@ Path field with a **Browse…** button (a save-file dialog). Write the blob here
 ## `--pack-preimage` {#me-sysw-pack-pack-preimage}
 
 Checkbox. Admit a hashlock PREIMAGE into this payload: an ms1 kind-0x03 plate string, or a `phrase:` record carrying a hashlock phrase and its method.
+
+## `--parent` {#me-sysw-pack-parent}
+
+Path field with a **Browse…** button (an open-file dialog), repeating. The transaction that made a pay-to-anchor output which a payment here spends: a file with its raw hex, signed or not. Repeatable. No plate is cut from it.
 
 ## `--passphrase-words` {#me-sysw-pack-passphrase-words}
 

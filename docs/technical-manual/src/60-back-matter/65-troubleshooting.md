@@ -120,7 +120,7 @@ Source: `bg002h/mnemonic-key/crates/mk-codec/src/error.rs` (22 variants). Displa
 | `UnsupportedVersion(u8)` | The bytecode-header version field is not `0` (v0.1's only valid value), or the string-layer header carries an unknown 5-bit version. Lifted to `ToolkitError::FutureFormat` (exit 3) by the toolkit's `From` impl. | §II.2 "Bytecode header" / "String-layer header". |
 | `ReservedBitsSet` | Bytecode-header bits 0, 1, or 3 are set (all reserved in v0.1). | §II.2 "Bytecode header"; valid v0.1 header bytes are exactly `0x00` and `0x04`. |
 | `InvalidPolicyIdStubCount` | `stub_count == 0`. | §II.2 "Policy ID stub"; at least one stub is required. |
-| `InvalidPathIndicator(u8)` | A standard-table indicator outside the 14-entry table. | §II.2 "Origin path" — explicit-path escape (`0xFE`) is the alternative. |
+| `InvalidPathIndicator(u8)` | A path indicator that this program does not know. A card made with `mk encode --short-path` needs a program that reads the short form: use a newer release. The card is not damaged. | §II.2 "Origin path". |
 | `PathTooDeep(u8)` | Explicit-path `count == 0` or `count > 10`. | §II.2 "Origin path" Case B; the 10-component cap bounds chunk-size attacks. |
 | `InvalidPathComponent(String)` | LEB128 overflow or 6th continuation byte. | §II.2 "Origin path" Case B; components are u32 BIP-32 child numbers, max 5 bytes each. |
 | `InvalidXpubVersion(u32)` | xpub version bytes ≠ known network prefix (`0x0488B21E` mainnet, `0x043587CF` testnet). | §II.2 "Network detection". |
