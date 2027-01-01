@@ -9,6 +9,7 @@ pub fn text(words: &str, system: &str) -> Vec<String> {
         "To take the command out, close every other terminal (tmux and screen sessions too), and in this one type:".to_string(),
         "  bash or zsh:  f=$HISTFILE; unset HISTFILE; nano \"$f\"".to_string(),
         "                then delete every line of the command, and save.".to_string(),
+        "                If your zsh history file is or ever was a symbolic link: zsh can replace the link with a separate file, and the old file keeps the line. Open the file that the link pointed to as well, and delete the line there. If you cannot find it, assume a copy remains.".to_string(),
         "  fish:         history merge".to_string(),
         format!("                history delete --contains \"{words}\""),
         "                then answer with the number of every line that shows the command, each typed twice with two dots, as in 1..1 or 1..1 2..2".to_string(),
