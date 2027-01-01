@@ -44,7 +44,7 @@ public forms still run). See [Secret channels](#secret-channels).
 
 The GUI is built against specific CLI releases. `pinned-upstream.toml`
 declares the exact tags this manual matches. The toolkit's installer
-(`scripts/install.sh`) supplies [a newer `mnemonic`](#installer-ahead)
+(`scripts/install.sh`) supplies [newer programs](#installer-ahead)
 and omits `mr`. The table lists the versions the GUI was built against.
 
 | CLI | Pinned tag | Oldest release that works with this GUI |

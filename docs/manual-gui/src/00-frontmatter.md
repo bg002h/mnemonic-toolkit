@@ -17,7 +17,7 @@ This manual (released under its own `manual-gui-v*` tags) tracks
 `mnemonic-gui v0.78.0` and the CLI versions that release pinned
 (toolkit `v0.118.0`, md-cli `v0.29.0`, ms-cli `v0.28.0`, mk-cli
 `v0.26.0`, mr-cli `v0.1.0-alpha.9`, mt-cli `v0.7.0` and
-mnemonic-engrave `v0.19.0`). The installer supplies [a newer `mnemonic`](#installer-ahead)
+mnemonic-engrave `v0.19.0`). The installer supplies [newer programs](#installer-ahead)
 and omits `mr`. The manual
 is a *living document*:
 each `manual-gui-v*` tag attaches a fresh PDF asset to the

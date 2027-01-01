@@ -216,3 +216,6 @@ me-tag-implied      = "v0.19.0"
 # Remove this entry and the note in §82 when the GUI catches up.
 [installer-ahead]
 toolkit-tag-implied = "mnemonic-toolkit-v0.119.0"
+md-cli-tag-implied  = "descriptor-mnemonic-md-cli-v0.30.0"
+ms-cli-tag-implied  = "ms-cli-v0.29.0"
+mk-cli-tag-implied  = "mk-cli-v0.27.0"

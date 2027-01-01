@@ -44,7 +44,7 @@ for this manual. The GUI was built against:
 - `mt-cli-v0.7.0`
 - `v0.19.0` (mnemonic-engrave, for `me`)
 
-The installer supplies [a newer `mnemonic`](#installer-ahead) and omits `mr`.
+The installer supplies [newer programs](#installer-ahead) and omits `mr`.
 Run each binary with
 `--version` to compare. The GUI checks
 only before a **Run that carries a secret**: it asks the binary for
@@ -64,9 +64,11 @@ refuse the channel spellings the GUI writes (for example `ms derive
 
 ## When the installer is ahead of the GUI {#installer-ahead}
 
-The GUI shows `Pinned: mnemonic 0.118.0`. The installer supplies
-`mnemonic-toolkit-v0.119.0`. Check the installed program with
-`mnemonic --version`.
+The installer supplies `mnemonic-toolkit-v0.119.0` (the GUI shows
+`Pinned: mnemonic 0.118.0`), `descriptor-mnemonic-md-cli-v0.30.0`
+(`Pinned: md 0.29.0`), `ms-cli-v0.29.0` (`Pinned: ms 0.28.0`) and
+`mk-cli-v0.27.0` (`Pinned: mk 0.26.0`). Check an installed program with
+`--version`.
 
 When recovering a wallet, a space or tab at either end of a passphrase
 can change which wallet opens. In 0.119.0, `restore`, `verify-bundle`,

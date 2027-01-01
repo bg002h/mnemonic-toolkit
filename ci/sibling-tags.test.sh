@@ -10,13 +10,13 @@ S="$here/sibling-tags.sh"
 TMP=$(mktemp -d "${SIBLING_TAGS_TEST_TMP:-${TMPDIR:-/tmp}/sibling-tags-test}.XXXXXX")
 trap 'rm -r -- "$TMP"' EXIT
 
-MD_C=060203b7588cb1ead72ea0e08a4cfefff4f2484f
-MK_C=c6317cba70cab48ddd3cc0e5ab7cdb67a3f53624
-MS_C=59a84ccf63331c391e2ef6c0e61ccd5037c26066
+MD_C=e25e80d67cab27814aeac50ab7e504d039e3b34e
+MK_C=6b2f4accc415b2b762846acbd12566f4dd6eae61
+MS_C=ba685b4c3681250b15a1f8b6d0e49ebf1343619d
 BAD=0000000000000000000000000000000000000000
-MD_T=descriptor-mnemonic-md-cli-v0.29.0
-MK_T=mk-cli-v0.26.0
-MS_T=ms-cli-v0.28.0
+MD_T=descriptor-mnemonic-md-cli-v0.30.0
+MK_T=mk-cli-v0.27.0
+MS_T=ms-cli-v0.29.0
 
 # The stand-in: `ls-remote URL REF REF^{}` prints a tag on $FAKE_<tool>, an
 # annotated one (tag object, then the peeled commit) unless FAKE_SHAPE=light

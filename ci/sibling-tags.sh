@@ -32,18 +32,18 @@ lookup() {
   case "$1" in
     md)
       repo=descriptor-mnemonic pkg=md-cli
-      tag=descriptor-mnemonic-md-cli-v0.29.0
-      commit=060203b7588cb1ead72ea0e08a4cfefff4f2484f
+      tag=descriptor-mnemonic-md-cli-v0.30.0
+      commit=e25e80d67cab27814aeac50ab7e504d039e3b34e
       ;;
     mk)
       repo=mnemonic-key pkg=mk-cli
-      tag=mk-cli-v0.26.0
-      commit=c6317cba70cab48ddd3cc0e5ab7cdb67a3f53624
+      tag=mk-cli-v0.27.0
+      commit=6b2f4accc415b2b762846acbd12566f4dd6eae61
       ;;
     ms)
       repo=mnemonic-secret pkg=ms-cli
-      tag=ms-cli-v0.28.0
-      commit=59a84ccf63331c391e2ef6c0e61ccd5037c26066
+      tag=ms-cli-v0.29.0
+      commit=ba685b4c3681250b15a1f8b6d0e49ebf1343619d
       ;;
     *) usage ;;
   esac

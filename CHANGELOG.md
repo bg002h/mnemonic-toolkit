@@ -8,7 +8,7 @@ Releases under the `tech-manual-vX.Y.Z` tag namespace are documented inline belo
 
 ## [Unreleased]
 
-## mnemonic-toolkit [0.119.0] — UNRELEASED
+## mnemonic-toolkit [0.119.0] — 2027-01-01
 
 - The manual describes Windows file permissions for `md`, `ms` and `mk`.
   The `ms repair` example counts positions from 1 after the prefix.
