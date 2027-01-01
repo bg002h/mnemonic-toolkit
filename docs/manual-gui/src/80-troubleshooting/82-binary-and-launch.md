@@ -58,10 +58,10 @@ for this manual. The GUI was built against:
 - `mnemonic-toolkit-v0.118.0`
 - `descriptor-mnemonic-md-cli-v0.29.0`
 - `ms-cli-v0.28.0`
-- `mk-cli-v0.25.0`
+- `mk-cli-v0.26.0`
 - `mr-cli-v0.1.0-alpha.9`
-- `mt-cli-v0.6.0`
-- `v0.18.0` (mnemonic-engrave, for `me`)
+- `mt-cli-v0.7.0`
+- `v0.19.0` (mnemonic-engrave, for `me`)
 
 The toolkit installer installs these releases, except `mr`, which it does
 not install. Run each binary with
