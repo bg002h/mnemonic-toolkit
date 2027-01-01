@@ -753,6 +753,7 @@ mr-sitting restore-sheet [OPTIONS] --network <NETWORK>
 | `--network <NETWORK>` | Wallet network: main, signet, testnet or regtest. Use the wallet's original network |
 | `--public-out <NEW_FILE>` | Create a public kit for the desktop wallet after all checks pass |
 | `--show-seeds` | Display recovered seed records locally, after verification |
+| `--passphrase-exact` | Take every passphrase of this command exactly as given, a space or tab at its start or end included (without this, those characters are removed, with a note) |
 | `--best-effort-memory` | Go on even if mr-sitting's memory cannot be locked in RAM: this computer can then write the seeds in its memory to its disk (swap). Without it, a failed lock asks ST-HARD-05 (on `main`, ST-HARD-12), or stops with ST-HARD-09 when the input is not a terminal |
 | `-h, --help` | Print help |
 
@@ -766,6 +767,17 @@ in another word list needs the recovery route shown for `mr export`.
 For an unreadable plate, scan again or compare it with the original.
 The reader can fill in `?` marks only with the matching sheet metadata.
 Without it, follow the plate repair prompt and compare the result.
+
+**Spaces at a passphrase's ends.** Without `--passphrase-exact`, an answer that begins or ends with a space, a tab or a
+byte-order mark loses them, and this line says so:
+
+> mr-sitting: the passphrase from the prompt began or ended with spaces, tabs or a byte-order mark; they were removed. If they are part of the passphrase, give --passphrase-exact; it then keeps them on every passphrase of this command.
+
+An answer of nothing else ends the run, exit 8:
+
+> mr-sitting: the passphrase from the prompt held only spaces, tabs or a byte-order mark. To use them as the passphrase, give --passphrase-exact; for no passphrase, answer with an empty line.
+
+An empty answer means no passphrase. A seat check is read as typed.
 
 When the independent seat check appears, use the value the holder or kit
 notes confirmed earlier. A kit for a card without fingerprints can lack
@@ -1249,9 +1261,9 @@ At the start, in this order: the session lock of `sit` (a sitting and a `kit-see
 >
 > This looks like your root plate. If the root has a passphrase, type it now (not shown). If it has none, press Enter:
 >
-> SEED \<L\> does not match without a passphrase. Type the passphrase \<name\> uses with this seed (not shown). It is not cut and not stored. If there is none, press Enter:
+> SEED \<L\> does not match without a passphrase. Type the passphrase \<name\> uses with this seed (not shown). It is not engraved and not stored. If there is none, press Enter:
 >
-> That passphrase does not match. Capitals and spaces matter. Type it again, or press Enter to give up:
+> That passphrase does not match. Capitals matter, and so do spaces inside it. Type it again, or press Enter to give up:
 >
 > No match. Retry the root passphrase (hidden), or press Enter to read the plate again:
 
